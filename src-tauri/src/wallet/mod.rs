@@ -592,10 +592,7 @@ impl WalletState {
             KeyType::Symmetric => &self.symmetric_key_index,
             KeyType::EcHybrid => &self.ec_hybrid_key_index,
             KeyType::ViewingAddress => &self.viewing_address_key_index,
-            _ => {
-                warn!("Cannot bump index of unsupported key type {key_type}");
-                return;
-            }
+            _ => todo!(),
         };
         index.fetch_max(new_index, Ordering::SeqCst);
     }
