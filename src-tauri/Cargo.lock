@@ -118,7 +118,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -129,7 +129,7 @@ checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -510,9 +510,9 @@ checksum = "d86b93f97252c47b41663388e6d155714a9d0c398b99f1005cbc5f978b29f445"
 
 [[package]]
 name = "bfieldcodec_derive"
-version = "0.7.1"
+version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4f7308e7d82c44dc1acb583abc3d2fc9c6453920312ef98a1c29ced05512a62"
+checksum = "31eeed2785c999e20b91158a336954133e24d7b90d6881f094b7662d27159cfe"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -894,7 +894,7 @@ version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1186,7 +1186,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -1468,7 +1468,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users 0.5.3",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1729,7 +1729,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3513,7 +3513,7 @@ dependencies = [
  "png 0.18.1",
  "serde",
  "thiserror 2.0.21",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -3628,16 +3628,15 @@ dependencies = [
 
 [[package]]
 name = "neptune-consensus"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19ea719c7cb8fd9cae8fe97655185410f7003583e35fc1967e23e988c1497707"
+checksum = "f0d51418805f20f6bb82251bac5c97017777d0b5bd6c93537f48a4b52c6191ef"
 dependencies = [
  "anyhow",
  "async-trait",
  "bincode",
  "clap",
  "field_count",
- "futures",
  "get-size2",
  "itertools",
  "neptune-job-queue",
@@ -3662,9 +3661,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-job-queue"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "241a41d6759f587d904c189be45085cc97ba4b16cc03cfeedcb518da2105258c"
+checksum = "8813170a8228acdbf411bffb3d244be9e54deada89fb3f548a6f7c5d033fea82"
 dependencies = [
  "async-trait",
  "rand 0.10.3",
@@ -3676,9 +3675,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-mempool"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01281124b1ec0b28a2765bc9c7c44172b3282176f06a60a39c8f24c916509c08"
+checksum = "af745d8c09b4f1d34c53555187fbd36d12e9b4cef24b9e34e4bd519aac0817db"
 dependencies = [
  "anyhow",
  "bytesize",
@@ -3699,9 +3698,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-mutator-set"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01e8bfef8b45e0c80e191f9e2c035e08ca0c08c7206317b4e3f083c8e316084d"
+checksum = "193d169717b6c4bc0995d2881129a63e04bb09acf01cd8f3bc3240650ba658bc"
 dependencies = [
  "get-size2",
  "itertools",
@@ -3714,9 +3713,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-primitives"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db1634009104da7147427ca135993f6262d7158597d49e2cfd24b23dc452d48f"
+checksum = "232bd5901915a09bbc2f9780be08b688d3336c6f18d4a7bddf7a892768dcbb3e"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3735,9 +3734,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-rpc-api"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b63528f8164df463c6f641ea06323b3fb148832532b3885ba9630db37204ba5"
+checksum = "91e86d94c49a4df03350fa7d2c8796517c7ec3b5a3d0cdcd61e3f75025b949e4"
 dependencies = [
  "async-trait",
  "hex",
@@ -3746,7 +3745,7 @@ dependencies = [
  "neptune-mutator-set",
  "neptune-primitives",
  "neptune-rpc-macros",
- "neptune-wallet 0.19.0",
+ "neptune-wallet 0.21.0",
  "num-bigint",
  "serde",
  "serde_arrays",
@@ -3759,9 +3758,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-rpc-client"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e13c278c246f1f5a0e7396457f68549a72ddf2d4cf198d0171e35cce39cdff3"
+checksum = "6a3f43840514ed0eff85ccba7f02b8599ef00ef6eb2dfb3d92a1c020396de743"
 dependencies = [
  "async-trait",
  "neptune-consensus",
@@ -3773,9 +3772,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-rpc-macros"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00e06bc81a21a8920986863dcc0b741acbb32dd0b583ae07be19a87ee1f8514b"
+checksum = "3674cea7241465559350c866fc3ea759d91e912eda92d57df8fc173249d68c78"
 dependencies = [
  "convert_case",
  "quote",
@@ -3784,9 +3783,9 @@ dependencies = [
 
 [[package]]
 name = "neptune-wallet"
-version = "0.19.0"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38b0d8ec7e4c0e4a2d89f5ac0cace28b54b1bc51e2680d36c3e296cae5d66ab6"
+checksum = "d1e62bf63c88974372b73d49e4464406bcf7e3ebea4fc046f210667e5a28bfeb"
 dependencies = [
  "aead",
  "aes-gcm",
@@ -3838,7 +3837,7 @@ dependencies = [
  "neptune-primitives",
  "neptune-rpc-api",
  "neptune-rpc-client",
- "neptune-wallet 0.19.0",
+ "neptune-wallet 0.21.0",
  "num-traits",
  "once_cell",
  "openssl-sys",
@@ -3913,7 +3912,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4365,7 +4364,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.45.0",
 ]
 
 [[package]]
@@ -5227,7 +5226,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5283,7 +5282,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5876,7 +5875,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -6401,9 +6400,9 @@ checksum = "61c41af27dd6d1e27b1b16b489db798443478cef1f06a660c96db617ba5de3b1"
 
 [[package]]
 name = "tasm-lib"
-version = "9.0.0"
+version = "9.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa2d007356c2d5fc995baa3f3c46179086cc68b9f3dc4c5ab19b6542148a54bb"
+checksum = "dbf010450316bdfd3000682fd0af1880a5df7bf737ce540b1e9aab45a9fd230d"
 dependencies = [
  "anyhow",
  "arbitrary",
@@ -6424,9 +6423,9 @@ dependencies = [
 
 [[package]]
 name = "tasm-object-derive"
-version = "9.0.0"
+version = "9.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1da4dd24977ea1f412c65676175a43f2f8301202351fcc44f2e865c552a4b6f"
+checksum = "78ebd10dc7a90e913ecd540d4b6ae4866b98e97a7eaf4f9482ff487c932ca9c9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6832,7 +6831,7 @@ dependencies = [
  "getrandom 0.3.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -7292,7 +7291,7 @@ dependencies = [
  "png 0.18.1",
  "serde",
  "thiserror 2.0.21",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -7308,9 +7307,9 @@ dependencies = [
 
 [[package]]
 name = "triton-air"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78c5d94b0749a48dff6a8288e736fb2ed8cab0bceaea370b467c4b6dcbf87670"
+checksum = "5856cea7973b751756a9ccfa4daac02fe922da60324e3aa3e03a2f1483b36e0e"
 dependencies = [
  "arbitrary",
  "itertools",
@@ -7322,9 +7321,9 @@ dependencies = [
 
 [[package]]
 name = "triton-constraint-builder"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "106df42e9928393dbe5ab77caaa213024c078559a6de1bd26497c3449aea5a4d"
+checksum = "9ddcd26177e9fd5eb4d6c833d2e283add980150eb389328a4f2b08e8b35af136"
 dependencies = [
  "itertools",
  "prettyplease",
@@ -7340,9 +7339,9 @@ dependencies = [
 
 [[package]]
 name = "triton-constraint-circuit"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f4e20f03b5f3eff322b459c5d7f404f1e07d2cb99238af5a3a5bc4fcb6e89940"
+checksum = "9650950c2283835fe9d2e09da8ead2a9d779b1f45deab5b47f3808f68957d1dc"
 dependencies = [
  "arbitrary",
  "itertools",
@@ -7355,9 +7354,9 @@ dependencies = [
 
 [[package]]
 name = "triton-isa"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee6f49f05be9bf8ab5b10cdef4cef676db57e930f72866db0757a4445f6e29d5"
+checksum = "684d53a1e57765f81a6c7f4295e371eb7c1b1c3d2430b9458401f37d0ea78984"
 dependencies = [
  "arbitrary",
  "get-size2",
@@ -7374,9 +7373,9 @@ dependencies = [
 
 [[package]]
 name = "triton-vm"
-version = "9.0.0"
+version = "9.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc5c2b343f60bdaaff8f5174a237a32609a07cc865713b9b0f1f8f39c8839b58"
+checksum = "d63386ca96710704ff83fa0afd7e76effef6df5a1a248e04712c45a90c6605f3"
 dependencies = [
  "arbitrary",
  "colored",
@@ -7412,9 +7411,9 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "twenty-first"
-version = "3.0.0"
+version = "3.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94fc33f2bb02d443dfb444a5181d8e2361295e59e8c8f84772d1572697221c1b"
+checksum = "198e5c03123a6f76c9b460d449d1e0b951f85f0df5254e560fb20f142f22667b"
 dependencies = [
  "arbitrary",
  "bfieldcodec_derive",
@@ -7469,7 +7468,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset",
  "tempfile",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -7968,7 +7967,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -7989,7 +7988,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-quartz-core",
  "raw-window-handle",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
  "windows-version",
 ]
 
