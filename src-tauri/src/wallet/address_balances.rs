@@ -48,9 +48,39 @@ pub(crate) struct AddressBalances {
     pub unattributed: AddressTotals,
 }
 
+/// A lifetime sum of amounts, kept as whole coins plus a fraction because it
+/// can exceed the largest `NativeCurrencyAmount`: coins that return to a key
+/// are counted again.
+#[derive(Default)]
+struct LifetimeSum {
+    coins: i128,
+    /// Less than one coin.
+    nau: i128,
+}
+
+impl LifetimeSum {
+    fn add(&mut self, nau: i128) {
+        // Consensus rules out negative amounts; the clamp keeps the fraction valid.
+        let nau = nau.max(0);
+        let one_coin = NativeCurrencyAmount::coin_as_nau();
+        self.coins += nau / one_coin;
+        self.nau += nau % one_coin;
+        if self.nau >= one_coin {
+            self.nau -= one_coin;
+            self.coins += 1;
+        }
+    }
+
+    fn display_lossless(&self) -> String {
+        // The fraction reads "0.<digits>": the whole coins replace its zero.
+        let fraction = NativeCurrencyAmount::from_nau(self.nau).display_lossless();
+        format!("{}{}", self.coins, fraction.trim_start_matches('0'))
+    }
+}
+
 #[derive(Default)]
 struct Sums {
-    received: i128,
+    received: LifetimeSum,
     unspent: i128,
     locked: i128,
     utxo_count: u32,
@@ -61,7 +91,7 @@ impl Sums {
     fn add(&mut self, utxo: &UtxoDbData, now: Timestamp) {
         let coin = &utxo.recovery_data.utxo;
         let amount = coin.get_native_currency_amount().to_nau();
-        self.received += amount;
+        self.received.add(amount);
         if utxo.spent_in_block.is_none() {
             self.unspent += amount;
             if !coin.can_spend_at(now) {
@@ -81,7 +111,7 @@ impl Sums {
     fn totals(&self) -> AddressTotals {
         let display = |nau| NativeCurrencyAmount::from_nau(nau).display_lossless();
         AddressTotals {
-            received: display(self.received),
+            received: self.received.display_lossless(),
             unspent: display(self.unspent),
             locked: display(self.locked),
             utxo_count: self.utxo_count,
@@ -138,9 +168,11 @@ impl super::WalletState {
 
 #[cfg(test)]
 mod tests {
+    use neptune_consensus::transaction::utxo::Utxo;
     use neptune_primitives::network::Network;
     use neptune_wallet::address::symmetric_key::SymmetricKey;
     use neptune_wallet::address::SpendingKey;
+    use neptune_wallet::twenty_first::tip5::Digest;
     use neptune_wallet::wallet_entropy::WalletEntropy;
     use tracing_test::traced_test;
 
@@ -152,6 +184,8 @@ mod tests {
     use crate::tests::wallet_block_from_test_data;
     use crate::wallet::tests::block_guessed_by;
     use crate::wallet::tests::template_with_guesser_fee;
+    use crate::wallet::wallet_state_table::UtxoBlockInfo;
+    use crate::wallet::UtxoRecoveryData;
     use crate::wallet::WalletState;
 
     fn coins(nau: i128) -> String {
@@ -324,5 +358,40 @@ mod tests {
         assert!(balances.by_key.is_empty());
         assert_eq!(0, balances.internal.utxo_count);
         assert_eq!(num_rewards, balances.unattributed.utxo_count as usize);
+    }
+
+    #[test]
+    fn received_can_exceed_the_largest_amount() {
+        let amount = NativeCurrencyAmount::coins_from_str("30000000.75").unwrap();
+        let block = UtxoBlockInfo {
+            block_height: 1,
+            block_digest: Digest::default(),
+            timestamp: Timestamp::now(),
+        };
+        // Already spent, so only `received` grows.
+        let utxo = UtxoDbData {
+            id: 0,
+            hash: String::new(),
+            recovery_data: UtxoRecoveryData {
+                utxo: Utxo::new_native_currency(Digest::default(), amount),
+                sender_randomness: Digest::default(),
+                receiver_preimage: Digest::default(),
+                aocl_index: 0,
+            },
+            spent_in_block: Some(block.clone()),
+            confirmed_in_block: block,
+            confirm_height: 1,
+            spent_height: Some(1),
+            confirmed_txid: None,
+            spent_txid: None,
+        };
+
+        let mut sums = Sums::default();
+        for _ in 0..3 {
+            sums.add(&utxo, Timestamp::now());
+        }
+
+        let expected = format!("90000002.25{}", "0".repeat(32));
+        assert_eq!(sums.totals().received, expected);
     }
 }
