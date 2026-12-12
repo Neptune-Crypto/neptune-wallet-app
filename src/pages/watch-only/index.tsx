@@ -49,9 +49,18 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 // A viewing address is imported as its plain nview… address, which the address
-// parser can check; EC hybrid as its nechvk… viewing key, which only the
-// import itself can check.
-const EC_HYBRID_KEY_PREFIX = "nechvk";
+// parser can check; EC hybrid and generation as their viewing keys, which only
+// the import itself can check.
+const VIEWING_KEY_PREFIXES: [string, WatchOnlyKeyType][] = [
+  ["nechvk", "EcHybrid"],
+  ["nolgavk", "Generation"],
+];
+
+const KEY_TAGS: Record<WatchOnlyKeyType, string> = {
+  ViewingAddress: "Viewing address",
+  EcHybrid: "EC hybrid viewing key",
+  Generation: "Generation viewing key",
+};
 
 export default function WatchOnlyPage() {
   const amountText = useAmountText();
@@ -73,21 +82,22 @@ export default function WatchOnlyPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   const trimmedKey = addressInput.trim();
-  const isEcHybridKey = trimmedKey.startsWith(EC_HYBRID_KEY_PREFIX);
-  const parsed = useAddressValidation(isEcHybridKey ? "" : trimmedKey);
-  const keyType: WatchOnlyKeyType | null = isEcHybridKey
-    ? "EcHybrid"
-    : parsed.keyType === "Viewing"
-      ? "ViewingAddress"
-      : null;
-  const keyError = isEcHybridKey
+  const viewingKeyType = VIEWING_KEY_PREFIXES.find(([prefix]) =>
+    trimmedKey.startsWith(prefix)
+  )?.[1];
+  const parsed = useAddressValidation(viewingKeyType ? "" : trimmedKey);
+  const keyType: WatchOnlyKeyType | null =
+    viewingKeyType ?? (parsed.keyType === "Viewing" ? "ViewingAddress" : null);
+  const keyError = viewingKeyType
     ? undefined
     : parsed.invalid
       ? "Not a viewing address or viewing key for this network."
       : parsed.keyType && parsed.keyType !== "Viewing"
         ? parsed.keyType === "EC hybrid"
           ? "This is an EC hybrid address. Paste its viewing key instead, which starts with nechvk."
-          : `This is ${/^[aeiou]/i.test(addressTypeName(parsed.keyType)) ? "an" : "a"} ${addressTypeName(parsed.keyType)}, which cannot be watched. Paste a viewing address or an EC hybrid viewing key.`
+          : parsed.keyType === "Generation"
+            ? "This is a generation address. Paste its viewing key instead, which starts with nolgavk."
+            : `This is ${/^[aeiou]/i.test(addressTypeName(parsed.keyType)) ? "an" : "a"} ${addressTypeName(parsed.keyType)}, which cannot be watched. Paste a viewing address or a viewing key.`
         : undefined;
 
   const fetchAddresses = useCallback(async () => {
@@ -185,18 +195,16 @@ export default function WatchOnlyPage() {
         <Box>
           {/* One height from the start, so a paste moves nothing. */}
           <Textarea
-            label="Viewing key or address"
+            label="Viewing key or viewing address"
             rows={5}
             value={addressInput}
             onChange={(event) => setAddressInput(event.currentTarget.value)}
-            placeholder="Paste an nview… viewing address or an nechvk… viewing key"
+            placeholder="Starts with nolgavk…, nechvk… or nview…"
             {...fieldCheck(
               keyType && (
                 <>
-                  <Tag tone="positive">
-                    {keyType === "EcHybrid" ? "EC hybrid viewing key" : "Viewing address"}
-                  </Tag>
-                  {keyType === "EcHybrid" && "It is checked when you add it."}
+                  <Tag tone="positive">{KEY_TAGS[keyType]}</Tag>
+                  {keyType !== "ViewingAddress" && "It is checked when you add it."}
                 </>
               ),
               keyError,
