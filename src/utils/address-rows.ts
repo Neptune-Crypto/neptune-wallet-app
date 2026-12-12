@@ -8,8 +8,8 @@ export const NO_BALANCE: AddressTotals = {
   unspent: "0",
   locked: "0",
   utxo_count: 0,
-  last_activity_height: null,
-  last_activity_timestamp: null,
+  last_received_height: null,
+  last_received_timestamp: null,
 };
 
 export const NO_BALANCES: AddressBalances = {
@@ -71,8 +71,7 @@ export function formatNpt(amount: string): string {
   return fixed === "0.0000" ? "0" : groupThousands(fixed);
 }
 
-// True if the address never received anything: its cells show a dash, so a
-// 0 always means "received, all spent".
+// An address without UTXOs never received anything: its cells show a dash.
 export function neverReceived(row: AddressTotals): boolean {
   return row.utxo_count === 0;
 }

@@ -19,7 +19,7 @@ import {
   neverReceived,
   settleAddressFetch,
 } from "@/utils/address-rows";
-import { AddressBalances, AddressRecord, AddressTotals, NeptuneKeyType } from "@/utils/api/types";
+import { AddressBalances, AddressRecord, NeptuneKeyType } from "@/utils/api/types";
 import { notify } from "@/utils/notify";
 import {
   ActionIcon,
@@ -40,7 +40,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconCheck, IconCopy, IconLock, IconPlus, IconQrcode } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconPlus, IconQrcode } from "@tabler/icons-react";
 import { format } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -159,8 +159,8 @@ export default function AddressesPage() {
         // A fixed id replaces the previous toast, so repeated failures show one.
         notify.error(
           settled.balancesError.error,
-          "Balances are shown as zero. Please try again.",
-          "Couldn't load address balances",
+          "Received amounts are not shown. Please try again.",
+          "Couldn't load received amounts",
           { id: "address-balances-error" }
         );
       }
@@ -411,14 +411,6 @@ export default function AddressesPage() {
     </Modal>
   );
 
-  // Totals not shown in the table; a line is hidden while it holds no UTXOs.
-  const footer_line = (title: string, totals: AddressTotals) =>
-    totals.utxo_count > 0 && (
-      <Text size="xs" c="dimmed">
-        {title}: {formatNpt(totals.unspent)}
-      </Text>
-    );
-
   return (
     <WithTitlePageHeader title="Receive addresses">
       {qr_modal}
@@ -500,9 +492,8 @@ export default function AddressesPage() {
                 highlightOnHover
                 layout="fixed"
                 w="100%"
-                // Fits the default window; narrower windows scroll sideways
-                // instead of squeezing the address column.
-                miw={780}
+                // Fits the smallest window without scrolling sideways.
+                miw={560}
                 horizontalSpacing={8}
                 styles={{ td: { verticalAlign: "top" }, th: { whiteSpace: "nowrap" } }}
               >
@@ -517,17 +508,11 @@ export default function AddressesPage() {
                   <Table.Tr>
                     <Table.Th w={45}>#</Table.Th>
                     <Table.Th>Address</Table.Th>
+                    <Table.Th w={120} ta="right">
+                      Total received
+                    </Table.Th>
                     <Table.Th w={115} ta="right">
-                      Balance
-                    </Table.Th>
-                    <Table.Th w={110} ta="right">
-                      Received
-                    </Table.Th>
-                    <Table.Th w={65} ta="right">
-                      UTXOs
-                    </Table.Th>
-                    <Table.Th w={110} ta="right">
-                      Last activity
+                      Last received
                     </Table.Th>
                     <Table.Th w={70} ta="right">
                       Actions
@@ -558,9 +543,8 @@ export default function AddressesPage() {
                               </Text>
                             </UnstyledButton>
                           </Tooltip>
-                          {/* Abbreviated on every tab, to leave room for the balance
-                              columns; the QR and copy actions carry the full
-                              address, hence copy={false}. */}
+                          {/* Abbreviated on every tab; the QR and copy actions
+                              carry the full address, hence copy={false}. */}
                           <MonoText
                             value={item.address}
                             chars={9}
@@ -570,42 +554,20 @@ export default function AddressesPage() {
                           />
                         </Table.Td>
                         <Table.Td ta="right">
-                          {neverReceived(item) ? (
-                            no_value
-                          ) : (
-                            <>
-                              <Text size="sm">{formatNpt(item.unspent)}</Text>
-                              {formatNpt(item.locked) !== "0" && (
-                                <Tooltip label="Time-locked" withArrow position="top">
-                                  <Group gap={4} justify="flex-end" wrap="nowrap">
-                                    <IconLock size={12} color="var(--mantine-color-dimmed)" />
-                                    <Text size="sm" c="dimmed">
-                                      {formatNpt(item.locked)}
-                                    </Text>
-                                  </Group>
-                                </Tooltip>
-                              )}
-                            </>
-                          )}
-                        </Table.Td>
-                        <Table.Td ta="right">
                           {neverReceived(item) ? no_value : formatNpt(item.received)}
                         </Table.Td>
                         <Table.Td ta="right">
-                          {neverReceived(item) ? no_value : groupThousands(item.utxo_count)}
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          {item.last_activity_height === null ? (
+                          {item.last_received_height === null ? (
                             no_value
                           ) : (
                             <>
-                              {item.last_activity_timestamp !== null && (
+                              {item.last_received_timestamp !== null && (
                                 <Text size="sm">
-                                  {format(item.last_activity_timestamp, "yyyy-MM-dd")}
+                                  {format(item.last_received_timestamp, "yyyy-MM-dd")}
                                 </Text>
                               )}
                               <Text size="sm" c="dimmed">
-                                Block {groupThousands(item.last_activity_height)}
+                                Block {groupThousands(item.last_received_height)}
                               </Text>
                             </>
                           )}
@@ -622,10 +584,6 @@ export default function AddressesPage() {
               </Table>
             </ScrollArea>
           )}
-          <Box mt="xs">
-            {footer_line("Internal (change & mining rewards to internal keys)", balances.internal)}
-            {footer_line("Unclassified", balances.unattributed)}
-          </Box>
         </Tabs.Panel>
       </Tabs>
     </WithTitlePageHeader>

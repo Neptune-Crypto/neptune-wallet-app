@@ -16,8 +16,8 @@ const emptyTotals = {
   unspent: zero,
   locked: zero,
   utxo_count: 0,
-  last_activity_height: null,
-  last_activity_timestamp: null,
+  last_received_height: null,
+  last_received_timestamp: null,
 };
 
 const addresses: AddressRecord[] = [
@@ -35,8 +35,8 @@ const balances: AddressBalances = {
       unspent: "3",
       locked: "1",
       utxo_count: 2,
-      last_activity_height: 100,
-      last_activity_timestamp: 1764000000000,
+      last_received_height: 100,
+      last_received_timestamp: 1764000000000,
     },
     {
       key_type: "EcHybrid",
@@ -45,8 +45,8 @@ const balances: AddressBalances = {
       unspent: "7",
       locked: zero,
       utxo_count: 1,
-      last_activity_height: 50,
-      last_activity_timestamp: 1763000000000,
+      last_received_height: 50,
+      last_received_timestamp: 1763000000000,
     },
   ],
   internal: emptyTotals,
@@ -62,8 +62,8 @@ test("Balances attach by key index", () => {
   assert.strictEqual(row.unspent, "3");
   assert.strictEqual(row.locked, "1");
   assert.strictEqual(row.utxo_count, 2);
-  assert.strictEqual(row.last_activity_height, 100);
-  assert.strictEqual(row.last_activity_timestamp, 1764000000000);
+  assert.strictEqual(row.last_received_height, 100);
+  assert.strictEqual(row.last_received_timestamp, 1764000000000);
 });
 
 test("Balances of another key type do not attach", () => {
@@ -89,8 +89,8 @@ test("Addresses without a balance get zeros", () => {
     unspent: "0",
     locked: "0",
     utxo_count: 0,
-    last_activity_height: null,
-    last_activity_timestamp: null,
+    last_received_height: null,
+    last_received_timestamp: null,
   });
 });
 
