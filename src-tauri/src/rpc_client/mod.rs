@@ -255,6 +255,9 @@ pub(crate) enum BroadcastError {
     Connection(reqwest::Error),
     #[error("Server error: {0}")]
     Server(anyhow::Error),
+    /// The node checked the transaction and turned it down.
+    #[error("Server error: Failed to submit transaction: {0}")]
+    Refused(SubmitTransactionError),
     #[error("Internal error: {0}")]
     Internal(anyhow::Error),
     /// Built on a block too far behind the node's tip.
@@ -264,12 +267,24 @@ pub(crate) enum BroadcastError {
     UnspecifiedServerError,
 }
 
+impl BroadcastError {
+    /// Whether the node answered and turned the transaction down. After any
+    /// other error it may still have taken the transaction.
+    pub(crate) fn is_refusal(&self) -> bool {
+        matches!(
+            self,
+            Self::NotConfirmable | Self::Refused(_) | Self::UnspecifiedServerError
+        )
+    }
+}
+
 impl From<RpcError> for BroadcastError {
     fn from(value: RpcError) -> Self {
         match value {
             RpcError::SubmitTransaction(SubmitTransactionError::NotConfirmable) => {
                 Self::NotConfirmable
             }
+            RpcError::SubmitTransaction(reason) => Self::Refused(reason),
             other => Self::Server(anyhow::Error::msg(other.to_string())),
         }
     }
@@ -308,15 +323,19 @@ mod tests {
     }
 
     #[test]
-    fn other_submission_failures_are_server_errors() {
-        let err: BroadcastError =
-            RpcError::SubmitTransaction(SubmitTransactionError::FeeNegative).into();
-        assert!(matches!(err, BroadcastError::Server(_)));
+    fn other_submission_failures_are_refusals() {
+        let rpc_error = RpcError::SubmitTransaction(SubmitTransactionError::FeeNegative);
+        let message = format!("Server error: {rpc_error}");
+        let err: BroadcastError = rpc_error.into();
+        assert!(matches!(err, BroadcastError::Refused(_)));
+        assert!(err.is_refusal());
+        assert_eq!(message, err.to_string());
     }
 
     #[test]
     fn unrelated_rpc_errors_are_server_errors() {
         let err: BroadcastError = RpcError::InvalidAddress.into();
         assert!(matches!(err, BroadcastError::Server(_)));
+        assert!(!err.is_refusal());
     }
 }

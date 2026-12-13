@@ -87,7 +87,7 @@ export interface AddressBalance extends AddressTotals {
 // Matches the Rust AddressBalances struct
 export interface AddressBalances {
   by_key: AddressBalance[];
-  // Symmetric keys: change and the wallet's own mining rewards.
+  // Change keys and symmetric keys: change and the wallet's own mining rewards.
   internal: AddressTotals;
   // UTXOs that match no known key.
   unattributed: AddressTotals;

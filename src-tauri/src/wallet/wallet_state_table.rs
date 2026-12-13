@@ -189,6 +189,18 @@ sqlx_migrator::sqlite_migration!(
     )]
 );
 
+struct CreateChangeKeysMigration;
+sqlx_migrator::sqlite_migration!(
+    CreateChangeKeysMigration,
+    "wallet_state",
+    "create_change_keys",
+    sqlx_migrator::vec_box![],
+    sqlx_migrator::vec_box![(
+        "CREATE TABLE change_keys (key_index INTEGER PRIMARY KEY, used INTEGER NOT NULL)", //up
+        "DROP TABLE change_keys"                                                           //down
+    )]
+);
+
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct UtxoDbData {
     pub(crate) id: i64,
@@ -338,6 +350,7 @@ impl WalletState {
         migrator.add_migration(Box::new(AddWatchOnlySpendTrackingMigration))?;
         migrator.add_migration(Box::new(BackfillSpentHeightMigration))?;
         migrator.add_migration(Box::new(CreateAddressLabelsMigration))?;
+        migrator.add_migration(Box::new(CreateChangeKeysMigration))?;
 
         let mut conn = self.pool.acquire().await?;
         // use apply all to apply all pending migration

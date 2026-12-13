@@ -39,10 +39,11 @@ pub(crate) struct AddressBalance {
 /// is not attributed to any key until it is confirmed.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct AddressBalances {
-    /// Non-symmetric keys with at least one UTXO, ordered by key type and
-    /// index.
+    /// The keys with at least one UTXO, except symmetric and change keys,
+    /// ordered by key type and index.
     pub by_key: Vec<AddressBalance>,
-    /// All symmetric keys: change and the wallet's own mining rewards.
+    /// Change keys and all symmetric keys: change and the wallet's own mining
+    /// rewards.
     pub internal: AddressTotals,
     /// UTXOs that match no known or future key.
     pub unattributed: AddressTotals,
@@ -134,6 +135,8 @@ impl super::WalletState {
             }
         }
 
+        let change_keys = self.change_key_indices().await?;
+
         let now = Timestamp::now();
         let mut by_key: HashMap<(KeyType, u64), Sums> = HashMap::new();
         let mut internal = Sums::default();
@@ -141,6 +144,7 @@ impl super::WalletState {
         for utxo in self.get_utxos().await? {
             let sums = match owner.get(&utxo.recovery_data.receiver_preimage) {
                 Some((KeyType::Symmetric, _)) => &mut internal,
+                Some((KeyType::ViewingAddress, idx)) if change_keys.contains(idx) => &mut internal,
                 Some(&key) => by_key.entry(key).or_default(),
                 None => &mut unattributed,
             };

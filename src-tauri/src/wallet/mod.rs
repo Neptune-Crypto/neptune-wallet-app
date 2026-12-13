@@ -18,6 +18,7 @@ use neptune_mutator_set::addition_record::AdditionRecord;
 use neptune_mutator_set::commit;
 use neptune_mutator_set::mutator_set_accumulator::MutatorSetAccumulator;
 use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
+use neptune_primitives::block_height::BlockHeight;
 use neptune_primitives::data_directory::DataDirectory;
 use neptune_primitives::network::Network;
 use neptune_primitives::timestamp::Timestamp;
@@ -67,6 +68,12 @@ pub(crate) mod wallet_file;
 mod wallet_state_table;
 pub(crate) mod watch_only;
 
+/// How far below a coin's confirming block the wallet looks for the tip its
+/// transaction was made on. Nodes drop transactions older than ten hours,
+/// about 61 blocks at the target block time; the margin allows for faster
+/// blocks.
+const MAX_BLOCKS_TO_CONFIRMATION: u64 = 200;
+
 pub(crate) struct WalletState {
     key: WalletEntropy,
     scan_config: ScanConfig,
@@ -84,8 +91,7 @@ pub(crate) struct WalletState {
     /// derived addresses of this type.
     ec_hybrid_key_index: AtomicU64,
 
-    /// The index of the *next* derived address. Equivalently the number of
-    /// derived addresses of this type.
+    /// The number of derived keys of this type: addresses and change keys.
     viewing_address_key_index: AtomicU64,
 
     /// The number of keys that will be looked ahead when scanning for UTXOs
@@ -96,8 +102,9 @@ pub(crate) struct WalletState {
     id: i64,
 
     /// Guards wallet state against concurrent mutation. Held while a block is
-    /// applied, and while a send reads or writes the tables a block touches. Not
-    /// held across proving, which touches no wallet state.
+    /// applied, while a send reads or writes the tables a block touches, and
+    /// while a new address or a change key is handed out. Not held across
+    /// proving, which touches no wallet state.
     spend_lock: tokio::sync::Mutex<()>,
 
     /// Serializes sends against each other, including across proving, when a
@@ -514,6 +521,7 @@ impl WalletState {
         let all_addition_records: HashSet<_> = block.all_addition_records().into_iter().collect();
 
         let spending_keys = self.known_and_future_keys();
+        let first_new_viewing_key = self.ephemeral_key_index(KeyType::ViewingAddress);
 
         let mut all_announced = vec![];
         for (key_type, keys) in &spending_keys {
@@ -535,6 +543,25 @@ impl WalletState {
                 .collect();
 
             all_announced.extend(incoming);
+        }
+
+        // Coins on viewing-address keys tell change keys from addresses.
+        for (idx, key) in &spending_keys[&KeyType::ViewingAddress] {
+            let is_change = {
+                let coins = all_announced
+                    .iter()
+                    .filter(|utxo| utxo.receiver_preimage == key.privacy_preimage())
+                    .filter(|utxo| all_addition_records.contains(&utxo.addition_record()))
+                    .collect_vec();
+                if coins.is_empty() {
+                    continue;
+                }
+                coins
+                    .iter()
+                    .any(|utxo| self.is_made_by_own_seed(utxo, block.kernel.header.height))
+            };
+            self.note_coin_on_viewing_key(*idx, *idx >= first_new_viewing_key, is_change)
+                .await?;
         }
 
         // The guesser reward may be locked to any of our known or future keys,
@@ -581,6 +608,24 @@ impl WalletState {
         self.store_all_key_indices().await?;
 
         Ok(receive.into_iter().collect())
+    }
+
+    /// Whether the coin confirmed at the given height was made by a wallet on
+    /// this seed, as change is.
+    ///
+    /// Such a coin's sender randomness derives from the seed, the receiver and
+    /// the tip height at the time the transaction was made.
+    fn is_made_by_own_seed(&self, utxo: &IncomingUtxo, confirmed_at: BlockHeight) -> bool {
+        let receiver_digest = utxo.receiver_preimage.hash();
+        let confirmed_at: u64 = confirmed_at.into();
+        (confirmed_at.saturating_sub(MAX_BLOCKS_TO_CONFIRMATION)..confirmed_at)
+            .rev()
+            .any(|tip| {
+                let sender_randomness = self
+                    .key
+                    .generate_sender_randomness(tip.into(), receiver_digest);
+                sender_randomness == utxo.sender_randomness
+            })
     }
 
     /// Bump the derivation index of `key_type` so that it is past `key_idx`.

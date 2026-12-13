@@ -14,6 +14,7 @@ use neptune_mempool::transaction_kernel_id::Txid;
 use neptune_mutator_set::mutator_set_accumulator::MutatorSetAccumulator;
 use neptune_primitives::block_height::BlockHeight;
 use neptune_primitives::timestamp::Timestamp;
+use neptune_wallet::address::KeyType;
 use neptune_wallet::address::ReceivingAddress;
 use neptune_wallet::address::SpendingKey;
 use neptune_wallet::expected_utxo::ExpectedUtxo;
@@ -77,14 +78,12 @@ impl super::WalletState {
             "stmi: step 1. get change key.",
         );
 
-        let change_key = {
-            // TODO: Improve privacy by avoiding the reuse of symmetric keys.
-            let symmetric_key = self.key.nth_symmetric_key(0);
-            let spending_key = SpendingKey::Symmetric(symmetric_key);
-            // self.set_num_symmetric_keys(self.num_symmetric_keys() + 1)
-            //     .await?;
-            spending_key
-        };
+        // A key of its own for each send: a shared key would link the sends on
+        // chain through its receiver identifier.
+        let change_key_index = self.reserve_change_key().await?;
+        let change_key = self
+            .key
+            .nth_spending_key(KeyType::ViewingAddress, change_key_index);
 
         // Pinning the first attempt's selection keeps the input set stable across
         // rebuilds, and with it the lustration decision the user approved.
@@ -245,15 +244,24 @@ impl super::WalletState {
                 "stmi: step 5. broadcast transaction.",
             );
 
+            if proven.change_commitment.is_some() {
+                self.use_change_key(change_key_index).await?;
+            }
+
             match rpc_client::node_rpc_client()
                 .broadcast_transaction(proven.transaction.clone())
                 .await
             {
                 Ok(_txid) => break proven,
-                Err(BroadcastError::NotConfirmable) => {
+                Err(e) => {
+                    if e.is_refusal() {
+                        self.return_change_key(change_key_index).await;
+                    }
+                    if !matches!(e, BroadcastError::NotConfirmable) {
+                        return Err(e.into());
+                    }
                     info!("Node rejected the transaction as not confirmable.");
                 }
-                Err(e) => return Err(e.into()),
             }
 
             if attempt == MAX_SEND_ATTEMPTS {
@@ -697,4 +705,189 @@ pub(crate) enum SendError {
     RequiresLustration(#[from] LustrationError),
     #[error(transparent)]
     NotConfirmable(#[from] NotConfirmableError),
+}
+
+#[cfg(test)]
+mod tests {
+    use neptune_consensus::transaction::transaction_kernel::TransactionKernelProxy;
+    use neptune_wallet::wallet_entropy::WalletEntropy;
+
+    use super::*;
+    use crate::tests::test_devnet_wallet;
+    use crate::tests::wallet_block_from_test_data;
+    use crate::wallet::wallet_block::WalletBlock;
+    use crate::wallet::WalletState;
+    use crate::wallet::MAX_BLOCKS_TO_CONFIRMATION;
+
+    const HEIGHT: u64 = 38260;
+
+    /// The test block of [`HEIGHT`], rebuilt to pay only the given outputs.
+    fn block_paying(outputs: &[TxOutput]) -> WalletBlock {
+        let mut block = wallet_block_from_test_data(HEIGHT).unwrap();
+        let mut proxy =
+            TransactionKernelProxy::from(block.kernel.body.transaction_kernel().clone());
+        proxy.inputs = vec![];
+        proxy.outputs = outputs.iter().map(|o| o.addition_record()).collect();
+        proxy.announcements = outputs.iter().filter_map(|o| o.announcement()).collect();
+        block.kernel.body.transaction_kernel = proxy.into_kernel();
+        block
+    }
+
+    /// Change as a send makes it on a tip `blocks_before` below [`HEIGHT`].
+    async fn change_to(wallet_state: &WalletState, index: u64, blocks_before: u64) -> TxOutput {
+        let key = WalletEntropy::devnet_wallet().nth_spending_key(KeyType::ViewingAddress, index);
+        wallet_state
+            .create_change_output(
+                NativeCurrencyAmount::coins(3),
+                key,
+                UtxoNotificationMedium::OnChain,
+                (HEIGHT - blocks_before).into(),
+            )
+            .await
+            .unwrap()
+    }
+
+    /// A payment from someone else to one of the wallet's viewing addresses.
+    fn payment_to(index: u64) -> TxOutput {
+        let address = WalletEntropy::devnet_wallet()
+            .nth_spending_key(KeyType::ViewingAddress, index)
+            .to_address();
+        TxOutput::onchain_native_currency(
+            NativeCurrencyAmount::coins(5),
+            Digest::default(),
+            address,
+            false,
+        )
+    }
+
+    async fn shown_viewing_indices(wallet_state: &WalletState) -> Vec<i32> {
+        wallet_state
+            .known_addresses(KeyType::ViewingAddress)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|a| a.key_index)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn change_on_a_viewing_key_is_found_and_spendable() {
+        let wallet_state = test_devnet_wallet().await;
+        let index = wallet_state.reserve_change_key().await.unwrap();
+        let change = change_to(&wallet_state, index, 1).await;
+        wallet_state.use_change_key(index).await.unwrap();
+
+        let block = block_paying(std::slice::from_ref(&change));
+        wallet_state.update_new_tip(&block).await.unwrap();
+
+        let utxos = wallet_state.get_utxos().await.unwrap();
+        assert_eq!(1, utxos.len());
+        let utxo = &utxos[0].recovery_data.utxo;
+        assert_eq!(change.utxo(), *utxo);
+        let key = wallet_state.find_spending_key_for_utxo(utxo).unwrap();
+        assert!(key.lock_script_and_witness().can_unlock(utxo));
+
+        let balances = wallet_state.address_balances().await.unwrap();
+        assert!(balances.by_key.is_empty());
+        assert_eq!(1, balances.internal.utxo_count);
+        assert_eq!(vec![0], shown_viewing_indices(&wallet_state).await);
+    }
+
+    #[tokio::test]
+    async fn change_is_recognized_after_a_restore() {
+        // Change of two sends and a payment from someone else, found by a
+        // wallet that never made the sends.
+        let wallet_state = test_devnet_wallet().await;
+        let outputs = [
+            change_to(&wallet_state, 1, 1).await,
+            change_to(&wallet_state, 2, MAX_BLOCKS_TO_CONFIRMATION).await,
+            payment_to(3),
+        ];
+        wallet_state
+            .update_new_tip(&block_paying(&outputs))
+            .await
+            .unwrap();
+
+        assert_eq!(3, wallet_state.get_utxos().await.unwrap().len());
+        assert_eq!(vec![0, 3], shown_viewing_indices(&wallet_state).await);
+
+        let balances = wallet_state.address_balances().await.unwrap();
+        assert_eq!(2, balances.internal.utxo_count);
+        assert_eq!(1, balances.by_key.len());
+        assert_eq!(3, balances.by_key[0].key_index);
+
+        // The next send does not reuse a key that holds change.
+        assert_eq!(4, wallet_state.reserve_change_key().await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn payment_to_a_reserved_key_makes_it_an_address() {
+        let wallet_state = test_devnet_wallet().await;
+        let reserved = wallet_state.reserve_change_key().await.unwrap();
+        wallet_state
+            .update_new_tip(&block_paying(&[payment_to(reserved)]))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            vec![0, reserved as i32],
+            shown_viewing_indices(&wallet_state).await
+        );
+        let balances = wallet_state.address_balances().await.unwrap();
+        assert_eq!(0, balances.internal.utxo_count);
+        assert_eq!(
+            reserved + 1,
+            wallet_state.reserve_change_key().await.unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn change_on_a_reserved_key_uses_it_up() {
+        let wallet_state = test_devnet_wallet().await;
+        let reserved = wallet_state.reserve_change_key().await.unwrap();
+        let address = wallet_state
+            .generate_new_address(KeyType::ViewingAddress)
+            .await
+            .unwrap();
+
+        // Another device on the same seed paid its change to the key.
+        let change = change_to(&wallet_state, reserved, 1).await;
+        wallet_state
+            .update_new_tip(&block_paying(&[change]))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            vec![0, address.key_index],
+            shown_viewing_indices(&wallet_state).await
+        );
+        assert_eq!(
+            address.key_index as u64 + 1,
+            wallet_state.reserve_change_key().await.unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn own_payment_to_a_shown_address_is_not_change() {
+        let wallet_state = test_devnet_wallet().await;
+        let address = wallet_state
+            .generate_new_address(KeyType::ViewingAddress)
+            .await
+            .unwrap();
+
+        // Made like change, but paid to an address the wallet shows.
+        let to_self = change_to(&wallet_state, address.key_index as u64, 1).await;
+        wallet_state
+            .update_new_tip(&block_paying(&[to_self]))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            vec![0, address.key_index],
+            shown_viewing_indices(&wallet_state).await
+        );
+        let balances = wallet_state.address_balances().await.unwrap();
+        assert_eq!(0, balances.internal.utxo_count);
+        assert_eq!(1, balances.by_key.len());
+    }
 }

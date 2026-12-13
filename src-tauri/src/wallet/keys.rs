@@ -1,5 +1,6 @@
 use core::sync;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::ops::Deref;
 use std::range::Range;
 use std::sync::atomic::Ordering;
@@ -16,6 +17,10 @@ use neptune_wallet::address::SpendingKey;
 use rayon::prelude::*;
 use serde::Serialize;
 use strum::IntoEnumIterator;
+use tracing::warn;
+
+const MARK_CHANGE_KEY_USED: &str = "INSERT INTO change_keys (key_index, used) VALUES (?, 1) \
+     ON CONFLICT(key_index) DO UPDATE SET used = 1";
 
 /// Display information about an address
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -51,7 +56,7 @@ impl super::WalletState {
     }
 
     /// Return all addresses of the specified type, except for symmetric
-    /// addresses.
+    /// addresses. Change keys are left out.
     ///
     /// Returns an error if called with the key type of symmetric addresses
     /// since these cannot be presented in a secure manner, at the time of
@@ -72,8 +77,15 @@ impl super::WalletState {
             start: 0,
             end: key_index,
         };
+        let change_keys = match key_type {
+            KeyType::ViewingAddress => self.change_key_indices().await?,
+            _ => HashSet::new(),
+        };
         let keys = self.keys(range, key_type);
-        let addresses = keys.into_iter().map(|(idx, x)| (idx, x.to_address()));
+        let addresses = keys
+            .into_iter()
+            .filter(|(idx, _)| !change_keys.contains(idx))
+            .map(|(idx, x)| (idx, x.to_address()));
 
         let labels: HashMap<i64, String> =
             sqlx::query_as("SELECT key_index, label FROM address_labels WHERE key_type = ?")
@@ -152,8 +164,14 @@ impl super::WalletState {
             "Symmetric keys should not be used"
         );
 
+        let _spend_guard = self.spend_lock.lock().await;
+
         // Key index represents the *next* address to be derived.
-        let key_index = self.ephemeral_key_index(key_type);
+        let mut key_index = self.ephemeral_key_index(key_type);
+        if key_type == KeyType::ViewingAddress {
+            // The next key may be reserved for the change of a send.
+            key_index = self.skip_change_keys(key_index).await?;
+        }
         ensure!(
             key_index <= i32::MAX as u64,
             "Key index cannot exceed i32::MAX"
@@ -169,6 +187,102 @@ impl super::WalletState {
             self.network,
             None,
         ))
+    }
+
+    /// Return the indices of the viewing-address keys set aside for change.
+    pub(crate) async fn change_key_indices(&self) -> Result<HashSet<u64>> {
+        let indices: Vec<i64> = sqlx::query_scalar("SELECT key_index FROM change_keys")
+            .fetch_all(&self.pool)
+            .await?;
+
+        Ok(indices.into_iter().map(|idx| idx as u64).collect())
+    }
+
+    async fn skip_change_keys(&self, mut index: u64) -> Result<u64> {
+        let change_keys = self.change_key_indices().await?;
+        while change_keys.contains(&index) {
+            index += 1;
+        }
+
+        Ok(index)
+    }
+
+    /// Return the index of the viewing-address key that the next send pays
+    /// its change to.
+    ///
+    /// The key only counts as used once [`Self::use_change_key`] is called, so
+    /// a send that fails before then leaves it to the next send.
+    pub(crate) async fn reserve_change_key(&self) -> Result<u64> {
+        let _spend_guard = self.spend_lock.lock().await;
+
+        let reserved: Option<i64> =
+            sqlx::query_scalar("SELECT MIN(key_index) FROM change_keys WHERE used = 0")
+                .fetch_one(&self.pool)
+                .await?;
+        if let Some(index) = reserved {
+            return Ok(index as u64);
+        }
+
+        let next = self.ephemeral_key_index(KeyType::ViewingAddress);
+        let index = self.skip_change_keys(next).await?;
+        sqlx::query("INSERT INTO change_keys (key_index, used) VALUES (?, 0)")
+            .bind(i64::try_from(index)?)
+            .execute(&self.pool)
+            .await?;
+
+        Ok(index)
+    }
+
+    /// Count a reserved change key as used.
+    ///
+    /// To be called before the transaction leaves the wallet: from then on a
+    /// coin can arrive on the key.
+    pub(crate) async fn use_change_key(&self, index: u64) -> Result<()> {
+        let _spend_guard = self.spend_lock.lock().await;
+
+        sqlx::query(MARK_CHANGE_KEY_USED)
+            .bind(i64::try_from(index)?)
+            .execute(&self.pool)
+            .await?;
+        let next = self.ephemeral_key_index(KeyType::ViewingAddress);
+        self.set_key_index(KeyType::ViewingAddress, next.max(index + 1))
+            .await
+    }
+
+    /// Take back [`Self::use_change_key`]: the node refused the transaction,
+    /// so no coin will arrive on the key and the next send can have it.
+    pub(crate) async fn return_change_key(&self, index: u64) {
+        let returned = sqlx::query("UPDATE change_keys SET used = 0 WHERE key_index = ?")
+            .bind(index as i64)
+            .execute(&self.pool)
+            .await;
+        if let Err(e) = returned {
+            warn!("Could not return change key {index}: {e}");
+        }
+    }
+
+    /// Take note of a coin that arrived on a viewing-address key.
+    ///
+    /// Change makes the key a used change key, unless the key is an address
+    /// already. Any other coin ends a reservation: someone else knows the key
+    /// as an address.
+    pub(crate) async fn note_coin_on_viewing_key(
+        &self,
+        index: u64,
+        is_new_key: bool,
+        is_change: bool,
+    ) -> Result<()> {
+        let query = match (is_change, is_new_key) {
+            (true, true) => MARK_CHANGE_KEY_USED,
+            (true, false) => "UPDATE change_keys SET used = 1 WHERE key_index = ?",
+            (false, _) => "DELETE FROM change_keys WHERE key_index = ? AND used = 0",
+        };
+        sqlx::query(query)
+            .bind(i64::try_from(index)?)
+            .execute(&self.pool)
+            .await?;
+
+        Ok(())
     }
 
     /// Return all known spending keys.
@@ -352,6 +466,92 @@ mod tests {
                 [addresses_before, generated_addresses].concat()
             )
         }
+    }
+
+    async fn shown_viewing_indices(wallet_state: &crate::wallet::WalletState) -> Vec<i32> {
+        wallet_state
+            .known_addresses(KeyType::ViewingAddress)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|a| a.key_index)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn change_key_is_used_up_only_by_use() {
+        let wallet_state = test_devnet_wallet().await;
+
+        // Key 0 is an address from the start.
+        let first = wallet_state.reserve_change_key().await.unwrap();
+        assert_eq!(1, first);
+
+        // A send that failed: the next one gets the same key.
+        assert_eq!(first, wallet_state.reserve_change_key().await.unwrap());
+        assert_eq!(1, wallet_state.ephemeral_key_index(KeyType::ViewingAddress));
+
+        wallet_state.use_change_key(first).await.unwrap();
+        assert_eq!(
+            2,
+            wallet_state
+                .persisted_key_index(KeyType::ViewingAddress)
+                .await
+                .unwrap()
+        );
+        assert_eq!(2, wallet_state.reserve_change_key().await.unwrap());
+
+        // A rebuilt send uses its key a second time.
+        wallet_state.use_change_key(first).await.unwrap();
+        assert_eq!(2, wallet_state.reserve_change_key().await.unwrap());
+
+        assert_eq!(vec![0], shown_viewing_indices(&wallet_state).await);
+    }
+
+    #[tokio::test]
+    async fn refused_send_returns_its_key() {
+        let wallet_state = test_devnet_wallet().await;
+        let index = wallet_state.reserve_change_key().await.unwrap();
+        wallet_state.use_change_key(index).await.unwrap();
+        wallet_state.return_change_key(index).await;
+
+        assert_eq!(index, wallet_state.reserve_change_key().await.unwrap());
+        assert_eq!(vec![0], shown_viewing_indices(&wallet_state).await);
+    }
+
+    #[tokio::test]
+    async fn new_address_skips_change_keys() {
+        let wallet_state = test_devnet_wallet().await;
+
+        // An address asked for while a send is being proven.
+        let reserved = wallet_state.reserve_change_key().await.unwrap();
+        let address = wallet_state
+            .generate_new_address(KeyType::ViewingAddress)
+            .await
+            .unwrap();
+        assert_eq!(reserved + 1, address.key_index as u64);
+        assert_eq!(
+            vec![0, address.key_index],
+            shown_viewing_indices(&wallet_state).await
+        );
+
+        // The skipped key stays reserved.
+        assert_eq!(reserved, wallet_state.reserve_change_key().await.unwrap());
+        wallet_state.use_change_key(reserved).await.unwrap();
+        assert_eq!(
+            vec![0, address.key_index],
+            shown_viewing_indices(&wallet_state).await
+        );
+        assert_eq!(
+            reserved + 2,
+            wallet_state.reserve_change_key().await.unwrap()
+        );
+
+        // Other key types are not affected.
+        let generation = wallet_state
+            .generate_new_address(KeyType::Generation)
+            .await
+            .unwrap();
+        assert_eq!(1, generation.key_index);
     }
 
     #[tokio::test]
