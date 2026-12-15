@@ -158,7 +158,7 @@ export default function ConfirmSecret(props: Props) {
           );
         })}
       </div>
-      <div className={classes.words} style={{ marginTop: 18, minHeight: 80 }}>
+      <div className={classes.words} style={{ marginTop: 18, minHeight: 70 }}>
         {inputWords.map((word, index) => (
           <button
             type="button"

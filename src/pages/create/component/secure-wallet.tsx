@@ -7,7 +7,7 @@ import { Button } from "@mantine/core";
 import * as bip39 from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
 import { IconCloudOff, IconEye, IconPencil, IconReload } from "@tabler/icons-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { WizardFooter } from "../../home/component/wizard";
 import classes from "../../home/onboarding.module.css";
 
@@ -19,13 +19,22 @@ export default function SecureWallet(props: Props) {
   const { nextStep, onBack } = props;
   const mnemonic = useMnemonic();
   const [revealedOnce, setRevealedOnce] = useState(false);
+  const revealedAt = useRef(0);
   const dispatch = useAppDispatch();
 
   const { visible: visibleMnemonic, reveal: showMnemonic } = useSeedHideTimer();
 
   function reveal() {
+    if (!revealedOnce) revealedAt.current = Date.now();
     setRevealedOnce(true);
     showMnemonic();
+  }
+
+  // The second click of a double click on "Reveal" lands on the button that
+  // takes its place, and would leave the words unread.
+  function confirmWritten() {
+    if (Date.now() - revealedAt.current < 1000) return;
+    nextStep();
   }
 
   return (
@@ -83,11 +92,11 @@ export default function SecureWallet(props: Props) {
       )}
       <WizardFooter onBack={onBack}>
         {revealedOnce ? (
-          <Button size="md" miw={190} onClick={nextStep}>
+          <Button key="written" size="md" miw={190} onClick={confirmWritten}>
             I wrote it down
           </Button>
         ) : (
-          <Button size="md" miw={190} onClick={reveal}>
+          <Button key="reveal" size="md" miw={190} onClick={reveal}>
             Reveal seed phrase
           </Button>
         )}

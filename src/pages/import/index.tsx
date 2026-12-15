@@ -21,8 +21,8 @@ export default function ImportPage(props: Props) {
 
   return (
     <div className={classes.screen}>
-      <div className={classes.formPane}>
-        <div className={classes.inner} style={{ maxWidth: active === 0 ? 440 : 520 }}>
+      <div className={classes.formPane} data-wizard={inWizard || undefined}>
+        <div className={classes.inner}>
           {inWizard && <WizardSteps steps={STEPS} active={active} />}
           {active === 0 && <ImportCreatePassword nextStep={nextStep} onBack={onBack} />}
           {active === 1 && <ImportCecret nextStep={nextStep} onBack={prevStep} />}

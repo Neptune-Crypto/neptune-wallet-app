@@ -1,4 +1,4 @@
-import { passwordStrength } from "@/utils/password-strength";
+import { isPasswordLongEnough, passwordStrength } from "@/utils/password-strength";
 import { Button, PasswordInput, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconArrowLeft, IconCheck } from "@tabler/icons-react";
@@ -56,7 +56,7 @@ export function PasswordStep({
   const mismatch = confirmPassword !== "" && confirmPassword !== password;
   // Enter submits through the same gate as the button, so a missing or
   // different confirmation can never set a password the user cannot repeat.
-  const ready = password !== "" && confirmPassword === password;
+  const ready = isPasswordLongEnough(password) && confirmPassword === password;
 
   return (
     <form
