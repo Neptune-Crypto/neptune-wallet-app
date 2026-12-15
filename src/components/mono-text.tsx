@@ -40,7 +40,7 @@ export default function MonoText({
   full = false,
   copy = true,
   copyLabel = "Copy",
-  fz = 13,
+  fz = 14,
   c,
   fw,
   ta,

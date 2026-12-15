@@ -12,6 +12,9 @@ const myColor: MantineColorsTuple = [
   "#1d2a90",
 ];
 const FONT_FAMILY = "'Inter Variable', 'Segoe UI', system-ui, sans-serif";
+// Geist Mono is bundled (app.css); the rest only cover a failed load.
+const FONT_FAMILY_MONOSPACE =
+  "'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 
 const theme = createTheme({
   // Pointer cursor on all checkboxes, radios and switches (they're clickable
@@ -21,6 +24,7 @@ const theme = createTheme({
   // Inter (self-hosted variable font, imported in main.tsx) for all Mantine
   // components; app.css applies the same stack to non-Mantine text.
   fontFamily: FONT_FAMILY,
+  fontFamilyMonospace: FONT_FAMILY_MONOSPACE,
   headings: {
     fontFamily: FONT_FAMILY,
     sizes: {
