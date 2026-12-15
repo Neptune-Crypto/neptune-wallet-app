@@ -93,7 +93,7 @@ export default function SecureWallet(props: Props) {
       <WizardFooter onBack={onBack}>
         {revealedOnce ? (
           <Button key="written" size="md" miw={190} onClick={confirmWritten}>
-            I wrote it down
+            I have written down my seed phrase
           </Button>
         ) : (
           <Button key="reveal" size="md" miw={190} onClick={reveal}>

@@ -17,21 +17,21 @@ export default function WindowTitlebarCard() {
                 id="titlebar-minimize"
                 onClick={() => appWindow.minimize()}
               >
-                <img src="/mdi_window-minimize.svg" alt="minimize" />
+                <img src="/mdi_window-minimize.svg" alt="Minimise" />
               </div>
               <div
                 className="titlebar-button"
                 id="titlebar-maximize"
                 onClick={() => appWindow.toggleMaximize()}
               >
-                <img src="/mdi_window-maximize.svg" alt="maximize" />
+                <img src="/mdi_window-maximize.svg" alt="Maximise" />
               </div>
               <div
                 className="titlebar-button"
                 id="titlebar-close"
                 onClick={() => appWindow.close()}
               >
-                <img src="/mdi_close.svg" alt="close" />
+                <img src="/mdi_close.svg" alt="Close" />
               </div>
             </div>
           </div>

@@ -435,7 +435,7 @@ export default function BatchTranferPage() {
       title: "Reveal older coins to spend them?",
       children: (
         <Stack gap={12}>
-          <Text size="sm">
+          <Text>
             Some coins in this transaction are old enough that the network requires them to be made
             public before you can spend them. This is a standard rule for older coins.
           </Text>

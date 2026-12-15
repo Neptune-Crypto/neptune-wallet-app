@@ -18,7 +18,7 @@ export async function handleImportRandomness(): Promise<void> {
       multiple: false,
       filters: [
         {
-          name: "Neptune Incoming Randomness Data",
+          name: "Neptune randomness file",
           extensions: ["dat"],
         },
       ],
@@ -52,7 +52,7 @@ export async function handleImportRandomness(): Promise<void> {
     } else {
       // Warning Notification (Zero Amount)
       notify.info(
-        "Did not manage to recover any funds. Check the log for details.",
+        "Did not manage to recover any funds. Check Settings > Logs for details.",
         "No funds recovered"
       );
     }
@@ -60,7 +60,7 @@ export async function handleImportRandomness(): Promise<void> {
     console.error("Failed to import randomness:", error);
 
     // Error Notification
-    notify.error(error, "Check the log for details.", "Couldn't import randomness", {
+    notify.error(error, "Check Settings > Logs for details.", "Couldn't import randomness", {
       sticky: true,
     });
   }

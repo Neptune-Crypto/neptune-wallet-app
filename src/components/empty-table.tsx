@@ -8,9 +8,7 @@ const EmptyTable = ({ message = "No data" }: { message?: string }) => {
     <Center style={{ flex: 1, width: "100%", minHeight: 180 }} p={30}>
       <Stack align="center" gap={8}>
         <IconInbox size={44} stroke={1.5} color="var(--ink-3)" />
-        <Text size="sm" c="dimmed">
-          {message}
-        </Text>
+        <Text c="dimmed">{message}</Text>
       </Stack>
     </Center>
   );

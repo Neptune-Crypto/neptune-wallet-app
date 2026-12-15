@@ -18,10 +18,8 @@ export const UpdateHandler = () => {
 
     openConfirm({
       title: "Update available",
-      children: (
-        <Text size="sm">A new version ({version}) is available. Download and install it now?</Text>
-      ),
-      labels: { confirm: "Update now", cancel: "Later" },
+      children: <Text>A new version ({version}) is available. Download and install it now?</Text>,
+      labels: { confirm: "Install and restart", cancel: "Later" },
       onConfirm: () => install(),
     });
   }, [status, version, install]);

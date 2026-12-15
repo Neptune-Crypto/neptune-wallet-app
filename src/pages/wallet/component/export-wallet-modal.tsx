@@ -134,7 +134,7 @@ export default function ExportWalletModal(props: Props) {
           leftSection={showMnemonic ? <IconEyeOff size={16} /> : <IconEye size={16} />}
           onClick={() => (showMnemonic ? hideMnemonic() : clickShowMnemonic())}
         >
-          {showMnemonic ? "Hide" : "Reveal"}
+          {showMnemonic ? "Hide" : "Show"}
         </Button>
         <Button onClick={close}>OK</Button>
       </DialogFooter>

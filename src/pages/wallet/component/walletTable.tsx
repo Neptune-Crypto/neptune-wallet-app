@@ -166,7 +166,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
   const [amountsHidden] = useHideAmounts();
   return (
     <Flex direction={"column"} gap={16}>
-      <Text size="sm">
+      <Text>
         "{wallet.name}" and its secret key are erased from this computer. Without your seed phrase
         backup, you will permanently lose access to its funds.
       </Text>
@@ -178,9 +178,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
           </span>
         </div>
       ) : (
-        <Text size="sm" c="dimmed">
-          This account's balance is 0.0000 NPT.
-        </Text>
+        <Text c="dimmed">This account's balance is 0.0000 NPT.</Text>
       )}
       <Checkbox
         size="sm"

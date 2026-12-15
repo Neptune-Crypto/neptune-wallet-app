@@ -24,11 +24,11 @@ export default function AccountSwitcher() {
 
   return (
     <Box px={12}>
-      <Menu shadow="md" width="target" position="bottom" withinPortal>
+      <Menu width="target" position="bottom" withinPortal>
         <Menu.Target>
           <UnstyledButton className={classes.accountSwitcher}>
             <Group gap={8} wrap="nowrap">
-              <Text size="sm" fw={560} truncate style={{ flex: 1, minWidth: 0 }}>
+              <Text fw={560} truncate style={{ flex: 1, minWidth: 0 }}>
                 {current?.name ?? "–"}
               </Text>
               <IconChevronDown size={16} style={{ flexShrink: 0, opacity: 0.7 }} />
