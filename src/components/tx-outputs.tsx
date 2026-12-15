@@ -29,11 +29,11 @@ function OutputCommitment({ commitment, amount }: { commitment: string; amount?:
       <MonoText value={commitment} copy={false} c="dimmed" chars={8} />
       <Tooltip label="View on explorer" withArrow>
         <ActionIcon
-          size="sm"
+          size={22}
           aria-label="View output on block explorer"
           onClick={() => openUrl(`${EXPLORER_OUTPUT_URL}${commitment}`)}
         >
-          <IconExternalLink size={14} />
+          <IconExternalLink size={16} />
         </ActionIcon>
       </Tooltip>
       <CopyedIcon size={16} value={commitment} tooltipLable="Copy output commitment" />
@@ -57,7 +57,7 @@ export default function TxOutputs({
           <Flex key={group.key} direction="column" gap={4} align="end" w="100%">
             {group.isChange ? (
               <Flex gap={6} align="center">
-                <IconArrowBackUp size={14} color="var(--mantine-color-gray-6)" />
+                <IconArrowBackUp size={14} color="var(--ink-3)" />
                 <Text size="sm" fw={620}>
                   Change{" "}
                   <Text span size="sm" fw={400} c="dimmed">

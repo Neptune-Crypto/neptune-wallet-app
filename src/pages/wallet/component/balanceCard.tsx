@@ -34,7 +34,7 @@ function Part({ label, value, hint, lead }: PartProps) {
         <span className={classes.label}>{label}</span>
         {hint && (
           <Tooltip label={hint} multiline w={250} withArrow position="top">
-            <IconInfoCircle size={14} style={{ opacity: 0.75, cursor: "help" }} />
+            <IconInfoCircle size={14} color="var(--ink-3)" style={{ cursor: "help" }} />
           </Tooltip>
         )}
       </dt>

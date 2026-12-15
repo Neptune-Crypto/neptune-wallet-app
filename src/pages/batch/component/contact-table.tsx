@@ -113,7 +113,7 @@ export default function ContactTable() {
           >
             Send
           </Button>
-          <Menu position="bottom-end" width={170}>
+          <Menu position="bottom-end" width={236}>
             <Menu.Target>
               <ActionIcon aria-label={`More actions for ${element.aliasName}`}>
                 <IconDots size={18} />
@@ -126,6 +126,7 @@ export default function ContactTable() {
               >
                 Edit
               </Menu.Item>
+              <Menu.Divider />
               <Menu.Item
                 color="red"
                 leftSection={<IconTrash size={16} />}

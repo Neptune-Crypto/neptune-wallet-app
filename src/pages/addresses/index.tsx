@@ -288,6 +288,7 @@ export default function AddressesPage() {
     return (
       <Tooltip label="Show QR code" withArrow position="top">
         <ActionIcon
+          size={22}
           aria-label="Show QR code"
           onClick={() => {
             setSelectedAddress(item.address);
@@ -298,7 +299,7 @@ export default function AddressesPage() {
             openQrModal();
           }}
         >
-          <IconQrcode size={17} />
+          <IconQrcode size={16} />
         </ActionIcon>
       </Tooltip>
     );
@@ -571,7 +572,7 @@ export default function AddressesPage() {
                       <Table.Td>
                         <Group gap={4} justify="flex-end" wrap="nowrap">
                           {qr_button(item)}
-                          <CopyedIcon size={17} value={item.address} tooltipLable="Copy address" />
+                          <CopyedIcon size={16} value={item.address} tooltipLable="Copy address" />
                         </Group>
                       </Table.Td>
                     </Table.Tr>

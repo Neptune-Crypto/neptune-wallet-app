@@ -210,7 +210,7 @@ export default function NewUtxoTable() {
                         withArrow
                         position="top"
                       >
-                        <IconInfoCircle size={14} style={{ opacity: 0.75, cursor: "help" }} />
+                        <IconInfoCircle size={14} color="var(--ink-3)" style={{ cursor: "help" }} />
                       </Tooltip>
                     </Flex>
                   </Table.Th>

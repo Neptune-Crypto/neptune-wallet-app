@@ -163,7 +163,7 @@ export default function ExecutionCard() {
           {summary}
         </Text>
         <IconChevronDown
-          size={17}
+          size={16}
           color="var(--ink-3)"
           style={{
             transform: opened ? "rotate(-180deg)" : "none",

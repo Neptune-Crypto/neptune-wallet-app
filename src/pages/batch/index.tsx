@@ -339,7 +339,7 @@ export default function BatchTranferPage() {
         </Box>
       ),
       labels: { confirm: `Send ${formatAmount(grandTotal)} NPT`, cancel: "Back" },
-      confirmProps: { leftSection: <IconArrowUpRight size={17} /> },
+      confirmProps: { leftSection: <IconArrowUpRight size={16} /> },
       onConfirm: () => sendTransaction(),
     });
   }

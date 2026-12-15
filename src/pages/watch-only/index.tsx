@@ -338,7 +338,7 @@ export default function WatchOnlyPage() {
                           )}
                           {hasLocked && (
                             <Flex align="center" justify="flex-end" gap={4} c="var(--ink-2)">
-                              <IconLock size={12} className="wide-only" />
+                              <IconLock size={13} className="wide-only" />
                               <Text fz={13} c="var(--ink-2)" style={{ whiteSpace: "nowrap" }}>
                                 {amountText(item.locked)} locked
                               </Text>
@@ -349,7 +349,7 @@ export default function WatchOnlyPage() {
                     </Table.Td>
                     <Table.Td>
                       <Flex justify="flex-end">
-                        <Menu position="bottom-end" width={170}>
+                        <Menu position="bottom-end" width={236}>
                           <Menu.Target>
                             <ActionIcon aria-label={`More actions for ${item.name}`}>
                               <IconDots size={18} />

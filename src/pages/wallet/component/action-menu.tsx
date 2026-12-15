@@ -29,29 +29,29 @@ export default function ActionMenu({
     <Menu width={236} position="bottom-end">
       <Menu.Target>
         <ActionIcon aria-label="Account actions">
-          <IconDots size={17} />
+          <IconDots size={18} />
         </ActionIcon>
       </Menu.Target>
 
       <Menu.Dropdown>
         <Menu.Item
           disabled={isCurrentWallet}
-          leftSection={<IconSwitchHorizontal size={17} />}
+          leftSection={<IconSwitchHorizontal size={16} />}
           onClick={switchWallet}
         >
           Switch to this account
         </Menu.Item>
-        <Menu.Item leftSection={<IconPencil size={17} />} onClick={renameWallet}>
+        <Menu.Item leftSection={<IconPencil size={16} />} onClick={renameWallet}>
           Rename
         </Menu.Item>
-        <Menu.Item leftSection={<IconKey size={17} />} onClick={exportWallet}>
+        <Menu.Item leftSection={<IconKey size={16} />} onClick={exportWallet}>
           View seed phrase
         </Menu.Item>
-        <Menu.Item leftSection={<IconFileImport size={17} />} onClick={importRandomness}>
+        <Menu.Item leftSection={<IconFileImport size={16} />} onClick={importRandomness}>
           Import randomness file
         </Menu.Item>
         <Menu.Divider />
-        <Menu.Item color="red" leftSection={<IconTrash size={17} />} onClick={removeWallet}>
+        <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={removeWallet}>
           Delete account
         </Menu.Item>
       </Menu.Dropdown>
