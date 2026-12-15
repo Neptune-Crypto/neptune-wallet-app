@@ -1,87 +1,125 @@
-import { input_password, set_password } from "@/commands/password";
+import { input_password } from "@/commands/password";
 import { AppMark } from "@/components/loading-card";
 import { checkAuthPassword } from "@/store/auth/auth-slice";
 import { useAuth } from "@/store/auth/hooks";
 import { useAppDispatch } from "@/store/hooks";
-import { notify } from "@/utils/notify";
-import { Button, Card, Center, Flex, Group, PasswordInput, Space, Text } from "@mantine/core";
-import { useCallback, useState } from "react";
+import { useSyncedBlock } from "@/store/sync/hooks";
+import { Button, Flex, List, PasswordInput, Text } from "@mantine/core";
+import { modals } from "@mantine/modals";
+import { IconLockOpen } from "@tabler/icons-react";
+import { useRef, useState } from "react";
 import HomeScreen from "../home";
+import classes from "../home/onboarding.module.css";
+
+function showForgotPassword() {
+  modals.open({
+    title: "Forgot your password?",
+    children: (
+      <>
+        <Text mb={12}>
+          The password cannot be reset or recovered. It never leaves this computer, so nobody can
+          look it up for you.
+        </Text>
+        <List spacing={8} mb={4}>
+          <List.Item>
+            Check Caps Lock and the keyboard layout, then try the passwords you normally use.
+          </List.Item>
+          <List.Item>
+            Your funds do not depend on the password. Each account can be restored from its seed
+            phrase in a fresh installation of Neptune Wallet, on this or another computer.
+          </List.Item>
+        </List>
+      </>
+    ),
+  });
+}
+
 function LockPage() {
   const [password, setPassword] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const dispatch = useAppDispatch();
   const { hasPassword } = useAuth();
+  const syncedBlock = useSyncedBlock();
+
   async function handleUnlock() {
+    if (!password || checking) return;
+    setChecking(true);
     try {
       await input_password(password);
       dispatch(checkAuthPassword());
     } catch (error) {
-      notify.error(undefined, "Incorrect password", "Couldn't unlock", { id: "unlock-error" });
+      setWrong(true);
+      // Selected, so typing again replaces the rejected password.
+      input.current?.focus();
+      input.current?.select();
     }
-  }
-  async function handleSetPassword() {
-    try {
-      await set_password("", password);
-      dispatch(checkAuthPassword());
-    } catch (error: any) {
-      console.log(error);
-      notify.error(error, "Please try again.", "Couldn't set password");
-    }
+    setChecking(false);
   }
 
-  const handleKeyPress = useCallback(
-    (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        if (password) {
-          if (hasPassword) {
-            handleUnlock();
-          } else {
-            handleSetPassword();
-          }
-        }
-      }
-    },
-    [handleSetPassword]
-  );
-
+  if (!hasPassword) {
+    return <HomeScreen />;
+  }
   return (
-    <Flex direction={"column"} w={"100%"}>
-      {!hasPassword ? (
-        <HomeScreen />
-      ) : (
-        <Center w={"100%"} h={"100vh"}>
-          {/* 420px is the conventional login-card size; cap the width so the
-              password field doesn't stretch on wide windows. */}
-          <Card shadow="sm" padding="lg" radius="md" withBorder w="90%" maw={420}>
-            <Group justify="center" mb="xs">
-              <Text fz="lg" fw={"800"}>
-                Neptune Wallet
-              </Text>
-            </Group>
-            {/* The N app mark matches the OS icon; drag-region kept so the window
-                stays draggable from here. */}
-            <Flex justify={"center"} align={"center"} data-tauri-drag-region py={8}>
-              <AppMark size={96} />
-            </Flex>
-            <Space h={32} />
-            <Flex direction={"column"} gap={32} justify="center" w={"100%"}>
-              <PasswordInput
-                label="Password"
-                placeholder="Enter password to unlock"
-                value={password}
-                onKeyDown={handleKeyPress}
-                onChange={(event) => setPassword(event.currentTarget.value)}
-                autoFocus={true}
-              />
-              <Button variant="light" disabled={!password} onClick={handleUnlock}>
-                Unlock
-              </Button>
-            </Flex>
-          </Card>
-        </Center>
-      )}
-    </Flex>
+    <div className={classes.screen}>
+      <div className={classes.lockWrap}>
+        <form
+          className={classes.lockCard}
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleUnlock();
+          }}
+        >
+          {/* The app mark, as on the OS icon. The window can be dragged by it. */}
+          <Flex justify={"center"} data-tauri-drag-region mb={16}>
+            <AppMark size={64} />
+          </Flex>
+          <Text fz={21} fw={650} style={{ letterSpacing: "-0.015em" }}>
+            Welcome back
+          </Text>
+          <Text c="var(--ink-2)" mt={4} mb={20}>
+            Enter your password to unlock Neptune Wallet.
+          </Text>
+          <PasswordInput
+            ref={input}
+            size="md"
+            aria-label="Password"
+            placeholder="Password"
+            value={password}
+            onChange={(event) => {
+              setPassword(event.currentTarget.value);
+              setWrong(false);
+            }}
+            error={wrong ? "Incorrect password. Check Caps Lock and try again." : undefined}
+            styles={{ error: { textAlign: "left" } }}
+            autoFocus
+          />
+          <Button
+            type="submit"
+            size="md"
+            fullWidth
+            mt={16}
+            disabled={!password}
+            loading={checking}
+            leftSection={<IconLockOpen size={18} />}
+          >
+            Unlock
+          </Button>
+          <Button variant="subtle" size="xs" mt={12} onClick={showForgotPassword}>
+            Forgot your password?
+          </Button>
+        </form>
+        {syncedBlock > 0 && (
+          <Flex align="center" gap={7}>
+            <span className={classes.dot} />
+            <Text fz={13} c="var(--ink-2)">
+              Sync continues while locked · block {syncedBlock.toLocaleString("en-US")}
+            </Text>
+          </Flex>
+        )}
+      </div>
+    </div>
   );
 }
 

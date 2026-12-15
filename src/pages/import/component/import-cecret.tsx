@@ -6,11 +6,19 @@ import { useOneTimePassword, useOneTimeWalletName } from "@/store/wallet/hooks";
 import { setOneTimePassword } from "@/store/wallet/wallet-slice";
 import { normalizeMnemonic } from "@/utils/mnemonic";
 import { notify } from "@/utils/notify";
-import { Button, Flex, NumberInput, Stack, Text, Textarea, Tooltip } from "@mantine/core";
+import { Button, Flex, NumberInput, Stack, Textarea, Tooltip } from "@mantine/core";
 import { IconInfoCircle } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+import { WizardFooter } from "../../home/component/wizard";
+import classes from "../../home/onboarding.module.css";
 
-export default function ImportCecret({ nextStep }: { nextStep: () => void }) {
+export default function ImportCecret({
+  nextStep,
+  onBack,
+}: {
+  nextStep: () => void;
+  onBack: () => void;
+}) {
   const [importData, setImportData] = useState({
     name: "",
     mnemonic: "",
@@ -53,13 +61,14 @@ export default function ImportCecret({ nextStep }: { nextStep: () => void }) {
   }
 
   return (
-    <Flex direction="column" justify={"center"} align="center" gap={8} w={"100%"}>
-      <Text fz={14} fw={600} style={{ textAlign: "center" }}>
-        Access your account with your seed phrase.
-      </Text>
+    <>
+      <h1>Restore from your seed phrase</h1>
+      <p className={classes.lead}>Enter the words in their order, separated by spaces.</p>
       <Stack w={"100%"}>
         <Textarea
           label="Seed phrase"
+          size="md"
+          autoFocus
           value={importData.mnemonic}
           onChange={(event) => {
             setImportData({ ...importData, mnemonic: event.target.value });
@@ -149,17 +158,17 @@ export default function ImportCecret({ nextStep }: { nextStep: () => void }) {
         </Flex>
       </Stack>
 
-      <Flex justify={"center"} align={"center"} w={"100%"} style={{ marginTop: "16px" }}>
+      <WizardFooter onBack={onBack}>
         <Button
-          variant="light"
-          fullWidth
+          size="md"
+          miw={190}
           disabled={!importData.mnemonic || aboveTip}
           loading={loading}
           onClick={handleImport}
         >
-          Import account
+          Restore wallet
         </Button>
-      </Flex>
-    </Flex>
+      </WizardFooter>
+    </>
   );
 }

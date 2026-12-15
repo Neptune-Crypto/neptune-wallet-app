@@ -1,45 +1,42 @@
 import { addWallet, setCurrentWallet } from "@/commands/wallet";
+import DialogFooter from "@/components/dialog-footer";
 import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock } from "@/store/sync/hooks";
 import { queryLatestBlock } from "@/store/sync/sync-slice";
 import { notify } from "@/utils/notify";
 import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
-import {
-  Box,
-  Button,
-  Center,
-  Checkbox,
-  Flex,
-  Grid,
-  LoadingOverlay,
-  ScrollArea,
-  Text,
-  TextInput,
-} from "@mantine/core";
-import { IconCircleCheck, IconCopy, IconEye, IconReload } from "@tabler/icons-react";
+import { Button, Checkbox, Input, TextInput } from "@mantine/core";
+import { IconEye, IconReload } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import onboarding from "../../home/onboarding.module.css";
 
 export default function CreateWallet({
   onCreated,
+  onCancel,
   mnemonic,
   refreshMnemonic,
 }: {
   onCreated: () => void;
+  onCancel: () => void;
   mnemonic: string;
   refreshMnemonic: () => void;
 }) {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const { serverUrl } = useSettingActionData();
-  const [showCopyIcon, setShowCopyIcon] = useState(false);
-  const [copyed, setCopyed] = useState(false);
+  const [revealedOnce, setRevealedOnce] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const latestBlock = useLatestBlock();
 
   const dispatch = useAppDispatch();
 
   const { visible: visibleMnemonic, reveal: showMnemonic } = useSeedHideTimer();
+
+  function reveal() {
+    setRevealedOnce(true);
+    showMnemonic();
+  }
 
   useEffect(() => {
     dispatch(queryLatestBlock({ serverUrl }));
@@ -50,7 +47,7 @@ export default function CreateWallet({
       let walletID = await addWallet(name, mnemonic, 25, latestBlock, true);
       await setCurrentWallet(walletID);
       onCreated();
-      notify.success("Account created successfully!");
+      notify.success("Account created");
     } catch (error: any) {
       console.log(error);
       notify.error(error, "Please try again.", "Couldn't create account");
@@ -58,191 +55,80 @@ export default function CreateWallet({
     setLoading(false);
   }
   return (
-    <Flex direction={"column"} gap={8} style={{ marginTop: "8px" }}>
-      <ScrollArea.Autosize mah="calc(96dvh - 250px)" type="auto" scrollbarSize={8} offsetScrollbars>
-        <Flex direction={"column"} gap={8}>
-          <TextInput
-            data-autofocus
-            label="Account name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Enter a name for your account"
-          />
-          <Flex direction={"column"}>
-            <Flex direction={"row"} gap={4}>
-              <Text>Seed phrase</Text>
-              <Text c="var(--input-asterisk-color, var(--mantine-color-error))">*</Text>
-            </Flex>
-            <Text size="sm" c="dimmed" mb={6}>
-              Write these 18 words down and store them safely. They are the only way to recover this
-              account — and anyone who has them can spend its funds.
-            </Text>
-            <Box pos="relative">
-              <LoadingOverlay
-                visible={!visibleMnemonic}
-                overlayProps={{ radius: "sm", blur: 4, color: "#eee", backgroundOpacity: 0.98 }}
-                loaderProps={{
-                  children: (
-                    <Center
-                      style={{ cursor: "pointer" }}
-                      onClick={() => {
-                        setShowCopyIcon(true);
-                        showMnemonic();
-                      }}
-                    >
-                      <Flex direction={"column"} align={"center"}>
-                        <IconEye />
-                        <Text>Make sure nobody is looking</Text>
-                      </Flex>
-                    </Center>
-                  ),
-                }}
-              />
-              <Box
-                style={{
-                  width: "100%",
-                  border: "1px solid var(--mantine-color-gray-3)",
-                  borderRadius: "8px",
-                  padding: "16px",
-                  backgroundColor: "var(--mantine-color-gray-0)",
-                }}
-              >
-                <Grid gutter={8}>
-                  {mnemonic &&
-                    mnemonic.split(" ").map((word, index) => {
-                      return (
-                        <Grid.Col span={4} key={index}>
-                          <Flex direction={"row"} justify={"center"} align={"center"} gap={8}>
-                            <Text
-                              style={{
-                                minWidth: "18px",
-                                textAlign: "center",
-                              }}
-                              size="sm"
-                              c="dimmed"
-                              fw={500}
-                            >{`${index + 1}.`}</Text>
-                            <Flex
-                              style={{
-                                border: "1px solid var(--mantine-color-gray-3)",
-                                borderRadius: "6px",
-                                padding: "4px 8px",
-                                minWidth: "120px",
-                                backgroundColor: "#ffffff",
-                              }}
-                              justify={"center"}
-                            >
-                              <Text>{word}</Text>
-                            </Flex>
-                          </Flex>
-                        </Grid.Col>
-                      );
-                    })}
-                </Grid>
-              </Box>
-            </Box>
-          </Flex>
-          {showCopyIcon ? (
-            <Flex
-              direction={"row"}
-              px={"lg"}
-              justify={"space-between"}
-              align={"center"}
-              w={"100%"}
-              mt="sm"
-            >
-              <Flex
-                direction={"row"}
-                align={"center"}
-                gap={8}
-                style={{ cursor: "pointer", caretColor: "transparent" }}
-                onClick={() => {
-                  refreshMnemonic();
-                  showMnemonic();
-                  setAcknowledged(false);
-                }}
-              >
-                <IconReload size={16} />
-                <Text fz={14} fw={500}>
-                  {"Change seed phrase"}
-                </Text>
-              </Flex>
-              <Flex
-                direction={"row"}
-                align={"center"}
-                gap={8}
-                style={{ cursor: "pointer", caretColor: "transparent" }}
-                onClick={() => {
-                  if (copyed) {
-                    return;
-                  }
-                  navigator.clipboard.writeText(mnemonic);
-                  setCopyed(true);
-                  setTimeout(() => {
-                    setCopyed(false);
-                  }, 2000);
-                }}
-              >
-                {copyed ? (
-                  <IconCircleCheck size={16} color="var(--color-positive)" />
-                ) : (
-                  <IconCopy size={16} />
-                )}
-                <Text fz={14} fw={500}>
-                  {copyed ? "Copied" : "Copy to clipboard"}
-                </Text>
-              </Flex>
-            </Flex>
-          ) : null}
-        </Flex>
-      </ScrollArea.Autosize>
-
-      {showCopyIcon && (
-        <Checkbox
-          mt="sm"
-          px="lg"
-          size="sm"
-          label="I have written down my seed phrase"
-          checked={acknowledged}
-          onChange={(event) => setAcknowledged(event.currentTarget.checked)}
-        />
-      )}
-
-      <Flex
-        direction={"row"}
-        align={"center"}
-        justify={"center"}
-        gap={8}
-        style={{
-          cursor: "pointer",
-          caretColor: "transparent",
-          marginTop: "8px",
-        }}
-        w={"100%"}
+    <div style={{ marginTop: 16 }}>
+      <TextInput
+        data-autofocus
+        label="Account name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        placeholder="Savings, for example"
+      />
+      <Input.Wrapper
+        mt={14}
+        label="Seed phrase"
+        description="Write these 18 words on paper, in this order. They are the only way to restore this account, and anyone who has them can spend its funds."
       >
-        {showCopyIcon ? (
+        <div className={onboarding.wordsWrap} style={{ marginTop: 8 }}>
+          <div className={onboarding.words}>
+            {mnemonic &&
+              mnemonic.split(" ").map((word, index) => (
+                <div className={onboarding.word} key={index}>
+                  <span>{index + 1}</span>
+                  {/* Hidden words are not in the page at all, only their places. */}
+                  {visibleMnemonic ? word : "•••••"}
+                </div>
+              ))}
+          </div>
+          {!visibleMnemonic && (
+            <button type="button" className={onboarding.cover} onClick={reveal}>
+              <IconEye size={22} />
+              {revealedOnce
+                ? "Hidden again. Click to show the words."
+                : "Make sure nobody is looking"}
+            </button>
+          )}
+        </div>
+      </Input.Wrapper>
+      {revealedOnce && (
+        <>
           <Button
-            variant="light"
-            fullWidth
+            variant="subtle"
+            size="xs"
+            ml={-10}
+            mt={8}
+            leftSection={<IconReload size={15} />}
+            onClick={() => {
+              refreshMnemonic();
+              showMnemonic();
+              setAcknowledged(false);
+            }}
+          >
+            Change seed phrase
+          </Button>
+          <Checkbox
+            mt={8}
+            label="I have written down my seed phrase"
+            checked={acknowledged}
+            onChange={(event) => setAcknowledged(event.currentTarget.checked)}
+          />
+        </>
+      )}
+      <DialogFooter>
+        <Button variant="default" onClick={onCancel}>
+          Cancel
+        </Button>
+        {revealedOnce ? (
+          <Button
             disabled={!name || !mnemonic || !acknowledged}
             loading={loading}
             onClick={handleCreate}
           >
-            Create
+            Create account
           </Button>
         ) : (
-          <Button
-            variant="light"
-            fullWidth
-            onClick={() => {
-              setShowCopyIcon(true);
-              showMnemonic();
-            }}
-          >
-            Reveal seed phrase
-          </Button>
+          <Button onClick={reveal}>Reveal seed phrase</Button>
         )}
-      </Flex>
-    </Flex>
+      </DialogFooter>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { addWallet, setCurrentWallet } from "@/commands/wallet";
+import DialogFooter from "@/components/dialog-footer";
 import { useLatestBlock } from "@/store/sync/hooks";
 import { normalizeMnemonic } from "@/utils/mnemonic";
 import { notify } from "@/utils/notify";
@@ -6,7 +7,13 @@ import { Button, Flex, NumberInput, Textarea, TextInput, Tooltip } from "@mantin
 import { IconInfoCircle } from "@tabler/icons-react";
 import { useState } from "react";
 
-export default function ImportWallet({ onCreated }: { onCreated: () => void }) {
+export default function ImportWallet({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: () => void;
+  onCancel: () => void;
+}) {
   const [importData, setImportData] = useState({
     name: "",
     mnemonic: "",
@@ -46,11 +53,11 @@ export default function ImportWallet({ onCreated }: { onCreated: () => void }) {
   }
 
   return (
-    <Flex direction={"column"} gap={8} style={{ height: "100%", marginTop: "8px" }}>
+    <Flex direction={"column"} gap={14} style={{ marginTop: 16 }}>
       <TextInput
         label="Account name"
         data-autofocus
-        placeholder="Enter a name for your account"
+        placeholder="Savings, for example"
         value={importData.name}
         onChange={(event) =>
           setImportData({
@@ -61,7 +68,7 @@ export default function ImportWallet({ onCreated }: { onCreated: () => void }) {
       />
       <Textarea
         label="Seed phrase"
-        placeholder="Enter your seed phrase"
+        placeholder="The 18 words, separated by spaces"
         autosize
         minRows={4}
         value={importData.mnemonic}
@@ -88,7 +95,7 @@ export default function ImportWallet({ onCreated }: { onCreated: () => void }) {
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               Number of keys
               <Tooltip
-                label="How many derived addresses are scanned for funds. Set this to at least the number of addresses this account has ever created — too few silently misses funds. The default of 25 suits accounts with few addresses."
+                label="How many derived addresses are scanned for funds. Set this to at least the number of addresses this account has ever created: too few silently misses funds. The default of 25 suits accounts with few addresses."
                 multiline
                 w={280}
                 withArrow
@@ -99,7 +106,6 @@ export default function ImportWallet({ onCreated }: { onCreated: () => void }) {
             </span>
           }
           w={"50%"}
-          placeholder="Enter the number of keys"
           min={1}
           hideControls
           thousandSeparator
@@ -116,9 +122,9 @@ export default function ImportWallet({ onCreated }: { onCreated: () => void }) {
         <NumberInput
           label={
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              Start block height
+              Start block
               <Tooltip
-                label="Scanning for this account's funds starts from this block. Earlier blocks are skipped, so use a height at or before the account's first transaction — or leave 0 to scan the whole chain."
+                label="Scanning for this account's funds starts from this block. Earlier blocks are skipped, so use a block at or before the account's first transaction, or leave 0 to scan the whole chain."
                 multiline
                 w={280}
                 withArrow
@@ -130,11 +136,10 @@ export default function ImportWallet({ onCreated }: { onCreated: () => void }) {
           }
           thousandSeparator
           w={"50%"}
-          placeholder="Enter the start block height"
           min={0}
           max={latestBlock > 0 ? latestBlock : undefined}
           error={
-            aboveTip ? `Above the current chain tip (${latestBlock.toLocaleString()})` : undefined
+            aboveTip ? `Above the newest block (${latestBlock.toLocaleString("en-US")})` : undefined
           }
           hideControls
           allowDecimal={false}
@@ -148,15 +153,14 @@ export default function ImportWallet({ onCreated }: { onCreated: () => void }) {
           }
         />
       </Flex>
-      <Button
-        variant="light"
-        mt="md"
-        disabled={checkDisabled()}
-        loading={loading}
-        onClick={handleImport}
-      >
-        Import
-      </Button>
+      <DialogFooter>
+        <Button variant="default" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button disabled={checkDisabled()} loading={loading} onClick={handleImport}>
+          Import account
+        </Button>
+      </DialogFooter>
     </Flex>
   );
 }

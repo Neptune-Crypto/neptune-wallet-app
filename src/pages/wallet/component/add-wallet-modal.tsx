@@ -3,7 +3,7 @@ import { useSettingActionData } from "@/store/settings/hooks";
 import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { notify } from "@/utils/notify";
-import { Flex, Modal, SegmentedControl } from "@mantine/core";
+import { Modal, SegmentedControl } from "@mantine/core";
 import * as bip39 from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
 import { useEffect, useState } from "react";
@@ -38,43 +38,36 @@ export default function AddWalletModal({
     }
   }, [section, opened]);
   return (
-    <Modal
-      opened={opened}
-      size={"lg"}
-      centered
-      yOffset="2dvh"
-      onClose={onClose}
-      title="Add account"
-    >
-      <Flex direction="column">
-        <SegmentedControl
-          value={section}
-          onChange={(value: any) => setSection(value)}
-          transitionTimingFunction="ease"
-          fullWidth
-          data={[
-            { label: "Create account", value: "create" },
-            { label: "Import account", value: "import" },
-          ]}
+    <Modal opened={opened} size={"lg"} yOffset="2dvh" onClose={onClose} title="Add account">
+      <SegmentedControl
+        value={section}
+        onChange={(value: any) => setSection(value)}
+        fullWidth
+        data={[
+          { label: "Create a new account", value: "create" },
+          { label: "Import from a seed phrase", value: "import" },
+        ]}
+      />
+      {section === "create" && (
+        <CreateWallet
+          mnemonic={mnemonic}
+          onCancel={onClose}
+          onCreated={() => {
+            // This seed now belongs to the created account; clear it so the
+            // next "Add account" starts from a fresh one.
+            setMnemonic("");
+            onCreated();
+          }}
+          refreshMnemonic={() => {
+            let mnemonic = bip39.generateMnemonic(wordlist, 192);
+            setMnemonic(mnemonic);
+            notify.success("New seed phrase generated");
+          }}
         />
-        {section === "create" && (
-          <CreateWallet
-            mnemonic={mnemonic}
-            onCreated={() => {
-              // This seed now belongs to the created account; clear it so the
-              // next "Add account" starts from a fresh one.
-              setMnemonic("");
-              onCreated();
-            }}
-            refreshMnemonic={() => {
-              let mnemonic = bip39.generateMnemonic(wordlist, 192);
-              setMnemonic(mnemonic);
-              notify.success("New seed phrase generated");
-            }}
-          />
-        )}
-        {section === "import" && <ImportWallet onCreated={async () => onCreated()} />}
-      </Flex>
+      )}
+      {section === "import" && (
+        <ImportWallet onCancel={onClose} onCreated={async () => onCreated()} />
+      )}
     </Modal>
   );
 }
