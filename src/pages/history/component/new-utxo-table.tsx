@@ -1,8 +1,8 @@
 import Amount from "@/components/amount";
 import EmptyTable from "@/components/empty-table";
 import MonoText from "@/components/mono-text";
-import { queryAvailableUtxosList } from "@/store/history/history-slice";
-import { useAvailableUtxos, useLoadingAvailableUtxos } from "@/store/history/hooks";
+import { queryAvailableUtxosList, utxosKey } from "@/store/history/history-slice";
+import { useAvailableUtxos, useLoadingAvailableUtxos, useUtxosFor } from "@/store/history/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
@@ -35,6 +35,7 @@ function DayCell({ timestamp }: { timestamp: number }) {
 
 export default function NewUtxoTable() {
   const loading = useLoadingAvailableUtxos();
+  const utxosFor = useUtxosFor();
   const availableUtxos = useAvailableUtxos();
   const navigate = useNavigate();
   const [sortType, setSortType] = useState<string>("Amount");
@@ -50,12 +51,12 @@ export default function NewUtxoTable() {
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   useEffect(() => {
     if (latestBlock && syncedBlock && latestBlock <= syncedBlock) {
-      dispatch(queryAvailableUtxosList({ serverUrl, sortType, containLocked }));
+      dispatch(queryAvailableUtxosList({ serverUrl, addressId, sortType, containLocked }));
     }
   }, [latestBlock, syncedBlock, addressId, containLocked]);
 
   useEffect(() => {
-    dispatch(queryAvailableUtxosList({ serverUrl, sortType, containLocked }));
+    dispatch(queryAvailableUtxosList({ serverUrl, addressId, sortType, containLocked }));
   }, [sortType, serverUrl]);
   const rows =
     availableUtxos &&
@@ -181,9 +182,19 @@ export default function NewUtxoTable() {
           )}
         </Flex>
       </Flex>
-      <Box pos="relative" className="panel panel-clip" style={{ overflowX: "auto" }}>
-        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: 14, blur: 2 }} />
-        {!loading && availableUtxos && availableUtxos.length > 0 ? (
+      <Box pos="relative" className="panel panel-clip" mih={120} style={{ overflowX: "auto" }}>
+        {/* A refresh of the same list keeps its rows; another account's or
+            order's rows stay hidden until the new list arrives. */}
+        <LoadingOverlay
+          visible={
+            loading &&
+            (availableUtxos.length === 0 ||
+              utxosFor !== utxosKey({ addressId, sortType, containLocked }))
+          }
+          zIndex={10}
+          overlayProps={{ radius: 14, blur: 2 }}
+        />
+        {availableUtxos && availableUtxos.length > 0 ? (
           <Table stickyHeaderOffset={0} stickyHeader>
             <Table.Thead>
               <Table.Tr>
@@ -223,7 +234,7 @@ export default function NewUtxoTable() {
         ) : (
           // "UTXOs", not "transactions": this tab lists coins, matching the tab
           // label and the explainer above it.
-          <EmptyTable message="No UTXOs yet" />
+          !loading && <EmptyTable message="No UTXOs yet" />
         )}
       </Box>
     </Flex>

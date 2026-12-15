@@ -53,9 +53,13 @@ export interface BuildInfo {
 export interface HistoryState {
   loadingActivityHistory: boolean;
   activityHistory: MerageHistory[];
+  /** The account and filter the activity list was loaded for. */
+  activityFor: string | null;
   perDay: DayHistory[];
   loadingAvailableUtxos: boolean;
   availableUtxos: UtxoItem[];
+  /** The account and sort order the UTXO list was loaded for. */
+  utxosFor: string | null;
   inExecutionTx: Transaction | null;
 }
 

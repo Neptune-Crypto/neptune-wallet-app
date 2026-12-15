@@ -11,10 +11,12 @@ import { DayHistory, HistoryState, HistoryUtxo, MerageHistory, UtxoItem } from "
 const initialState: HistoryState = {
   loadingActivityHistory: false,
   activityHistory: [],
+  activityFor: null,
   perDay: [],
   inExecutionTx: null,
   loadingAvailableUtxos: false,
   availableUtxos: [],
+  utxosFor: null,
 };
 
 const historySlice = createSlice({
@@ -31,6 +33,7 @@ const historySlice = createSlice({
     builder.addCase(queryActivityHistory.fulfilled, (state, action) => {
       state.loadingActivityHistory = false;
       state.activityHistory = action.payload.data;
+      state.activityFor = activityKey(action.meta.arg);
       state.perDay = action.payload.perDay;
     });
 
@@ -43,12 +46,21 @@ const historySlice = createSlice({
     builder.addCase(queryAvailableUtxosList.fulfilled, (state, action) => {
       state.loadingAvailableUtxos = false;
       state.availableUtxos = action.payload.data;
+      state.utxosFor = utxosKey(action.meta.arg);
     });
   },
 });
+/** Which list a request asks for, to tell a refresh from a different list. */
+export function activityKey(arg: { addressId: number; historyType?: string }) {
+  return `${arg.addressId}:${arg.historyType ?? "All"}`;
+}
+export function utxosKey(arg: { addressId: number; sortType?: string; containLocked?: boolean }) {
+  return `${arg.addressId}:${arg.sortType ?? "Amount"}:${!!arg.containLocked}`;
+}
+
 export const queryAvailableUtxosList = createAsyncThunk<
   { data: UtxoItem[] },
-  { serverUrl: string; sortType?: string; containLocked?: boolean }
+  { serverUrl: string; addressId: number; sortType?: string; containLocked?: boolean }
 >(
   "/api/history/queryAvailableUtxosList",
   async ({ serverUrl, sortType = "Amount", containLocked = false }) => {

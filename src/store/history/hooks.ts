@@ -17,6 +17,12 @@ export const useInExecutionTx = () => {
 export const useLoadingAvailableUtxos = () => {
   return useAppSelector((state) => state.history.loadingAvailableUtxos);
 };
+export const useActivityFor = () => {
+  return useAppSelector((state) => state.history.activityFor);
+};
+export const useUtxosFor = () => {
+  return useAppSelector((state) => state.history.utxosFor);
+};
 export const useAvailableUtxos = () => {
   return useAppSelector((state) => state.history.availableUtxos);
 };

@@ -6,8 +6,12 @@ import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts } from "@/store/contact/hooks";
 import { queryExecutionHistorys } from "@/store/execution/execution-slice";
 import { useExecutionAddressId, useExecutionDatas } from "@/store/execution/hooks";
-import { queryActivityHistory } from "@/store/history/history-slice";
-import { useActivityTransactions, useLoadingActivityTx } from "@/store/history/hooks";
+import { activityKey, queryActivityHistory } from "@/store/history/history-slice";
+import {
+  useActivityFor,
+  useActivityTransactions,
+  useLoadingActivityTx,
+} from "@/store/history/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
@@ -62,6 +66,7 @@ function pendingAsHistory(item: ExecutionHistory): MerageHistory {
 
 export default function ActivityList({ historyType }: { historyType: string }) {
   const loading = useLoadingActivityTx();
+  const activityFor = useActivityFor();
   const historyList = useActivityTransactions();
   const pendingList = useExecutionDatas();
   const pendingAddressId = useExecutionAddressId();
@@ -201,7 +206,16 @@ export default function ActivityList({ historyType }: { historyType: string }) {
     <>
       <DetailModal detail={detail} opened={showDetail} onClose={() => setShowDetail(false)} />
       <Box pos="relative" className="panel panel-clip" mih={120}>
-        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: 14, blur: 2 }} />
+        {/* A refresh of the same list keeps its rows; another account's or
+            filter's rows stay hidden until the new list arrives. */}
+        <LoadingOverlay
+          visible={
+            loading &&
+            (rows.length === 0 || activityFor !== activityKey({ addressId, historyType }))
+          }
+          zIndex={10}
+          overlayProps={{ radius: 14, blur: 2 }}
+        />
         {rows.length > 0
           ? rows
           : !loading && <EmptyTable message={EMPTY_MESSAGE[historyType] ?? EMPTY_MESSAGE.All} />}
