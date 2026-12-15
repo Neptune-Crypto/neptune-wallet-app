@@ -495,6 +495,12 @@ export default function BatchTranferPage() {
 
   const syncing = syncedBlock != 0 && syncedBlock < latestBlock;
   const leftAfter = bigNumberMinus(spendCeiling, totalWithFee);
+  // Before any amount, a total would be the fee alone and read as a send.
+  const noAmount = (
+    <Text span c="var(--ink-3)">
+      –
+    </Text>
+  );
   const feeChoice =
     !customFee && FEE_PRESETS.some((preset) => preset.value === fee) ? fee : CUSTOM_FEE;
   // The limit is a balance, so the sentence leaves it out while amounts are hidden.
@@ -534,7 +540,11 @@ export default function BatchTranferPage() {
       </div>
       <div className="kv">
         <Text c="var(--ink-2)">Amount</Text>
-        <Amount value={sending ? sentAmount(sending.recipients) : totalOut} shown />
+        {sending || hasAnyAmount ? (
+          <Amount value={sending ? sentAmount(sending.recipients) : totalOut} shown />
+        ) : (
+          noAmount
+        )}
       </div>
       <div className="kv">
         <Text c="var(--ink-2)">Network fee</Text>
@@ -544,15 +554,19 @@ export default function BatchTranferPage() {
         <div className="kv">
           <Text fw={620}>Total</Text>
           <Text fz={18} fw={680} c={!sending && overBalance ? "var(--color-negative)" : undefined}>
-            <Amount
-              value={
-                sending
-                  ? bigNumberPlusToString(sentAmount(sending.recipients), sending.fee || "0")
-                  : totalWithFee
-              }
-              unit
-              shown
-            />
+            {sending || hasAnyAmount ? (
+              <Amount
+                value={
+                  sending
+                    ? bigNumberPlusToString(sentAmount(sending.recipients), sending.fee || "0")
+                    : totalWithFee
+                }
+                unit
+                shown
+              />
+            ) : (
+              noAmount
+            )}
           </Text>
         </div>
         {!sending && hasAnyAmount && !overBalance && (
@@ -765,23 +779,23 @@ export default function BatchTranferPage() {
             <Flex align="baseline" gap={10}>
               <Text fw={620}>Total</Text>
               <Text fz={18} fw={680} c={overBalance ? "var(--color-negative)" : undefined}>
-                <Amount value={totalWithFee} unit shown />
+                {hasAnyAmount ? <Amount value={totalWithFee} unit shown /> : noAmount}
               </Text>
             </Flex>
             {sendDisabledReason ? (
               <Text fz={13} c="var(--color-negative)">
                 {sendDisabledReason}
               </Text>
-            ) : (
+            ) : hasAnyAmount ? (
               <Text fz={13} c="var(--ink-2)">
                 Includes the <Amount value={feeInvalid ? "0" : fee} shown /> fee
-                {hasAnyAmount && (
-                  <>
-                    {" · "}
-                    <Amount value={leftAfter} />{" "}
-                    {selectionKnown ? "left of the selected coins" : "left afterwards"}
-                  </>
-                )}
+                {" · "}
+                <Amount value={leftAfter} />{" "}
+                {selectionKnown ? "left of the selected coins" : "left afterwards"}
+              </Text>
+            ) : (
+              <Text fz={13} c="var(--ink-2)">
+                Network fee <Amount value={feeInvalid ? "0" : fee} shown />
               </Text>
             )}
           </div>
