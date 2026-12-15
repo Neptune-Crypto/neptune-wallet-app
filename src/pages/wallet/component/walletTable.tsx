@@ -1,20 +1,18 @@
 import { get_block_interval_ms } from "@/commands/config";
-import { removeWallet, renameWallet, setCurrentWallet } from "@/commands/wallet";
+import { removeWallet, renameWallet } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { useAppDispatch } from "@/store/hooks";
-import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
-import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { Wallet } from "@/store/types";
 import { useCurrentWalledId, useLoadingWallets, useWallets } from "@/store/wallet/hooks";
-import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
-import { describeError } from "@/utils/error-text";
+import { queryWallets } from "@/store/wallet/wallet-slice";
 import { formatAmount } from "@/utils/format";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
+import { useSwitchAccount } from "@/utils/use-switch-account";
 import {
   Box,
   Button,
@@ -217,7 +215,6 @@ export default function WalletTable() {
       .then(setBlockIntervalMs)
       .catch(() => {});
   }, []);
-  const { serverUrl } = useSettingActionData();
   const dispatch = useAppDispatch();
   const [showAddWalletModal, setShowAddWalletModal] = useState(false);
 
@@ -234,29 +231,7 @@ export default function WalletTable() {
     new BigNumber(0)
   );
 
-  async function changeWallet(wallet: Wallet) {
-    let canChange = currentWalletID != wallet.id;
-    if (canChange) {
-      const id = notify.loading("Changing account", "Switching to " + wallet.name);
-      try {
-        await setCurrentWallet(wallet.id);
-        await refreshWalletData();
-        notify.done(id, "Account changed", "Switched to " + wallet.name);
-      } catch (error) {
-        notify.failed(id, "Couldn't change account", describeError(error, "Please try again."));
-      }
-    }
-  }
-
-  async function refreshWalletData() {
-    try {
-      setTimeout(() => {
-        dispatch(querySyncBlockStatus({ serverUrl }));
-        dispatch(queryWallets());
-        dispatch(queryWalletBalance({ serverUrl }));
-      }, 200);
-    } catch (error) {}
-  }
+  const { switchAccount: changeWallet, heldBySend } = useSwitchAccount();
 
   const stack = useModalsStack(["export-page", "rename-page"]);
   async function confirmRemoveWallet(wallet: Wallet) {
@@ -468,7 +443,10 @@ export default function WalletTable() {
         <Button
           variant="default"
           size="xs"
-          onClick={() => setShowAddWalletModal(true)}
+          // Held during a send, since a new account becomes the active one.
+          onClick={() => {
+            if (!heldBySend("Add an account")) setShowAddWalletModal(true);
+          }}
           leftSection={<IconPlus size={15} />}
         >
           Add account

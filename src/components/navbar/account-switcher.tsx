@@ -1,12 +1,7 @@
-import { setCurrentWallet } from "@/commands/wallet";
 import { useAppDispatch } from "@/store/hooks";
-import { useSettingActionData } from "@/store/settings/hooks";
-import { querySyncBlockStatus } from "@/store/sync/sync-slice";
-import { Wallet } from "@/store/types";
 import { useCurrentWalledId, useWallets } from "@/store/wallet/hooks";
-import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
-import { describeError } from "@/utils/error-text";
-import { notify } from "@/utils/notify";
+import { queryWallets } from "@/store/wallet/wallet-slice";
+import { useSwitchAccount } from "@/utils/use-switch-account";
 import { Box, Group, Menu, Text, UnstyledButton } from "@mantine/core";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
 import { useEffect } from "react";
@@ -17,7 +12,6 @@ import classes from "./navbar.module.css";
 export default function AccountSwitcher() {
   const wallets = useWallets();
   const currentWalletID = useCurrentWalledId();
-  const { serverUrl } = useSettingActionData();
   const dispatch = useAppDispatch();
   const current = wallets.find((w) => w.id === currentWalletID);
 
@@ -26,22 +20,7 @@ export default function AccountSwitcher() {
     dispatch(queryWallets());
   }, [dispatch]);
 
-  async function changeWallet(wallet: Wallet) {
-    if (currentWalletID === wallet.id) return;
-    const id = notify.loading("Changing account", "Switching to " + wallet.name);
-    try {
-      await setCurrentWallet(wallet.id);
-    } catch (error) {
-      notify.failed(id, "Couldn't change account", describeError(error, "Please try again."));
-      return;
-    }
-    setTimeout(() => {
-      dispatch(querySyncBlockStatus({ serverUrl }));
-      dispatch(queryWallets());
-      dispatch(queryWalletBalance({ serverUrl }));
-    }, 200);
-    notify.done(id, "Account changed", "Switched to " + wallet.name);
-  }
+  const { switchAccount: changeWallet } = useSwitchAccount();
 
   return (
     <Box px={12}>
