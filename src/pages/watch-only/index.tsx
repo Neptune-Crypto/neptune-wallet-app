@@ -17,7 +17,7 @@ import { openConfirm } from "@/utils/confirm";
 import { formatExact } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
-import { addressTypeLabel } from "@/utils/use-address-types";
+import { addressTypeName, addressTypeTitle } from "@/utils/use-address-types";
 import { useAddressValidation } from "@/utils/use-address-validation";
 import {
   ActionIcon,
@@ -85,7 +85,7 @@ export default function WatchOnlyPage() {
       : parsed.keyType && parsed.keyType !== "Viewing"
         ? parsed.keyType === "EC hybrid"
           ? "This is an EC hybrid address. Paste its viewing key instead, which starts with nechvk."
-          : `This is a ${parsed.keyType} address, which cannot be watched. Paste a viewing address or an EC hybrid viewing key.`
+          : `This is ${/^[aeiou]/i.test(addressTypeName(parsed.keyType)) ? "an" : "a"} ${addressTypeName(parsed.keyType)}, which cannot be watched. Paste a viewing address or an EC hybrid viewing key.`
         : undefined;
 
   const fetchAddresses = useCallback(async () => {
@@ -293,7 +293,7 @@ export default function WatchOnlyPage() {
                         <Box style={{ minWidth: 0 }}>
                           <Text fw={560}>{item.name || "Unnamed"}</Text>
                           <Text fz={13} c="var(--ink-2)" style={{ whiteSpace: "nowrap" }}>
-                            {addressTypeLabel(item.key_type)}
+                            {addressTypeTitle(item.key_type)}
                           </Text>
                         </Box>
                       </Flex>

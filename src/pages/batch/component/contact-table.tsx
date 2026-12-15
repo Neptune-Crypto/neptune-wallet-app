@@ -10,7 +10,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { openConfirm } from "@/utils/confirm";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
-import { addressTypeLabel, useAddressTypes } from "@/utils/use-address-types";
+import { addressTypeTag, useAddressTypes } from "@/utils/use-address-types";
 import {
   ActionIcon,
   Box,
@@ -100,7 +100,7 @@ export default function ContactTable() {
       </Table.Td>
       <Table.Td>
         {addressTypes[element.address] && (
-          <Tag>{addressTypeLabel(addressTypes[element.address])}</Tag>
+          <Tag>{addressTypeTag(addressTypes[element.address])}</Tag>
         )}
       </Table.Td>
       <Table.Td>

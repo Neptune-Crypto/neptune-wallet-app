@@ -1,19 +1,19 @@
 import { NeptuneKeyType, ReceivedOn } from "@/utils/api/types";
 
 const TYPE_NAMES: Record<NeptuneKeyType, string> = {
-  Generation: "address",
+  Generation: "generation address",
   EcHybrid: "EC hybrid address",
   ViewingAddress: "viewing address",
 };
 
-/** An own address by its type and number: "address #6", "EC hybrid address #2". */
+/** An own address by its type and number: "generation address #6", "EC hybrid address #2". */
 export function addressNumber(keyType: NeptuneKeyType, keyIndex: number) {
-  return `${TYPE_NAMES[keyType] ?? "address"} #${keyIndex}`;
+  return `${TYPE_NAMES[keyType] ?? "generation address"} #${keyIndex}`;
 }
 
 /**
- * Title of an incoming entry: "Received on Donations", "Received on address #6",
- * "Received on Donations and address #6", "Received on Donations and 2 others".
+ * Title of an incoming entry: "Received on Donations", "Received on generation
+ * address #6", "Received on Donations and generation address #6", "Received on Donations and 2 others".
  * Plain "Received" when no own address is known.
  */
 export function receivedTitle(keys: ReceivedOn[] = []) {

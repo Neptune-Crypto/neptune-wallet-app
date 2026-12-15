@@ -100,7 +100,7 @@ export default function AddressesPage() {
     [ec_hybrid_tab]:
       "A shorter, more compact address that is easier to share. Give each one to a single person only: if reused more widely, a future quantum attacker could reveal (but never spend) the funds sent to it.",
     [viewing_tab]:
-      "A view-only address, best given to a single person. Anyone holding it can see every payment the address has ever received — which is useful for auditing — but can never move or spend any of those funds.",
+      "A viewing address, best given to a single person. Anyone holding it can see every payment the address has ever received, which is useful for auditing, but can never move or spend any of those funds.",
   };
 
   // Fine print for the QR modal: each key type's sharing consequence, worded
@@ -396,7 +396,11 @@ export default function AddressesPage() {
     <Modal
       opened={labelModalOpened}
       onClose={closeLabelModal}
-      title={`Label for address #${labelKeyIndex ?? ""}`}
+      title={
+        activeTab && labelKeyIndex !== null
+          ? `Label for ${addressNumber(keyTypeFromTab(activeTab), labelKeyIndex)}`
+          : "Label"
+      }
     >
       <TextInput
         label="Label"

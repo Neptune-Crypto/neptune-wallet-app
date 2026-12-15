@@ -6,6 +6,7 @@ import { useAllContacts } from "@/store/contact/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { notify } from "@/utils/notify";
 import { updateContactAddress } from "@/utils/storage";
+import { addressTypeTitle } from "@/utils/use-address-types";
 import { useAddressValidation } from "@/utils/use-address-validation";
 import { Button, Flex, Modal, Textarea, TextInput } from "@mantine/core";
 import { useEffect, useState } from "react";
@@ -95,7 +96,7 @@ export default function EditContact({
           />
           {addressKeyType && !isDuplicate && (
             <div>
-              <Tag tone="positive">{addressKeyType} address</Tag>
+              <Tag tone="positive">{addressTypeTitle(addressKeyType)}</Tag>
             </div>
           )}
         </Flex>

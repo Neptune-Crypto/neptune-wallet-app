@@ -4,6 +4,7 @@ import Tag from "@/components/tag";
 import { useAllContacts } from "@/store/contact/hooks";
 import { SendInputItem } from "@/utils/api/types.ts";
 import { contactDisplayName } from "@/utils/contact-name";
+import { addressTypeTag } from "@/utils/use-address-types";
 import {
   ActionIcon,
   Box,
@@ -72,7 +73,7 @@ export default function TransferForm(props: Props) {
                 <Text fw={560} c={recipientName ? undefined : "var(--ink-2)"}>
                   {recipientName ?? "Not in your contacts"}
                 </Text>
-                {addressKeyType && <Tag>{addressKeyType}</Tag>}
+                {addressKeyType && <Tag>{addressTypeTag(addressKeyType)}</Tag>}
               </Flex>
               <MonoText value={data.toAddress} copy={false} c="var(--ink-2)" />
             </Box>
