@@ -1,0 +1,119 @@
+/* The total and its parts: two cards of equal width. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  /* Matches .panel, the card beside it. */
+  border-radius: 14px;
+  color: #fff;
+  /* Faint concentric arcs sweeping in from past the top-right corner, over the
+     base gradient. */
+  background:
+    repeating-radial-gradient(
+      circle at 112% -18%,
+      transparent 0 26px,
+      rgba(255, 255, 255, 0.045) 26px 27.5px
+    ),
+    linear-gradient(135deg, var(--balancebackground) 0%, var(--balancebackgrounddeep) 100%);
+}
+.totalLabel {
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+.figure {
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  transition: opacity 150ms ease;
+}
+/* On the gradient the decimals and the unit step back by opacity: the grey
+   they take elsewhere would not read. */
+.figure :global(.amount-decimals) {
+  font-size: 0.6em;
+  color: inherit;
+  opacity: 0.75;
+}
+.figure :global(.amount-unit) {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: inherit;
+  opacity: 0.65;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  margin: 0;
+  padding: 14px 22px;
+}
+.part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.part dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink-2);
+}
+/* Next to a very large amount the label shortens; the figure never does. */
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.part dt svg {
+  flex: none;
+}
+.part dd {
+  flex: none;
+  margin: 0;
+  color: var(--ink);
+  transition: opacity 150ms ease;
+}
+.part[data-lead] dt {
+  font-weight: 560;
+  color: var(--ink);
+}
+.part[data-lead] dd {
+  font-weight: 600;
+}
+/* A part that is zero keeps its place, so the card never changes shape. */
+.part[data-zero] dd {
+  color: var(--ink-3);
+}
+
+.cards[data-loading] .figure,
+.cards[data-loading] dd {
+  opacity: 0.5;
+}
+
+@media (max-width: 1079px) {
+  .parts {
+    padding-inline: 18px;
+  }
+  .part {
+    gap: 10px;
+    font-size: 13px;
+  }
+}

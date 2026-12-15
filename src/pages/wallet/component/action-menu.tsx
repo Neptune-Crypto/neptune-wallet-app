@@ -1,13 +1,15 @@
-import { ActionIcon, Center, Menu, Text } from "@mantine/core";
+import { ActionIcon, Menu } from "@mantine/core";
 import {
-  IconArrowBarToDown,
   IconDots,
-  IconExchange,
+  IconFileImport,
   IconKey,
   IconPencil,
+  IconSwitchHorizontal,
   IconTrash,
 } from "@tabler/icons-react";
 
+// Items are in order of use, one line each; anything an item needs to explain
+// is said in the dialog it opens. The destructive item sits last, set apart.
 export default function ActionMenu({
   isCurrentWallet,
   switchWallet,
@@ -24,57 +26,33 @@ export default function ActionMenu({
   importRandomness: () => void;
 }) {
   return (
-    <Menu shadow="md" width={230} position="bottom-end">
+    <Menu width={236} position="bottom-end">
       <Menu.Target>
-        <Center>
-          <ActionIcon size="sm" variant="default">
-            <IconDots size={14} />
-          </ActionIcon>
-        </Center>
+        <ActionIcon aria-label="Account actions">
+          <IconDots size={17} />
+        </ActionIcon>
       </Menu.Target>
 
       <Menu.Dropdown>
         <Menu.Item
           disabled={isCurrentWallet}
-          leftSection={<IconExchange size={14} />}
+          leftSection={<IconSwitchHorizontal size={17} />}
           onClick={switchWallet}
         >
-          <Text>Set as active</Text>
+          Switch to this account
+        </Menu.Item>
+        <Menu.Item leftSection={<IconPencil size={17} />} onClick={renameWallet}>
+          Rename
+        </Menu.Item>
+        <Menu.Item leftSection={<IconKey size={17} />} onClick={exportWallet}>
+          View seed phrase
+        </Menu.Item>
+        <Menu.Item leftSection={<IconFileImport size={17} />} onClick={importRandomness}>
+          Import randomness file
         </Menu.Item>
         <Menu.Divider />
-        <Menu.Item leftSection={<IconPencil size={14} />} onClick={renameWallet}>
-          <Text>Rename account</Text>
-        </Menu.Item>
-        <Menu.Divider />
-        <Menu.Item
-          disabled={isCurrentWallet}
-          color="red"
-          leftSection={<IconTrash size={14} />}
-          onClick={removeWallet}
-        >
-          <Text>Delete account</Text>
-          {isCurrentWallet && (
-            <Text size="xs" c="dimmed">
-              The active account can't be deleted — set another account as active first
-            </Text>
-          )}
-        </Menu.Item>
-        <Menu.Divider />
-        <Menu.Item
-          leftSection={<IconArrowBarToDown size={14} />}
-          onClick={importRandomness}
-          disabled={!isCurrentWallet}
-        >
-          <Text>Import randomness</Text>
-          {/* Menus don't tooltip well (hover selects, keyboards never see it), so
-              explain inline — same label + description pattern as Settings rows. */}
-          <Text size="xs" c="dimmed">
-            Recover funds from an incoming-randomness (.dat) file
-          </Text>
-        </Menu.Item>
-        <Menu.Divider />
-        <Menu.Item leftSection={<IconKey size={14} />} onClick={exportWallet}>
-          <Text>View seed phrase</Text>
+        <Menu.Item color="red" leftSection={<IconTrash size={17} />} onClick={removeWallet}>
+          Delete account
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>

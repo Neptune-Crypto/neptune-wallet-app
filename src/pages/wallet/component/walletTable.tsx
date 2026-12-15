@@ -1,6 +1,8 @@
 import { get_block_interval_ms } from "@/commands/config";
 import { removeWallet, renameWallet, setCurrentWallet } from "@/commands/wallet";
+import Amount from "@/components/amount";
 import MonoText from "@/components/mono-text";
+import Tag from "@/components/tag";
 import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
@@ -8,12 +10,11 @@ import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { Wallet } from "@/store/types";
 import { useCurrentWalledId, useLoadingWallets, useWallets } from "@/store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
-import { bigNumberPlusToString } from "@/utils/common";
+import { formatAmount } from "@/utils/format";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
 import {
-  Badge,
   Box,
   Button,
   Checkbox,
@@ -21,7 +22,6 @@ import {
   Group,
   LoadingOverlay,
   Modal,
-  NumberFormatter,
   ScrollArea,
   Table,
   Text,
@@ -30,15 +30,11 @@ import {
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconAlertTriangle, IconPlus } from "@tabler/icons-react";
+import BigNumber from "bignumber.js";
 import { useEffect, useState } from "react";
 import ActionMenu from "./action-menu";
 import AddWalletModal from "./add-wallet-modal";
 import ExportWalletModal from "./export-wallet-modal";
-
-function amount_to_fixed(amount: string) {
-  const [int = "0", frac = ""] = (amount || "0").split(".");
-  return `${int}.${frac.substring(0, 4).padEnd(4, "0")}`;
-}
 
 /**
  * Converts "blocks behind" into the human time the account is lagging by,
@@ -47,9 +43,10 @@ function amount_to_fixed(amount: string) {
  */
 function formatLag(blocksBehind: number, blockIntervalMs: number) {
   const mins = (blocksBehind * blockIntervalMs) / 60_000;
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
   if (mins < 90) return `${Math.round(mins)} min`;
-  if (mins < 48 * 60) return `${Math.round(mins / 60)} h`;
-  return `${Math.round(mins / (24 * 60))} d`;
+  if (mins < 48 * 60) return plural(Math.round(mins / 60), "hour");
+  return plural(Math.round(mins / (24 * 60)), "day");
 }
 
 /** Per-account sync status, judged against the latest known chain block. */
@@ -147,7 +144,7 @@ function SyncStatusCell({
           flexShrink: 0,
         }}
       />
-      <Text size="sm" style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+      <Text c="var(--ink-2)" style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
         {label}
       </Text>
     </Flex>
@@ -159,7 +156,7 @@ function SyncStatusCell({
 function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm: () => void }) {
   const [acknowledged, setAcknowledged] = useState(false);
   const hasFunds = /[1-9]/.test(wallet.balance || "");
-  const shown = amount_to_fixed(wallet.balance || "0");
+  const shown = formatAmount(wallet.balance);
   const shownAmount = hasFunds && shown === "0.0000" ? "less than 0.0001" : shown;
   return (
     <Flex direction={"column"} gap={16}>
@@ -190,8 +187,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
           Cancel
         </Button>
         <Button
-          color="red.9"
-          variant="light"
+          color="red"
           disabled={!acknowledged}
           onClick={() => {
             modals.closeAll();
@@ -230,12 +226,11 @@ export default function WalletTable() {
   const [renameWalletData, setRenameWalletData] = useState({} as Wallet);
   const [renameValue, setRenameValue] = useState("");
 
-  // Portfolio total across all accounts. Sum the already-formatted per-account
-  // values (what the column shows) rather than the raw balances, so the result
-  // stays a plain number and matches the table.
+  // Portfolio total across all accounts. Each balance is cut to the four
+  // decimals its row shows before summing, so the total matches the column.
   const totalBalance = (wallets ?? []).reduce(
-    (sum, w) => bigNumberPlusToString(sum, amount_to_fixed(w.balance || "0") || "0"),
-    "0"
+    (sum, w) => sum.plus(new BigNumber(w.balance || 0).decimalPlaces(4, BigNumber.ROUND_DOWN)),
+    new BigNumber(0)
   );
 
   async function changeWallet(wallet: Wallet) {
@@ -289,10 +284,21 @@ export default function WalletTable() {
     stack.closeAll();
   }
 
-  // Styled to match the Contacts page's delete confirmation, plus an explicit
-  // acknowledgement checkbox: deletion irrecoverably erases the account's keys,
-  // so a reflexive confirm-click alone is not enough.
   function onClickRemoveWallet(wallet: Wallet) {
+    if (wallet.id === currentWalletID) {
+      modals.openConfirmModal({
+        title: "Switch accounts first",
+        children: (
+          <Text>
+            "{wallet.name}" is the active account, and the active account cannot be deleted. Switch
+            to another account, then delete this one.
+          </Text>
+        ),
+        labels: { confirm: "OK", cancel: "Cancel" },
+        cancelProps: { display: "none" },
+      });
+      return;
+    }
     modals.open({
       title: "Delete this account?",
       centered: true,
@@ -310,6 +316,36 @@ export default function WalletTable() {
     }, 200);
   }
 
+  // A randomness file is read into the active account, so any other account
+  // is offered a switch instead.
+  function onClickImportRandomness(wallet: Wallet) {
+    if (wallet.id !== currentWalletID) {
+      modals.openConfirmModal({
+        title: "Switch to this account first",
+        children: (
+          <Text>
+            A randomness file is imported into the active account. Switch to "{wallet.name}", then
+            choose Import randomness file again.
+          </Text>
+        ),
+        labels: { confirm: "Switch account", cancel: "Cancel" },
+        onConfirm: () => changeWallet(wallet),
+      });
+      return;
+    }
+    modals.openConfirmModal({
+      title: "Import a randomness file",
+      children: (
+        <Text>
+          Recovers funds from an incoming randomness (.dat) file, such as one exported from
+          neptune-core. What it finds is added to "{wallet.name}".
+        </Text>
+      ),
+      labels: { confirm: "Choose file", cancel: "Cancel" },
+      onConfirm: handleImportRandomness,
+    });
+  }
+
   function onClickExportWallet(wallet: Wallet) {
     setExportWalletData(wallet);
     setShowExportWalletModal(true);
@@ -322,7 +358,7 @@ export default function WalletTable() {
   const rows = wallets.map((element, index) => (
     <Table.Tr
       key={index}
-      bg={currentWalletID === element.id ? "var(--mantine-color-blue-light)" : undefined}
+      bg={currentWalletID === element.id ? "#f4f5fe" : undefined}
       // Row click switches the active account (the menu's Switch item remains);
       // interactive cells below stop propagation so they don't trigger a switch.
       // Skip when the user was drag-selecting text (e.g. an address) — that
@@ -336,15 +372,11 @@ export default function WalletTable() {
     >
       <Table.Td>
         <Flex direction={"row"} align={"center"} gap={8}>
-          <Text>{element.name}</Text>
-          {currentWalletID === element.id && (
-            <Badge color="blue" variant="filled" size="sm">
-              Active
-            </Badge>
-          )}
+          <Text fw={560}>{element.name}</Text>
+          {currentWalletID === element.id && <Tag tone="accent">Active</Tag>}
         </Flex>
       </Table.Td>
-      <Table.Td>
+      <Table.Td className="wide-only">
         {/* The whole cell must deliver the switch the row's pointer cursor
             promises; the copy button stops its own propagation, and the row
             handler skips text selections. */}
@@ -352,18 +384,8 @@ export default function WalletTable() {
           <MonoText value={element.address} />
         </Flex>
       </Table.Td>
-      <Table.Td>
-        {
-          /* Right-aligned like any numeric column: centered values float by their
-             own width, so short balances sit visibly off the column edge. Tabular
-             figures keep digit columns lined up between rows. */
-          <Flex direction={"row"} align={"center"} gap={8} justify={"end"}>
-            <Text fw={600} c="var(--color-positive)" style={{ fontVariantNumeric: "tabular-nums" }}>
-              {amount_to_fixed(element.balance ?? "0")}
-            </Text>
-            NPT
-          </Flex>
-        }
+      <Table.Td ta="right">
+        <Amount value={element.balance} fw={600} />
       </Table.Td>
       <Table.Td style={{ paddingLeft: 32 }}>
         <SyncStatusCell
@@ -383,7 +405,7 @@ export default function WalletTable() {
             onClickRemoveWallet(element);
           }}
           exportWallet={() => onClickExportWallet(element)}
-          importRandomness={handleImportRandomness}
+          importRandomness={() => onClickImportRandomness(element)}
         />
       </Table.Td>
     </Table.Tr>
@@ -401,7 +423,7 @@ export default function WalletTable() {
             <Button onClick={stack.closeAll} variant="default">
               Cancel
             </Button>
-            <Button onClick={() => confirmExportWallet()} color="red.9">
+            <Button onClick={() => confirmExportWallet()} color="red">
               Confirm
             </Button>
           </Group>
@@ -422,38 +444,41 @@ export default function WalletTable() {
             <Button onClick={stack.closeAll} variant="default">
               Cancel
             </Button>
-            <Button
-              onClick={() => confirmRenameWallet()}
-              variant="light"
-              disabled={!renameValue.trim()}
-            >
+            <Button onClick={() => confirmRenameWallet()} disabled={!renameValue.trim()}>
               Save
             </Button>
           </Group>
         </Modal>
       </Modal.Stack>
       <AddWalletModal opened={showAddWalletModal} onClose={() => setShowAddWalletModal(false)} />
-      <Flex direction={"row"} justify={"space-between"} align={"center"} mb={"sm"}>
+      <Flex direction={"row"} justify={"space-between"} align={"center"} mb={4}>
+        <Flex direction={"row"} align={"baseline"} gap={12}>
+          <Text fw={620}>Accounts</Text>
+          {wallets.length > 1 && (
+            <Text fz={13} c="var(--ink-2)">
+              All accounts <Amount value={totalBalance} unit fw={600} />
+            </Text>
+          )}
+        </Flex>
         <Button
-          variant="light"
+          variant="default"
           size="xs"
           onClick={() => setShowAddWalletModal(true)}
-          leftSection={<IconPlus size={14} />}
+          leftSection={<IconPlus size={15} />}
         >
           Add account
         </Button>
-        {wallets.length > 1 && (
-          <Text size="sm" fw={500}>
-            Total across {wallets.length} accounts:{" "}
-            <NumberFormatter value={totalBalance} thousandSeparator /> NPT
-          </Text>
-        )}
       </Flex>
       {/* No offsetScrollbars: it pads the right edge by the scrollbar size whenever
           the list scrolls, pushing the table 8px out of line with the balance cards
           and the portfolio total above. The thin auto scrollbar overlays instead —
           same behavior as the History/Send page scroll areas. */}
-      <ScrollArea style={{ flex: 1, minHeight: 0 }} type="auto" scrollbarSize={8}>
+      <ScrollArea
+        className="panel panel-clip"
+        style={{ flex: "0 1 auto", minHeight: 0 }}
+        type="auto"
+        scrollbarSize={8}
+      >
         <Box pos="relative">
           {/* Overlay only while the list is EMPTY (first load). Background
               refetches (each new block, post-send/forget) swap data in place —
@@ -466,25 +491,14 @@ export default function WalletTable() {
             overlayProps={{ radius: "sm", blur: 2 }}
             loaderProps={{ color: "blue" }}
           />
-          <Table
-            stickyHeader
-            verticalSpacing="sm"
-            striped
-            highlightOnHover
-            styles={{
-              thead: {
-                fontSize: "14px",
-                fontWeight: 600,
-              },
-            }}
-          >
+          <Table stickyHeader>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Account name</Table.Th>
-                <Table.Th>Address</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>Total balance</Table.Th>
+                <Table.Th>Account</Table.Th>
+                <Table.Th className="wide-only">Address</Table.Th>
+                <Table.Th ta="right">Balance (NPT)</Table.Th>
                 <Table.Th style={{ paddingLeft: 32 }}>Sync status</Table.Th>
-                <Table.Th>Actions</Table.Th>
+                <Table.Th w={60} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>{rows}</Table.Tbody>

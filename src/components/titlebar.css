@@ -23,3 +23,11 @@
 .titlebar-button:hover {
   background: #cccccc;
 }
+
+#titlebar-close:hover {
+  background: #e5484d;
+}
+
+#titlebar-close:hover img {
+  filter: brightness(0) invert(1);
+}

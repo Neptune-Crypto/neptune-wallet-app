@@ -1,0 +1,133 @@
+import BigNumber from "bignumber.js";
+import { differenceInCalendarDays, format } from "date-fns";
+
+export const MINUS = "−";
+export const ELLIPSIS = "…";
+
+export interface AmountParts {
+  sign: string;
+  /** The whole part, with grouped thousands. */
+  whole: string;
+  /** The decimal point and the four decimals, which the UI shows lighter. */
+  decimals: string;
+}
+
+/**
+ * Splits an NPT amount for display: grouped thousands and four decimals,
+ * truncated so a balance is never overstated. `signed` also marks positive
+ * amounts with "+".
+ */
+export function amountParts(
+  value: BigNumber.Value | null | undefined,
+  signed = false
+): AmountParts {
+  const raw = typeof value === "string" ? value.replace(/\s/g, "") : (value ?? 0);
+  let amount = new BigNumber(raw === "" ? 0 : raw);
+  if (!amount.isFinite()) amount = new BigNumber(0);
+  const shown = amount.abs().decimalPlaces(4, BigNumber.ROUND_DOWN);
+  const fixed = shown.toFormat(4, BigNumber.ROUND_DOWN, {
+    decimalSeparator: ".",
+    groupSeparator: ",",
+    groupSize: 3,
+  });
+  const dot = fixed.indexOf(".");
+  const sign = shown.isZero() ? "" : amount.isNegative() ? MINUS : signed ? "+" : "";
+  return { sign, whole: fixed.slice(0, dot), decimals: fixed.slice(dot) };
+}
+
+/** The same format as plain text, for labels, tooltips and messages. */
+export function formatAmount(value: BigNumber.Value | null | undefined, signed = false): string {
+  const { sign, whole, decimals } = amountParts(value, signed);
+  return `${sign}${whole}${decimals}`;
+}
+
+type Timestamp = number | Date;
+
+export function formatTime(timestamp: Timestamp): string {
+  return format(timestamp, "HH:mm");
+}
+
+/** "Today, 18:19", "Yesterday, 21:44", then "4 Dec 2026". */
+export function formatDay(timestamp: Timestamp, now: Timestamp = Date.now()): string {
+  const age = differenceInCalendarDays(now, timestamp);
+  if (age === 0) return `Today, ${formatTime(timestamp)}`;
+  if (age === 1) return `Yesterday, ${formatTime(timestamp)}`;
+  return format(timestamp, "d MMM yyyy");
+}
+
+/** Heading of a day group: "Today", "Yesterday", "10 December", "10 December 2025". */
+export function formatDayHeading(timestamp: Timestamp, now: Timestamp = Date.now()): string {
+  const age = differenceInCalendarDays(now, timestamp);
+  if (age === 0) return "Today";
+  if (age === 1) return "Yesterday";
+  const sameYear = new Date(timestamp).getFullYear() === new Date(now).getFullYear();
+  return format(timestamp, sameYear ? "d MMMM" : "d MMMM yyyy");
+}
+
+/** The exact moment, for detail views and tooltips. */
+export function formatExact(timestamp: Timestamp): string {
+  return format(timestamp, "d MMM yyyy, HH:mm:ss");
+}
+
+/** "45 seconds", "4 minutes", "2 hours", "3 days". */
+export function formatDuration(seconds: number): string {
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+  const t = Math.max(0, Math.floor(seconds));
+  if (t < 60) return plural(t, "second");
+  if (t < 3600) return plural(Math.floor(t / 60), "minute");
+  if (t < 86400) return plural(Math.floor(t / 3600), "hour");
+  return plural(Math.floor(t / 86400), "day");
+}
+
+/** Compact age for tight spots: "just now", "4 min ago", "2 h ago", "3 d ago". */
+export function formatAgo(seconds: number): string {
+  const t = Math.max(0, Math.floor(seconds));
+  if (t < 60) return "just now";
+  if (t < 3600) return `${Math.floor(t / 60)} min ago`;
+  if (t < 86400) return `${Math.floor(t / 3600)} h ago`;
+  return `${Math.floor(t / 86400)} d ago`;
+}
+
+/** A running timer: "0:07", "12:40", "1:02:05". */
+export function formatClock(seconds: number): string {
+  const t = Math.max(0, Math.floor(seconds));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  return h > 0 ? `${h}:${pad(m)}:${pad(t % 60)}` : `${m}:${pad(t % 60)}`;
+}
+
+/**
+ * The one shortening rule for addresses, transaction ids and hashes: both ends
+ * stay visible, since the start names the type and the end is what people
+ * compare. Do not add CSS truncation on top, which would cut the end again.
+ */
+export function shorten(value?: string, chars = 12): string {
+  if (!value) return "";
+  if (value.length <= 2 * chars + 1) return value;
+  return `${value.slice(0, chars)}${ELLIPSIS}${value.slice(-chars)}`;
+}
+
+export interface ShortParts {
+  head: string;
+  headExtra: string;
+  tailExtra: string;
+  tail: string;
+}
+
+/**
+ * `shorten` in pieces, for views that drop the two `Extra` pieces when space
+ * is tight and keep `tight` characters at each end. Null when the value is
+ * short enough to show whole.
+ */
+export function shortenParts(value: string, chars = 12, tight = 6): ShortParts | null {
+  if (value.length <= 2 * chars + 1) return null;
+  const keep = Math.min(chars, tight);
+  const end = value.length;
+  return {
+    head: value.slice(0, keep),
+    headExtra: value.slice(keep, chars),
+    tailExtra: value.slice(end - chars, end - keep),
+    tail: value.slice(end - keep),
+  };
+}

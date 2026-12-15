@@ -1,18 +1,18 @@
 import { EXPLORER_OUTPUT_URL } from "@/constant";
 import { OutputInfo, SendInputItem } from "@/utils/api/types";
-import { amount_to_positive_fixed } from "@/utils/math-util";
 import { buildOutputGroups, normalizeOutput } from "@/utils/tx-output";
-import { ActionIcon, Flex, NumberFormatter, Text, Tooltip } from "@mantine/core";
+import { ActionIcon, Flex, Text, Tooltip } from "@mantine/core";
 import { IconArrowBackUp, IconArrowUpRight, IconExternalLink } from "@tabler/icons-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import Amount from "./amount";
 import CopyedIcon from "./copyed-icon";
 import MonoText from "./mono-text";
 
 function OutputAmount({ amount }: { amount?: string }) {
   if (!amount) return null;
   return (
-    <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
-      <NumberFormatter value={amount_to_positive_fixed(amount)} thousandSeparator suffix=" NPT" />
+    <Text fz={13} c="var(--ink-2)" style={{ flexShrink: 0 }}>
+      <Amount value={amount} unit />
     </Text>
   );
 }
@@ -26,11 +26,9 @@ function OutputCommitment({ commitment, amount }: { commitment: string; amount?:
           ·
         </Text>
       )}
-      <MonoText value={commitment} copy={false} size="xs" c="dimmed" chars={8} />
+      <MonoText value={commitment} copy={false} c="dimmed" chars={8} />
       <Tooltip label="View on explorer" withArrow>
         <ActionIcon
-          variant="subtle"
-          color="gray"
           size="sm"
           aria-label="View output on block explorer"
           onClick={() => openUrl(`${EXPLORER_OUTPUT_URL}${commitment}`)}
@@ -69,7 +67,7 @@ export default function TxOutputs({
               </Flex>
             ) : (
               <Flex gap={6} align="center">
-                <IconArrowUpRight size={14} color="var(--mantine-color-blue-6)" />
+                <IconArrowUpRight size={14} color="var(--accent)" />
                 <Text size="sm" fw={600}>
                   To
                 </Text>

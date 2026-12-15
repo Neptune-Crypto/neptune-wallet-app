@@ -364,7 +364,7 @@ export default function AddressesPage() {
                     chars={12}
                     copy={false}
                     full={!qrDense}
-                    size="xs"
+                    fz="xs"
                     c="dimmed"
                   />
                 </Box>
@@ -549,7 +549,7 @@ export default function AddressesPage() {
                             value={item.address}
                             chars={9}
                             copy={false}
-                            size="sm"
+                            fz="sm"
                             c="dimmed"
                           />
                         </Table.Td>

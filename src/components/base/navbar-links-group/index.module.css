@@ -1,8 +1,8 @@
 .control {
   display: block;
   width: 100%;
-  padding: var(--mantine-spacing-xs) 24px;
-  margin: 8px 0;
+  /* No margin: rows touch, so the pointer never falls between two of them. */
+  padding: 14px 24px;
   color: var(--navbarcolor);
   font-weight: 500;
   transition:
@@ -22,6 +22,14 @@
       background-color: var(--navbaractivebackground);
       color: var(--navbaractivecolor);
     }
+  }
+}
+
+/* At the smallest window height the rows close up, so the footer under them
+   (sync status and Lock wallet) stays in view even at its tallest. */
+@media (max-height: 690px) {
+  .control {
+    padding: 11px 24px;
   }
 }
 

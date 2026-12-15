@@ -3,7 +3,7 @@ import { lockWallet } from "@/store/auth/auth-slice";
 import { useAuth } from "@/store/auth/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { notify } from "@/utils/notify";
-import { ActionIcon, Box, Flex, Group, Image, Space, Tooltip } from "@mantine/core";
+import { Box, Flex, Group, Image, Space, UnstyledButton } from "@mantine/core";
 import { IconLock } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -12,6 +12,7 @@ import { LinksGroup } from "../base/navbar-links-group";
 import SyncBlockCard from "../card/sync-block-card";
 import AccountSwitcher from "./account-switcher";
 import classes from "./navbar.module.css";
+
 function Navbar() {
   const [active, setActive] = useState("");
   const location = useLocation();
@@ -65,7 +66,7 @@ function Navbar() {
     <Box>
       <Group visibleFrom="sm">
         <nav data-tauri-drag-region className={classes.navbar}>
-          <Space data-tauri-drag-region h={34} />
+          <Space data-tauri-drag-region h={44} />
           <Flex justify={"center"} align={"center"}>
             {/* N monogram (white-filled SVG — crisp at any DPI; the app name stays
                 on the lock screen and window title). Purely decorative — no click
@@ -81,30 +82,21 @@ function Navbar() {
           <Space data-tauri-drag-region h={16} />
           <AccountSwitcher />
           <Space h={16} />
-          <div data-tauri-drag-region className={classes.navbarMain}>
+          <div data-tauri-drag-region className={`${classes.navbarMain} ${classes.links}`}>
             {links}
           </div>
-          {/* Wrap the bottom links in a block box (like navbarMain) so their
-              margins collapse to the same gap as the main links — as direct
-              flex children of .navbar their margins wouldn't collapse, doubling
-              the gap between Contacts and Settings. */}
-          <div>{bottomLinks}</div>
+          <div className={classes.links}>{bottomLinks}</div>
           <div className={classes.footer}>
-            {hasPassword && (
-              <Flex justify={"flex-end"} gap={4} px={12} pb={8}>
-                <Tooltip label="Lock wallet" withArrow position="top">
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    aria-label="Lock wallet"
-                    onClick={handleLock}
-                  >
-                    <IconLock size={18} />
-                  </ActionIcon>
-                </Tooltip>
-              </Flex>
-            )}
             <SyncBlockCard />
+            {/* An action, not a page: a button, apart from the navigation above. */}
+            {hasPassword && (
+              <div className={classes.lockWrap}>
+                <UnstyledButton className={classes.lockButton} onClick={handleLock}>
+                  <IconLock size={16} />
+                  Lock wallet
+                </UnstyledButton>
+              </div>
+            )}
           </div>
         </nav>
       </Group>

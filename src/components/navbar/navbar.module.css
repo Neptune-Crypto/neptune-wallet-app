@@ -12,6 +12,16 @@
   flex: 1;
 }
 
+.links {
+  padding: 4px 0;
+}
+
+@media (max-height: 690px) {
+  .links {
+    padding: 2px 0;
+  }
+}
+
 .title {
   text-transform: uppercase;
   letter-spacing: -0.25px;
@@ -57,8 +67,38 @@
 }
 
 .footer {
-  /* border-top: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4)); */
-  /* padding-top: var(--mantine-spacing-md); */
+  margin-top: 4px;
+}
+
+.lockWrap {
+  padding: 0 12px 12px;
+}
+
+/* Boxed like the account switcher: controls sit in boxes, page links in plain rows. */
+.lockButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #e9eaf3;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background-color: var(--navbarhovercolor);
+    color: #fff;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primaryhighlight);
+    outline-offset: 2px;
+  }
 }
 
 /* Account switcher: a soft filled "slot" in the same borderless language as the

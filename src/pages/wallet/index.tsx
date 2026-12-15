@@ -26,7 +26,9 @@ export default function WalletPage() {
 
   return (
     <WithTitlePageHeader title="Wallet">
-      <Flex direction={"column"} style={{ width: "100%", flex: 1, minHeight: 0 }} gap={16}>
+      {/* A wider gap than inside either block, so the active account and the
+          list of accounts read as two groups. */}
+      <Flex direction={"column"} style={{ width: "100%", flex: 1, minHeight: 0 }} gap={28}>
         <BalanceCard />
         <WalletTable />
       </Flex>

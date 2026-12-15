@@ -3,25 +3,39 @@
 @tailwind utilities;
 
 :root {
-  --background: #f7faff;
-  --foreground: #171717;
+  --background: #f5f7fc;
+  --foreground: #14162c;
+  /* Text: primary, secondary, labels. Lines: borders, row separators. */
+  --ink: #14162c;
+  --ink-2: #555b70;
+  --ink-3: #676d85;
+  --line: #e3e6f0;
+  --line-2: #eef0f6;
+  /* The edge of a control that takes input: 3:1 against white. */
+  --field-line: #8e94ab;
+  --surface: #ffffff;
+  --accent: #3e46ca;
+  --accent-deep: #2832a2;
+  --accent-soft: #eceefc;
+  --positive-soft: #e5f5ec;
+  --warning: #9a5800;
+  --warning-soft: #fff3de;
+  --negative-soft: #fdecec;
   --navbarbackground: #141432;
   --navbarhovercolor: #202038;
   --navbaractivebackground: #32325f;
   --navbarcolor: #b5b6c9;
   --navbaractivecolor: #ffffff;
   --synccardbackground: #141432;
-  /* Balance-card gradients: the light end is the contrast-tuned base (>=4.5:1
-     with white text); the deep end only darkens, so contrast never drops. */
+  /* Balance card gradient. White text on the light end just clears 4.5:1;
+     the deep end is darker still. */
   --balancebackground: #6672b0;
   --balancebackgrounddeep: #3a4373;
-  --lockbalancebackground: #a96400;
-  --lockbalancebackgrounddeep: #653c00;
   --primaryhighlight: #6972ff;
-  /* Semantic money colors: green = gains/positive amounts ONLY, red = losses
-     (same red-9 as destructive buttons). Tune the whole app here. */
-  --color-positive: #2b8a3e;
-  --color-negative: #c92a2a;
+  /* Green for money coming in and for what is done or valid; red for errors
+     and destructive actions. */
+  --color-positive: #1c7c45;
+  --color-negative: #c42b2b;
   --body-radius: 13px;
 }
 
@@ -45,35 +59,205 @@ body {
   height: 100vh;
 }
 
-/* Balance cards: gradient surfaces. Classes (with !important) rather than inline
-   styles so they reliably beat the Card/Paper background-color. */
-.balance-card-available {
-  /* Faint concentric arcs sweeping in from past the top-right corner, over the
-     base gradient — subtle texture, kept well below the figures' legibility. */
-  background:
-    repeating-radial-gradient(
-      circle at 112% -18%,
-      transparent 0 26px,
-      rgba(255, 255, 255, 0.045) 26px 27.5px
-    ),
-    linear-gradient(135deg, var(--balancebackground) 0%, var(--balancebackgrounddeep) 100%) !important;
+/* Field borders dark enough to see on a white panel. Focus and error colours
+   are set on the input itself, so they still win. */
+:root[data-mantine-color-scheme="light"] .mantine-Input-wrapper[data-variant="default"] {
+  --input-bd: var(--field-line);
 }
-.balance-card-locked {
-  background:
-    repeating-radial-gradient(
-      circle at 112% -18%,
-      transparent 0 26px,
-      rgba(255, 255, 255, 0.045) 26px 27.5px
-    ),
-    linear-gradient(135deg, var(--lockbalancebackground) 0%, var(--lockbalancebackgrounddeep) 100%) !important;
+:root[data-mantine-color-scheme="light"]
+  .mantine-Checkbox-input:not(:checked, :indeterminate, :disabled, [data-error]) {
+  border-color: var(--field-line);
 }
 
-/* Calmer tables: soft near-black data rows so they read a touch lighter than pure
-   black. Clears WCAG AAA on the app background. Cells that set an explicit `c=`
-   (e.g. the green balance) keep their color, since inline styles win. */
-.mantine-Table-td,
-.mantine-Table-td .mantine-Text-root {
-  color: #2b2f36;
+/* One table style: small uppercase column labels over roomy rows. */
+.mantine-Table-table {
+  --table-border-color: var(--line-2);
+  --table-hover-color: #f7f8fd;
+}
+.mantine-Table-th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-3);
+}
+.mantine-Table-thead {
+  --table-border-color: var(--line);
+}
+
+/* White surface that groups related content. */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.panel-clip {
+  overflow: hidden;
+}
+
+.section-label {
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Amounts: tabular digits; the decimals step back. */
+.amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* A fixed tone, not opacity: green and muted amounts would fade too far. */
+.amount-decimals {
+  color: var(--ink-3);
+}
+.amount-unit {
+  margin-left: 0.35em;
+  font-size: 0.86em;
+  font-weight: 450;
+  color: var(--ink-3);
+}
+.amount[data-incoming] {
+  color: var(--color-positive);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--line-2);
+  color: var(--ink-2);
+}
+.tag[data-tone="accent"] {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+.tag[data-tone="warning"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.tag[data-tone="positive"] {
+  background: var(--positive-soft);
+  color: var(--color-positive);
+}
+.tag[data-tone="negative"] {
+  background: var(--negative-soft);
+  color: var(--color-negative);
+}
+
+/* Round icon plate that leads a list row. */
+.icon-disc {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--line-2);
+  color: var(--ink-2);
+}
+.icon-disc[data-tone="incoming"] {
+  background: var(--positive-soft);
+  color: var(--color-positive);
+}
+.icon-disc[data-tone="pending"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.icon-disc[data-tone="accent"] {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 18px;
+  border-top: 1px solid var(--line-2);
+}
+button.list-row {
+  width: 100%;
+  border-width: 1px 0 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.list-row:hover {
+  background: #f7f8fd;
+}
+button.list-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.list-heading {
+  padding: 10px 18px 6px;
+  border-top: 1px solid var(--line-2);
+  background: #fafbfe;
+}
+.list-heading:first-child,
+.list-row:first-child {
+  border-top: 0;
+}
+
+/* A label on the left, its value on the right. */
+.kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #d5d9f8;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.note[data-tone="warning"] {
+  border-color: #f3dcae;
+  background: var(--warning-soft);
+  color: #5f3900;
+}
+.note > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Keeps a dialog's buttons in view while its body scrolls. */
+.dialog-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 18px -24px -20px;
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 
 /* Flex-fill tab panels: the active panel (not [hidden]) fills its Tabs column so a
@@ -84,4 +268,33 @@ body {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+
+/* A table row that was just added: tinted, then fading to plain. */
+@keyframes row-fresh {
+  from {
+    background-color: var(--accent-soft);
+  }
+}
+.row-fresh {
+  animation: row-fresh 1.8s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-fresh {
+    animation: none;
+  }
+}
+
+/* Narrow windows: tables tighten so they fit the smallest window width
+   without scrolling sideways. Addresses shorten further in tables only, so a
+   dialog that asks to check one keeps the longer form. */
+@media (max-width: 1079px) {
+  .mantine-Table-table .mantine-Table-th,
+  .mantine-Table-table .mantine-Table-td {
+    padding-inline: 10px;
+  }
+  .mantine-Table-table .mono-extra,
+  .wide-only {
+    display: none;
+  }
 }

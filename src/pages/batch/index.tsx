@@ -313,10 +313,10 @@ export default function BatchTranferPage() {
                     <Text size="sm" fw={600}>
                       {contactDisplayName(contacts, item.toAddress)}
                     </Text>
-                    <MonoText value={item.toAddress} copy={false} size="xs" c="dimmed" ta="right" />
+                    <MonoText value={item.toAddress} copy={false} fz="xs" c="dimmed" ta="right" />
                   </Flex>
                 ) : (
-                  <MonoText value={item.toAddress} copy={false} size="sm" ta="right" />
+                  <MonoText value={item.toAddress} copy={false} fz="sm" ta="right" />
                 )}
                 <Text size="sm" c="dimmed">
                   Amount
