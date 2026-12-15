@@ -386,7 +386,7 @@ export default function WalletTable() {
             promises; the copy button stops its own propagation, and the row
             handler skips text selections. */}
         <Flex direction={"row"} gap={8} align={"center"}>
-          <MonoText value={element.address} />
+          <MonoText value={element.address} c="var(--ink-2)" />
         </Flex>
       </Table.Td>
       <Table.Td ta="right">
