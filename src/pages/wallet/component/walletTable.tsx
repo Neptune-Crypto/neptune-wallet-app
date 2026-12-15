@@ -108,8 +108,8 @@ function SyncStatusCell({
       // and finds nothing until then. A stale latest height can trail the
       // synced one by a block or two, so only a clear gap is flagged.
       color = "var(--color-negative)";
-      label = "Above chain tip";
-      detail = `Synced height ${height} is above the chain tip ${latestBlock.toLocaleString()} — nothing is scanned until the chain reaches it. Resync from a lower height.`;
+      label = "Above newest block";
+      detail = `Synced to ${height}, above the newest block ${latestBlock.toLocaleString()}. Nothing is scanned until the chain gets there. Rescan from Settings with a lower start block.`;
     } else if (behind <= 0) {
       color = "var(--color-positive)";
       label = "Synced";
@@ -169,7 +169,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
     <Flex direction={"column"} gap={16}>
       <Text size="sm">
         Are you sure you want to delete "{wallet.name}"? Its secret key will be erased from this
-        device — without your seed phrase backup, you will permanently lose access to its funds.
+        computer — without your seed phrase backup, you will permanently lose access to its funds.
       </Text>
       {hasFunds ? (
         <div className="note" data-tone="warning">

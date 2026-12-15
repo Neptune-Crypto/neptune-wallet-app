@@ -31,7 +31,7 @@ use crate::MAX_NUM_LINES_IN_LOG;
 #[cfg(desktop)]
 const MENU_ITEM_QUIT: &str = "Quit";
 #[cfg(desktop)]
-const MENUITEM_COPY_ADDR: &str = "Copy server address";
+const MENUITEM_COPY_ADDR: &str = "Copy local API address";
 #[cfg(desktop)]
 const MENUITEM_SHOW: &str = "Show window";
 

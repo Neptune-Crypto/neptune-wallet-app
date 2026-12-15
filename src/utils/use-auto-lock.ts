@@ -72,7 +72,7 @@ export function useAutoLock() {
         // Say why the wallet is asking for a password again: without this the
         // lock screen is indistinguishable from the app having restarted.
         notify.info(
-          `Locked after ${autoLockMinutes} minute${autoLockMinutes === 1 ? "" : "s"} of inactivity.`,
+          `Locked after it sat idle for ${autoLockMinutes} minute${autoLockMinutes === 1 ? "" : "s"}.`,
           "Wallet locked"
         );
       } catch (error: any) {

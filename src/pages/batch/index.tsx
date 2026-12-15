@@ -629,7 +629,7 @@ export default function BatchTranferPage() {
                       Spending only from{" "}
                       <Text span fw={620}>
                         {selectedInputs.length} selected{" "}
-                        {selectedInputs.length === 1 ? "UTXO" : "UTXOs"}
+                        {selectedInputs.length === 1 ? "coin" : "coins"}
                       </Text>
                       {selectionKnown && (
                         <>

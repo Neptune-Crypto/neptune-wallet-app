@@ -41,7 +41,7 @@ export default function HomeScreen() {
         <div className={classes.points}>
           <div>
             <IconShieldLock size={18} />
-            Keys never leave this device
+            Keys never leave this computer
           </div>
           <div>
             <IconEyeOff size={18} />

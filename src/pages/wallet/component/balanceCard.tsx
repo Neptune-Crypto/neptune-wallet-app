@@ -90,7 +90,7 @@ export default function BalanceCard() {
         <Part
           label="Awaiting confirmation"
           value={awaiting}
-          hint="Coins coming back to you from a send that is not confirmed yet, such as change. They become available when the send confirms."
+          hint="Coins coming back to you from a transaction that is not confirmed yet, such as change. They become available when it confirms."
         />
         <Part
           label="Locked"

@@ -96,7 +96,7 @@ export default function SyncBlockCard() {
         </div>
       )}
       {status.state === "waiting" && syncedBlock > 0 && (
-        <div className={classes.detail}>Synced up to block {blocks(syncedBlock)}</div>
+        <div className={classes.detail}>Synced to block {blocks(syncedBlock)}</div>
       )}
     </div>
   );

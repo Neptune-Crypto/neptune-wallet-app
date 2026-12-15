@@ -82,7 +82,7 @@ export default function TransferForm(props: Props) {
         <TextInput
           style={{ flex: 1, minWidth: 240 }}
           aria-label="Recipient address"
-          placeholder="Paste an address, or pick a contact"
+          placeholder="Paste an address, or choose a contact"
           autoFocus={editingAddress}
           value={data.toAddress}
           onFocus={() => setEditingAddress(true)}

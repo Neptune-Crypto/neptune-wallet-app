@@ -31,7 +31,7 @@ export const SYNC_SENT_STATUS_EVENT = "send_state"; // Status when sending a tra
 
 export const LOG_LEVELS = [
   { value: "error", label: "Error" },
-  { value: "warn", label: "Warn" },
+  { value: "warn", label: "Warning" },
   { value: "info", label: "Info" },
   { value: "debug", label: "Debug" },
   { value: "trace", label: "Trace" },

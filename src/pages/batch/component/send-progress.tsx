@@ -13,7 +13,7 @@ import classes from "./send.module.css";
 const PHASES = [
   {
     label: "Creating the transaction",
-    description: "Proving privately on this device. This can take a minute or two.",
+    description: "Proving privately on this computer. This can take a minute or two.",
   },
   { label: "Broadcasting to the network" },
   { label: "Awaiting confirmation" },

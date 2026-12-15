@@ -22,10 +22,7 @@ const KNOWN_CAUSES: [RegExp, string][] = [
     /error sending request|connection refused|dns error|operation timed out/i,
     "The node could not be reached. Check your connection, or the node address in Settings.",
   ],
-  [
-    /^Network Error$|ERR_NETWORK/i,
-    "The wallet's own service did not answer. Try again in a moment.",
-  ],
+  [/^Network Error$|ERR_NETWORK/i, "The wallet's local API did not answer. Try again in a moment."],
 ];
 
 const DETAIL_LIMIT = 160;

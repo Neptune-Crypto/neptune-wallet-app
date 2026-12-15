@@ -151,7 +151,7 @@ export default function NewUtxoTable() {
           ) : (
             utxoCount > 0 && (
               <Text c="var(--ink-2)">
-                {utxoCount} {utxoCount === 1 ? "UTXO" : "UTXOs"}, worth{" "}
+                {utxoCount} {utxoCount === 1 ? "coin" : "coins"}, worth{" "}
                 <Text span fw={620} c="var(--ink)">
                   <Amount value={totalAmount} unit />
                 </Text>
@@ -173,7 +173,10 @@ export default function NewUtxoTable() {
               <Text c="var(--ink-2)">Sort by</Text>
               <SegmentedControl
                 aria-label="Sort by"
-                data={["Amount", "Date"]}
+                data={[
+                  { value: "Amount", label: "Amount" },
+                  { value: "Date", label: "Confirmed" },
+                ]}
                 value={sortType}
                 onChange={setSortType}
               />
@@ -199,7 +202,7 @@ export default function NewUtxoTable() {
               <Table.Tr>
                 <Table.Th w={46}>
                   <Checkbox
-                    aria-label="Select all UTXOs"
+                    aria-label="Select all coins"
                     styles={{ input: { cursor: "pointer" } }}
                     checked={allSelected}
                     indeterminate={selectedRows.length > 0 && !allSelected}
@@ -231,9 +234,8 @@ export default function NewUtxoTable() {
             <Table.Tbody>{rows}</Table.Tbody>
           </Table>
         ) : (
-          // "UTXOs", not "transactions": this tab lists coins, matching the tab
-          // label and the explainer above it.
-          !loading && <EmptyTable message="No UTXOs yet" />
+          // "coins", not "transactions": this tab lists coins.
+          !loading && <EmptyTable message="No coins yet" />
         )}
       </Box>
     </Flex>

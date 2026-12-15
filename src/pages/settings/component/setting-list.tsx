@@ -112,7 +112,7 @@ export default function SettingList() {
       notify.success(
         minutes === AUTO_LOCK_NEVER
           ? "The wallet will stay unlocked until you lock it."
-          : `The wallet will lock after ${minutes} minute${minutes === 1 ? "" : "s"} of inactivity.`,
+          : `The wallet will lock after it sits idle for ${minutes} minute${minutes === 1 ? "" : "s"}.`,
         "Auto-lock changed"
       );
     } catch (error: any) {
@@ -265,7 +265,7 @@ export default function SettingList() {
           <BaseItem
             icon={<IconClock size={17} />}
             label="Auto-lock"
-            description="Locks the wallet after it sits idle. Syncing goes on, and a send in progress finishes first."
+            description="Locks the wallet after it sits idle. Syncing goes on, and a transaction in progress finishes first."
           >
             <Select
               aria-label="Auto-lock"

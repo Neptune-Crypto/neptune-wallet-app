@@ -106,6 +106,19 @@ pub(crate) struct AddressValidation {
     pub(crate) error: Option<String>,
 }
 
+/// A block number as the interface writes it: "66,840".
+fn block_number(height: u64) -> String {
+    let digits = height.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
 fn classify_address(address: &str, network: Network) -> AddressValidation {
     match ReceivingAddress::from_bech32m(address.trim(), network) {
         Ok(parsed) => AddressValidation {
@@ -198,7 +211,9 @@ pub(crate) async fn add_wallet(
         let tip: u64 = tip.height.into();
         if start_height > tip {
             return Err(format!(
-                "Start block height {start_height} is above the current chain tip ({tip}). Use a height at or below the tip."
+                "Start block {} is above the newest block ({}). Use a block at or below it.",
+                block_number(start_height),
+                block_number(tip)
             ));
         }
     }
@@ -397,7 +412,9 @@ pub(crate) async fn reset_to_height(height: u64) -> Result<()> {
         .into();
     if height > tip {
         return Err(format!(
-            "Resync height {height} is above the current chain tip ({tip}). Use a height at or below the tip."
+            "Start block {} is above the newest block ({}). Use a block at or below it.",
+            block_number(height),
+            block_number(tip)
         ));
     }
     let state = crate::service::try_get_state_repeated::<Arc<SyncState>>(
@@ -478,6 +495,15 @@ mod tests {
     use neptune_wallet::wallet_entropy::WalletEntropy;
 
     use super::*;
+
+    #[test]
+    fn block_numbers_are_grouped_by_thousands() {
+        assert_eq!(block_number(0), "0");
+        assert_eq!(block_number(999), "999");
+        assert_eq!(block_number(1_000), "1,000");
+        assert_eq!(block_number(66_840), "66,840");
+        assert_eq!(block_number(1_234_567), "1,234,567");
+    }
 
     #[test]
     fn classify_address_verdicts() {
