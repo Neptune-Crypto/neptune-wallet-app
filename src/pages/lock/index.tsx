@@ -75,7 +75,7 @@ function LockPage() {
           <Flex justify={"center"} data-tauri-drag-region mb={16}>
             <AppMark size={64} />
           </Flex>
-          <Text fz={21} fw={650} style={{ letterSpacing: "-0.015em" }}>
+          <Text fz={22} fw={650} style={{ letterSpacing: "-0.015em" }}>
             Welcome back
           </Text>
           <Text c="var(--ink-2)" mt={4} mb={20}>

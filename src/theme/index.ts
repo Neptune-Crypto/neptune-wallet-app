@@ -101,6 +101,19 @@ const theme = createTheme({
         description: { "--input-description-size": rem(13) },
       }),
     },
+    // Small fields and their option lists, as small buttons below.
+    Input: {
+      vars: (_theme: any, props: any) => ({
+        wrapper: props.size === "xs" ? { "--input-fz": rem(13) } : {},
+      }),
+    },
+    // A Select's option list takes its vars from the Select key.
+    Select: {
+      vars: (_theme: any, props: any) => {
+        const fz = props.size === "xs" ? { "--combobox-option-fz": rem(13) } : {};
+        return { options: fz, dropdown: fz };
+      },
+    },
     // Three button levels: filled for the one main action of a view or dialog,
     // "default" (outlined) for the rest, "subtle" for minor text actions.
     Button: {

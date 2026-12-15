@@ -95,7 +95,7 @@ export default function NewUtxoTable() {
             {element.locked && element.release_date ? (
               <DayCell timestamp={element.release_date} />
             ) : (
-              <Text span c="var(--ink-3)">
+              <Text span fz={13} c="var(--ink-3)">
                 Not locked
               </Text>
             )}
