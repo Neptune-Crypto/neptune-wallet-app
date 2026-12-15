@@ -43,7 +43,7 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
-import { IconAlertTriangle, IconArrowUpRight, IconPlus, IconShieldLock } from "@tabler/icons-react";
+import { IconAlertTriangle, IconArrowUpRight, IconPlus } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -564,17 +564,10 @@ export default function BatchTranferPage() {
       {!sending && (
         <>
           <Stack mt={12}>{reviewButton}</Stack>
-          {sendDisabledReason ? (
+          {sendDisabledReason && (
             <Text fz={13} c="var(--color-negative)" mt={8}>
               {sendDisabledReason}
             </Text>
-          ) : (
-            <Flex direction="row" gap={6} justify="center" align="center" mt={8}>
-              <IconShieldLock size={15} color="var(--ink-3)" />
-              <Text fz={13} c="var(--ink-2)">
-                Proved privately on this device. This can take a minute or two.
-              </Text>
-            </Flex>
           )}
         </>
       )}
