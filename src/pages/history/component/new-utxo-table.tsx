@@ -1,3 +1,4 @@
+import Amount from "@/components/amount";
 import EmptyTable from "@/components/empty-table";
 import MonoText from "@/components/mono-text";
 import { queryAvailableUtxosList } from "@/store/history/history-slice";
@@ -7,26 +8,30 @@ import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { bigNumberPlusToString } from "@/utils/common";
-import { amount_to_fixed } from "@/utils/math-util";
+import { formatDay, formatExact } from "@/utils/format";
 import {
   Box,
   Button,
-  Center,
   Checkbox,
   Flex,
   LoadingOverlay,
-  Menu,
-  NumberFormatter,
-  Stack,
+  SegmentedControl,
   Switch,
   Table,
   Text,
   Tooltip,
 } from "@mantine/core";
-import { IconInfoCircle, IconSortDescending } from "@tabler/icons-react";
-import { format, formatDistanceToNow } from "date-fns";
+import { IconArrowUpRight, IconInfoCircle } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+
+function DayCell({ timestamp }: { timestamp: number }) {
+  return (
+    <Tooltip label={formatExact(timestamp)} withArrow openDelay={300}>
+      <Text span>{formatDay(timestamp)}</Text>
+    </Tooltip>
+  );
+}
 
 export default function NewUtxoTable() {
   const loading = useLoadingAvailableUtxos();
@@ -48,10 +53,6 @@ export default function NewUtxoTable() {
       dispatch(queryAvailableUtxosList({ serverUrl, sortType, containLocked }));
     }
   }, [latestBlock, syncedBlock, addressId, containLocked]);
-
-  function onchangeSortType(type: string) {
-    setSortType(type);
-  }
 
   useEffect(() => {
     dispatch(queryAvailableUtxosList({ serverUrl, sortType }));
@@ -75,60 +76,34 @@ export default function NewUtxoTable() {
             }
           />
         </Table.Td>
-        <Table.Td>
-          <Center>
-            <NumberFormatter value={element.id} thousandSeparator />
-          </Center>
+        <Table.Td>{Number(element.id).toLocaleString("en-US")}</Table.Td>
+        <Table.Td className="wide-only">
+          {Number(element.confirm_height).toLocaleString("en-US")}
+        </Table.Td>
+        <Table.Td ta="right">
+          <Amount value={element.amount} fw={600} />
         </Table.Td>
         <Table.Td>
-          <Text>
-            <NumberFormatter value={element.confirm_height} thousandSeparator />
-          </Text>
-        </Table.Td>
-        <Table.Td>
-          <Text
-            fw={600}
-            ta="right"
-            c={"var(--color-positive)"}
-            style={{ fontVariantNumeric: "tabular-nums" }}
-          >
-            <NumberFormatter value={amount_to_fixed(element.amount)} thousandSeparator />
-          </Text>
-        </Table.Td>
-        <Table.Td>
-          <MonoText value={element.hash} chars={12} copyLabel="Copy hash" />
+          <MonoText value={element.hash} chars={8} copyLabel="Copy hash" />
         </Table.Td>
 
-        {/* Only rendered when locked coins are shown at all — with the default
+        {/* Only rendered when locked coins are shown at all: with the default
             filter every visible row is spendable and the column would be noise.
-            Shows WHEN the coin unlocks (same two-line pattern as the Time
-            column). Expired locks keep a past release_date but locked=false —
-            key off the flag so stale dates never show. */}
+            Expired locks keep a past release_date but locked=false, so key off
+            the flag and stale dates never show. */}
         {containLocked && (
           <Table.Td>
-            <Center>
-              {element.locked && element.release_date ? (
-                <Stack gap={0} align="center">
-                  <Text>{format(element.release_date, "yyyy-MM-dd HH:mm:ss")}</Text>
-                  <Text size="xs" c="dimmed">
-                    {formatDistanceToNow(element.release_date, { addSuffix: true })}
-                  </Text>
-                </Stack>
-              ) : (
-                <Text c="dimmed">—</Text>
-              )}
-            </Center>
+            {element.locked && element.release_date ? (
+              <DayCell timestamp={element.release_date} />
+            ) : (
+              <Text span c="var(--ink-3)">
+                Not locked
+              </Text>
+            )}
           </Table.Td>
         )}
         <Table.Td>
-          <Center>
-            <Stack gap={0} align="center">
-              <Text>{format(element.confirm_timestamp, "yyyy-MM-dd HH:mm:ss")}</Text>
-              <Text size="xs" c="dimmed">
-                {formatDistanceToNow(element.confirm_timestamp, { addSuffix: true })}
-              </Text>
-            </Stack>
-          </Center>
+          <DayCell timestamp={element.confirm_timestamp} />
         </Table.Td>
       </Table.Tr>
     ));
@@ -154,86 +129,66 @@ export default function NewUtxoTable() {
     .reduce((sum, u) => bigNumberPlusToString(sum, u.amount), "0");
 
   return (
-    <Flex direction={"column"} gap={8}>
-      <Flex direction={"row"} justify={"space-between"} align={"center"}>
-        <Flex direction={"row"} align={"center"} gap={16}>
-          {utxoCount > 0 && (
-            <Text size="sm" fw={500}>
-              {utxoCount} UTXO{utxoCount === 1 ? "" : "s"} totalling{" "}
-              <NumberFormatter value={totalAmount} thousandSeparator decimalScale={4} /> NPT
-            </Text>
-          )}
-          {selectedRows.length > 0 && (
+    <Flex direction={"column"} gap={12}>
+      <Flex direction={"row"} justify={"space-between"} align={"center"} mih={36} gap={16}>
+        <Flex direction={"row"} align={"center"} gap={14}>
+          {selectedRows.length > 0 ? (
             <>
-              <Button size="xs" variant="light" onClick={navigateToSend}>
-                Send
-              </Button>
-              <Text c="dimmed" style={{ fontSize: "14px" }}>
-                ({selectedRows.length} selected, totalling{" "}
-                <NumberFormatter value={selectedTotal} thousandSeparator decimalScale={4} /> NPT)
+              <Text c="var(--ink-2)">
+                {selectedRows.length} selected, worth{" "}
+                <Text span fw={620} c="var(--ink)">
+                  <Amount value={selectedTotal} unit />
+                </Text>
               </Text>
+              <Button
+                size="xs"
+                leftSection={<IconArrowUpRight size={15} />}
+                onClick={navigateToSend}
+              >
+                Send selected
+              </Button>
             </>
+          ) : (
+            utxoCount > 0 && (
+              <Text c="var(--ink-2)">
+                {utxoCount} {utxoCount === 1 ? "UTXO" : "UTXOs"}, worth{" "}
+                <Text span fw={620} c="var(--ink)">
+                  <Amount value={totalAmount} unit />
+                </Text>
+              </Text>
+            )
           )}
         </Flex>
-        <Flex justify={"end"} align={"center"} gap={16}>
-          <Flex direction={"row"} align={"center"} gap={8}>
-            <Text c="dimmed">Include locked</Text>
-            <Switch
-              checked={containLocked}
-              onChange={(event) => {
-                setContainLocked(event.currentTarget.checked);
-              }}
-            />
-          </Flex>
+        <Flex justify={"end"} align={"center"} gap={18}>
+          <Switch
+            label="Include locked"
+            labelPosition="left"
+            checked={containLocked}
+            onChange={(event) => {
+              setContainLocked(event.currentTarget.checked);
+            }}
+          />
           {utxoCount > 0 && (
             <Flex direction={"row"} align={"center"} gap={8}>
-              <Text c="dimmed">Sort by</Text>
-              <Menu shadow="md" width={120}>
-                <Menu.Target>
-                  <Flex direction={"row"} gap={2} align={"center"} style={{ cursor: "pointer" }}>
-                    <Text c={"var(--primaryhighlight)"} style={{ fontSize: "14px" }}>
-                      {sortType}
-                    </Text>
-                    <IconSortDescending size={14} style={{ color: "var(--primaryhighlight)" }} />
-                  </Flex>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item
-                    color={sortType == "Amount" ? "var(--primaryhighlight)" : ""}
-                    onClick={() => onchangeSortType("Amount")}
-                  >
-                    Amount
-                  </Menu.Item>
-                  <Menu.Item
-                    color={sortType == "ID" ? "var(--primaryhighlight)" : ""}
-                    onClick={() => onchangeSortType("ID")}
-                  >
-                    ID
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
+              <Text c="var(--ink-2)">Sort by</Text>
+              <SegmentedControl
+                size="xs"
+                aria-label="Sort by"
+                data={["Amount", "ID"]}
+                value={sortType}
+                onChange={setSortType}
+              />
             </Flex>
           )}
         </Flex>
       </Flex>
-      <Box pos="relative">
-        <LoadingOverlay
-          visible={loading}
-          zIndex={1000}
-          overlayProps={{ radius: "sm", blur: 2 }}
-          loaderProps={{ color: "blue" }}
-        />
+      <Box pos="relative" className="panel panel-clip" style={{ overflowX: "auto" }}>
+        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: "sm", blur: 2 }} />
         {!loading && availableUtxos && availableUtxos.length > 0 ? (
-          <Table
-            striped
-            highlightOnHover
-            stickyHeaderOffset={0}
-            stickyHeader
-            verticalSpacing={"sm"}
-          >
+          <Table stickyHeaderOffset={0} stickyHeader>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>
+                <Table.Th w={46}>
                   <Checkbox
                     aria-label="Select all UTXOs"
                     styles={{ input: { cursor: "pointer" } }}
@@ -242,43 +197,33 @@ export default function NewUtxoTable() {
                     onChange={() => setSelectedRows(allSelected ? [] : selectableIds)}
                   />
                 </Table.Th>
-                <Table.Th>
-                  <Center>ID</Center>
-                </Table.Th>
-                <Table.Th>Block height</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>Amount (NPT)</Table.Th>
+                <Table.Th>ID</Table.Th>
+                <Table.Th className="wide-only">Block</Table.Th>
+                <Table.Th ta="right">Amount (NPT)</Table.Th>
                 <Table.Th>Hash</Table.Th>
-                {/* Rendered only when locked coins are shown (see the row cell).
-                    The flag is computed from release_date only, so the copy speaks
-                    of time-locks specifically (unlike the balance card's broader
-                    "locked balance", which also covers unconfirmed coins). */}
                 {containLocked && (
                   <Table.Th>
-                    <Center>
-                      <Flex align="center" gap={4}>
-                        Locked until
-                        <Tooltip
-                          label="Time-locked coins can't be spent or selected until this date has passed."
-                          multiline
-                          w={240}
-                          withArrow
-                          position="top"
-                        >
-                          <IconInfoCircle size={14} style={{ opacity: 0.75, cursor: "help" }} />
-                        </Tooltip>
-                      </Flex>
-                    </Center>
+                    <Flex align="center" gap={4}>
+                      Locked until
+                      <Tooltip
+                        label="Time-locked coins can't be spent or selected until this date has passed."
+                        multiline
+                        w={240}
+                        withArrow
+                        position="top"
+                      >
+                        <IconInfoCircle size={14} style={{ opacity: 0.75, cursor: "help" }} />
+                      </Tooltip>
+                    </Flex>
                   </Table.Th>
                 )}
-                <Table.Th>
-                  <Center>Time</Center>
-                </Table.Th>
+                <Table.Th>Confirmed</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>{rows}</Table.Tbody>
           </Table>
         ) : (
-          // "UTXOs", not "transactions" — this tab lists coins, matching the tab
+          // "UTXOs", not "transactions": this tab lists coins, matching the tab
           // label and the explainer above it.
           <EmptyTable message="No UTXOs yet" />
         )}

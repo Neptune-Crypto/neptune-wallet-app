@@ -1,40 +1,23 @@
+import Amount from "@/components/amount";
 import { HistoryUtxo } from "@/store/types";
-import { amount_to_positive_fixed } from "@/utils/math-util";
-import { NumberFormatter, Table, Text } from "@mantine/core";
+import { Table } from "@mantine/core";
 
 export default function HistoryUtxoCard({ datas }: { datas: HistoryUtxo[] }) {
   const rows = datas.map((item, index) => (
     <Table.Tr key={index}>
-      <Table.Td>
-        <Text>
-          <NumberFormatter value={item.id} thousandSeparator />
-        </Text>
-      </Table.Td>
-      <Table.Td>
-        <Text
-          fw={600}
-          c={Number(item.amount) > 0 ? "var(--color-positive)" : "var(--color-negative)"}
-        >
-          {Number(item.amount) > 0 ? "+ " : "- "}{" "}
-          <NumberFormatter value={amount_to_positive_fixed(item.amount)} thousandSeparator />
-        </Text>
+      <Table.Td>{Number(item.id).toLocaleString("en-US")}</Table.Td>
+      <Table.Td ta="right">
+        <Amount value={item.amount} signed incoming={Number(item.amount) > 0} fw={600} />
       </Table.Td>
     </Table.Tr>
   ));
 
   return (
-    <Table
-      striped
-      highlightOnHover
-      stickyHeaderOffset={0}
-      stickyHeader
-      verticalSpacing={"sm"}
-      tabularNums
-    >
+    <Table verticalSpacing={9} horizontalSpacing={0} highlightOnHover={false}>
       <Table.Thead>
         <Table.Tr>
           <Table.Th>ID</Table.Th>
-          <Table.Th>Amount</Table.Th>
+          <Table.Th ta="right">Amount (NPT)</Table.Th>
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>{rows}</Table.Tbody>

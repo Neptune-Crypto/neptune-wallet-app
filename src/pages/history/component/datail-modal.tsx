@@ -1,148 +1,103 @@
+import Amount from "@/components/amount";
+import MonoText from "@/components/mono-text";
+import Tag from "@/components/tag";
 import TxOutputs from "@/components/tx-outputs";
 import { MerageHistory } from "@/store/types";
-import { bigNumberPlusToString } from "@/utils/common";
-import { amount_to_positive_fixed } from "@/utils/math-util";
-import {
-  Divider,
-  Flex,
-  FocusTrap,
-  Modal,
-  NumberFormatter,
-  ScrollArea,
-  Table,
-  Text,
-} from "@mantine/core";
-import { format } from "date-fns";
+import { formatExact } from "@/utils/format";
+import { FocusTrap, Modal, ScrollArea, Text } from "@mantine/core";
+import { IconClock } from "@tabler/icons-react";
 import HistoryUtxoCard from "./history-utxo";
-import "./index.css";
+
+export interface ActivityDetail {
+  history: MerageHistory;
+  /** The row's title, e.g. "Received" or "Sent to Alice". */
+  title: string;
+  pending: boolean;
+}
 
 interface Props {
-  history: MerageHistory;
+  detail: ActivityDetail | null;
   opened: boolean;
   onClose: () => void;
 }
-export default function DetailModal(props: Props) {
-  const { history, opened, onClose } = props;
-  function handleAmount() {
-    let amount = "0";
-    if (history && history.batchOutput && history.batchOutput.length > 0) {
-      history.batchOutput.forEach((output) => {
-        amount = bigNumberPlusToString(amount, output.amount);
-      });
-    }
-    return amount_to_positive_fixed(amount);
-  }
+
+export default function DetailModal({ detail, opened, onClose }: Props) {
+  const history = detail?.history;
+  const incoming = !!history && !history.changeAmount.startsWith("-");
+  const hasOutputs =
+    !!history &&
+    ((history.outputs && history.outputs.length > 0) ||
+      (history.batchOutput && history.batchOutput.length > 0));
+
   return (
     <Modal
-      centered
       opened={opened}
       size="lg"
       onClose={onClose}
-      title={"Activity details"}
+      title={detail?.title ?? "Activity details"}
       scrollAreaComponent={ScrollArea.Autosize}
     >
       <FocusTrap.InitialFocus />
-      <Table
-        variant="vertical"
-        layout="fixed"
-        withRowBorders={false}
-        striped={false}
-        styles={{
-          th: {
-            fontSize: "14px",
-            fontWeight: "600",
-            width: 130,
-            whiteSpace: "nowrap",
-            justifyContent: "center",
-            justifyItems: "center",
-            alignItems: "center",
-            background: "transparent",
-            verticalAlign: "top",
-          },
-          tr: {
-            fontSize: "10px",
-            fontWeight: "500",
-            justifyContent: "center",
-            justifyItems: "center",
-            alignItems: "center",
-            verticalAlign: "top",
-          },
-        }}
-      >
-        <Table.Tbody>
-          {history && history.height ? (
-            <Table.Tr>
-              <Table.Th>Block height:</Table.Th>
-              <Table.Td>
-                <Flex w={"100%"} justify={"end"}>
-                  <Text>
-                    <NumberFormatter value={history.height} thousandSeparator />
-                  </Text>
-                </Flex>
-              </Table.Td>
-            </Table.Tr>
-          ) : null}
-          {history.batchOutput && history.batchOutput.length > 1 ? (
-            <Table.Tr>
-              <Table.Th>Amount:</Table.Th>
-              <Table.Td>
-                <Flex w={"100%"} justify={"end"}>
-                  <Text fw={600} c={"var(--color-negative)"}>
-                    <NumberFormatter value={handleAmount()} thousandSeparator />
-                  </Text>
-                </Flex>
-              </Table.Td>
-            </Table.Tr>
-          ) : null}
-          {(history.outputs && history.outputs.length > 0) ||
-          (history.batchOutput && history.batchOutput.length > 0) ? (
-            <Table.Tr>
-              <Table.Th>Outputs:</Table.Th>
-              <Table.Td
-                style={{
-                  wordWrap: "break-word",
-                  overflowWrap: "break-word",
-                }}
-              >
-                <TxOutputs outputs={history.outputs ?? []} batchOutput={history.batchOutput} />
-              </Table.Td>
-            </Table.Tr>
-          ) : null}
-          {history.fee ? (
-            <Table.Tr>
-              <Table.Th>Fee:</Table.Th>
-              <Table.Td>
-                <Flex w={"100%"} justify={"end"}>
-                  <Text fw={600} c={"var(--color-negative)"}>
-                    <NumberFormatter
-                      value={amount_to_positive_fixed(history.fee)}
-                      thousandSeparator
-                    />
-                  </Text>
-                </Flex>
-              </Table.Td>
-            </Table.Tr>
-          ) : null}
-          <Table.Tr>
-            <Table.Th>Time:</Table.Th>
-            <Table.Td>
-              <Flex w={"100%"} justify={"end"}>
-                <Text>
-                  {format(
-                    history && history.timestamp ? history.timestamp : "0",
-                    "yyyy-MM-dd HH:mm:ss"
-                  )}
-                </Text>
-              </Flex>
-            </Table.Td>
-          </Table.Tr>
-        </Table.Tbody>
-      </Table>
-      <Divider my={16} mx={8} />
-      <Flex direction={"column"} gap={8}>
-        <Text style={{ fontWeight: "bold", fontSize: "16px" }}>{"UTXO changes"}</Text>
-        <HistoryUtxoCard datas={history.utxos} />
-      </Flex>
+      {history && (
+        <>
+          <Text fz={26} fw={680} mb={2}>
+            <Amount value={history.changeAmount} signed unit incoming={incoming} />
+          </Text>
+          {detail.pending && (
+            <Tag tone="warning" icon={<IconClock size={13} />}>
+              Awaiting confirmation
+            </Tag>
+          )}
+          <div style={{ marginTop: 12, borderTop: "1px solid var(--line-2)", paddingTop: 6 }}>
+            {history.timestamp ? (
+              <div className="kv">
+                <Text c="var(--ink-2)">{detail.pending ? "Sent" : "Time"}</Text>
+                <Text>{formatExact(history.timestamp)}</Text>
+              </div>
+            ) : null}
+            {history.height ? (
+              <div className="kv">
+                <Text c="var(--ink-2)">Block</Text>
+                <Text>{history.height.toLocaleString("en-US")}</Text>
+              </div>
+            ) : null}
+            {history.fee ? (
+              <div className="kv">
+                <Text c="var(--ink-2)">Network fee</Text>
+                <Amount value={history.fee} unit />
+              </div>
+            ) : null}
+            {history.priorityFee ? (
+              <div className="kv">
+                <Text c="var(--ink-2)">Priority fee</Text>
+                <Amount value={history.priorityFee} unit />
+              </div>
+            ) : null}
+            {history.txid ? (
+              <div className="kv">
+                <Text c="var(--ink-2)">Transaction ID</Text>
+                <MonoText value={history.txid} copyLabel="Copy transaction ID" />
+              </div>
+            ) : null}
+          </div>
+          {hasOutputs && (
+            <>
+              <div className="section-label" style={{ margin: "16px 0 8px" }}>
+                Outputs
+              </div>
+              <TxOutputs outputs={history.outputs ?? []} batchOutput={history.batchOutput} />
+            </>
+          )}
+          {history.utxos.length > 0 && (
+            <>
+              <div className="section-label" style={{ margin: "16px 0 4px" }}>
+                UTXO changes
+              </div>
+              <HistoryUtxoCard datas={history.utxos} />
+            </>
+          )}
+        </>
+      )}
     </Modal>
   );
 }
