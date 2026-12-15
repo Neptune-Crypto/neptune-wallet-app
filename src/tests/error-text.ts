@@ -18,7 +18,7 @@ test("the text is found in a string, an Error and a server reply", () => {
 });
 
 test("a wrong password is said plainly, however it is wrapped", () => {
-  const sentence = "That password is not correct.";
+  const sentence = "Incorrect password. Check Caps Lock and try again.";
   assert.equal(describeError("wrong password", "x"), sentence);
   assert.equal(describeError("failed to decrypt config: password is wrong", "x"), sentence);
   assert.equal(

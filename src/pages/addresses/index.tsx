@@ -266,7 +266,7 @@ export default function AddressesPage() {
       setAddresses((prev) => [...prev, newAddress]);
       setFreshIndex(newAddress.key_index);
     } catch (error) {
-      notify.error(error, "Please try again.", "Couldn't create an address");
+      notify.error(error, "Please try again.", "Couldn't create address");
     } finally {
       setIsGenerating(false);
     }

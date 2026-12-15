@@ -1,4 +1,5 @@
 import { input_password } from "@/commands/password";
+import DialogFooter from "@/components/dialog-footer";
 import { AppMark } from "@/components/loading-card";
 import { checkAuthPassword } from "@/store/auth/auth-slice";
 import { useAuth } from "@/store/auth/hooks";
@@ -13,6 +14,7 @@ import classes from "../home/onboarding.module.css";
 
 function showForgotPassword() {
   modals.open({
+    modalId: "forgot-password",
     title: "Forgot your password?",
     children: (
       <>
@@ -29,6 +31,9 @@ function showForgotPassword() {
             phrase in a fresh installation of Neptune Wallet, on this or another computer.
           </List.Item>
         </List>
+        <DialogFooter>
+          <Button onClick={() => modals.close("forgot-password")}>OK</Button>
+        </DialogFooter>
       </>
     ),
   });

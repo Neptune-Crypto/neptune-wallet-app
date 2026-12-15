@@ -46,7 +46,7 @@ export default function AddContact({ opened, close }: { opened: boolean; close: 
       await addContactAddress({
         contact: { ...contact, address: trimmedAddress, createdTime: Date.now() },
       });
-      notify.success("Contact added successfully");
+      notify.success("Contact added");
       dispatch(queryAllContacts());
       handleClose();
     } catch (error: any) {

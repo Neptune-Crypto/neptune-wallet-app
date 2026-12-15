@@ -39,7 +39,7 @@ export default function MonoText({
   chars,
   full = false,
   copy = true,
-  copyLabel = "Copy",
+  copyLabel = "Copy address",
   fz = 14,
   c,
   fw,

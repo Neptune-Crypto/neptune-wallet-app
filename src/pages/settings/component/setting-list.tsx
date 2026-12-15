@@ -97,7 +97,7 @@ export default function SettingList() {
       dispatch(updateDiskCache(enable));
       notify.success(enable ? "Block cache turned on" : "Block cache turned off");
     } catch (error: any) {
-      notify.error(error, "Please try again.", "Couldn't change the block cache");
+      notify.error(error, "Please try again.", "Couldn't change block cache");
     }
   }
 
@@ -218,7 +218,7 @@ export default function SettingList() {
             >
               {hideServerUrl ? "Show" : "Hide"}
             </Button>
-            <CopyButton value={serverUrl}>
+            <CopyButton value={serverUrl} timeout={2000}>
               {({ copied, copy }) => (
                 <Button
                   variant="default"

@@ -47,10 +47,8 @@ export async function handleImportRandomness(): Promise<void> {
     if (recoveredAmount > 0) {
       // Success Notification (Positive Amount)
       const recovered = amountsHidden() ? "" : ` Recovered amount: ${recoveredAmountStr} NPT.`;
-      notify.success(
-        `Successfully imported ${parsedData.length} records.${recovered}`,
-        "Import successful"
-      );
+      const records = `${parsedData.length} record${parsedData.length === 1 ? "" : "s"}`;
+      notify.success(`Imported ${records}.${recovered}`, "Randomness imported");
     } else {
       // Warning Notification (Zero Amount)
       notify.info(

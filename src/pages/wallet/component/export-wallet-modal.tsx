@@ -136,7 +136,7 @@ export default function ExportWalletModal(props: Props) {
         >
           {showMnemonic ? "Hide" : "Reveal"}
         </Button>
-        <Button onClick={close}>Done</Button>
+        <Button onClick={close}>OK</Button>
       </DialogFooter>
     </Modal>
   );

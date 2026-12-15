@@ -104,7 +104,7 @@ export default function ExecutionCard() {
       // Forgetting frees the pending coins, so refetch what shows them.
       dispatch(queryWalletBalance({ serverUrl }));
       dispatch(queryWallets());
-      notify.done(id, "Transaction forgotten", "Transaction forgotten successfully");
+      notify.done(id, "Transaction forgotten", "Its coins are available again.");
     } catch (error: any) {
       // Title = the action, body = the reason.
       notify.failed(id, "Couldn't forget transaction", describeError(error, "Please try again."));

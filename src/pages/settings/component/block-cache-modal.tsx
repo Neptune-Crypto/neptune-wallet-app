@@ -46,9 +46,7 @@ export default function BlockCacheModal({ opened, close }: { opened: boolean; cl
         <EmptyTable message="No cache files" />
       )}
       <DialogFooter>
-        <Button variant="default" onClick={close}>
-          Close
-        </Button>
+        <Button onClick={close}>OK</Button>
       </DialogFooter>
     </Modal>
   );

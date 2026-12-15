@@ -31,7 +31,7 @@ export default function ResyncModal({ opened, close }: { opened: boolean; close:
       );
       close();
     } catch (error: any) {
-      notify.error(error, "Please try again.", "Couldn't start the rescan", { sticky: true });
+      notify.error(error, "Please try again.", "Couldn't start rescan", { sticky: true });
     }
     setLoading(false);
   }

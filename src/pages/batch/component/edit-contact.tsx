@@ -54,7 +54,7 @@ export default function EditContact({
         address: address.trim(),
       };
       await updateContactAddress({ originalAddress: contact.address, contact: updated });
-      notify.success("Contact updated successfully");
+      notify.success("Contact updated");
       dispatch(queryAllContacts());
       close();
     } catch (error: any) {

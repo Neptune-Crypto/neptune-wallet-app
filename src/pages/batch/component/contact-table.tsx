@@ -57,7 +57,7 @@ export default function ContactTable() {
     try {
       await deleteContactAddress({ address });
       dispatch(queryAllContacts());
-      notify.success("Contact deleted successfully");
+      notify.success("Contact deleted");
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't delete contact");
     }
@@ -201,7 +201,7 @@ export default function ContactTable() {
               </Table.Thead>
               <Table.Tbody>{rows}</Table.Tbody>
             </Table>
-            {shown.length === 0 && <EmptyTable message="No contact matches the search" />}
+            {shown.length === 0 && <EmptyTable message="Nothing matches the search" />}
           </ScrollArea.Autosize>
         ) : loading || !contactsLoaded ? null : (
           <div className="panel">

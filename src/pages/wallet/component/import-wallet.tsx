@@ -34,6 +34,7 @@ export default function ImportWallet({
       );
       await setCurrentWallet(walletID);
       onCreated();
+      notify.success("Account imported");
     } catch (error: any) {
       console.log(error);
       notify.error(error, "Please try again.", "Couldn't import account");

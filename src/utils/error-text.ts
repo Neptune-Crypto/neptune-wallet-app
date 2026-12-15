@@ -16,7 +16,7 @@ export function rawErrorText(error: unknown): string {
 
 // Errors with a known cause, and the sentence shown for each.
 const KNOWN_CAUSES: [RegExp, string][] = [
-  [/wrong password|password is wrong/i, "That password is not correct."],
+  [/wrong password|password is wrong/i, "Incorrect password. Check Caps Lock and try again."],
   [/password (is )?not set/i, "No password has been set yet."],
   [
     /error sending request|connection refused|dns error|operation timed out/i,

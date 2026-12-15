@@ -34,7 +34,7 @@ export default function EditRemoteModal({
       notify.success("The wallet now uses this node.", "Node changed");
       close();
     } catch (error: any) {
-      notify.error(error, "Please try again.", "Couldn't change the node");
+      notify.error(error, "Please try again.", "Couldn't change node");
     }
   }
   return (

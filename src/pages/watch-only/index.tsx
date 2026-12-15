@@ -141,6 +141,7 @@ export default function WatchOnlyPage() {
     try {
       await removeWatchOnlyAddress(id);
       setAddresses((prev) => prev.filter((a) => a.id !== id));
+      notify.success("Watch-only address removed");
     } catch (error) {
       notify.error(error, "Please try again.", "Couldn't remove address");
     }

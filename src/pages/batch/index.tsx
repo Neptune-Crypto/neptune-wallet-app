@@ -287,7 +287,11 @@ export default function BatchTranferPage() {
       hasEmptyInput = true;
     }
     if (hasEmptyInput) {
-      notify.error(undefined, "Please complete all required fields.");
+      notify.error(
+        undefined,
+        "Fill in an address and an amount for every recipient.",
+        "Couldn't review transaction"
+      );
       return;
     }
 

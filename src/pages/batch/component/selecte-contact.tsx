@@ -86,7 +86,7 @@ export default function SelecteContact({
             <Tabs.Tab value="contacts">Contacts</Tabs.Tab>
             <Tabs.Tab value="accounts">My accounts</Tabs.Tab>
           </Tabs.List>
-          <Tabs.Panel value="contacts">{renderList(contacts, "No saved contacts")}</Tabs.Panel>
+          <Tabs.Panel value="contacts">{renderList(contacts, "No contacts yet")}</Tabs.Panel>
           <Tabs.Panel value="accounts">{renderList(myAccounts, "No other accounts")}</Tabs.Panel>
         </Tabs>
       </Box>

@@ -130,7 +130,7 @@ export function LogView() {
           />
         </Flex>
         <Flex direction="row" align="center" gap={10}>
-          <CopyButton value={shown.map((line) => line.text).join("\n")}>
+          <CopyButton value={shown.map((line) => line.text).join("\n")} timeout={2000}>
             {({ copied, copy }) => (
               <Button
                 variant="default"
@@ -167,7 +167,9 @@ export function LogView() {
             <LogRow key={index} line={line} />
           ))}
           {shown.length === 0 && (
-            <EmptyTable message={lines.length === 0 ? "The log is empty" : "No line matches"} />
+            <EmptyTable
+              message={lines.length === 0 ? "The log is empty" : "Nothing matches the search"}
+            />
           )}
         </div>
       </ScrollArea>

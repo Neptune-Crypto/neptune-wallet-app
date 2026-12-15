@@ -1,5 +1,6 @@
 import Amount from "@/components/amount";
 import ContactAvatar from "@/components/contact-avatar";
+import DialogFooter from "@/components/dialog-footer";
 import Disclosure from "@/components/disclosure";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
@@ -10,7 +11,7 @@ import { bigNumberPlusToString } from "@/utils/common";
 import { contactDisplayName } from "@/utils/contact-name";
 import { formatExact } from "@/utils/format";
 import { buildOutputGroups } from "@/utils/tx-output";
-import { Box, Flex, FocusTrap, Modal, ScrollArea, Text } from "@mantine/core";
+import { Box, Button, Flex, FocusTrap, Modal, ScrollArea, Text } from "@mantine/core";
 import { IconCheck, IconClock } from "@tabler/icons-react";
 import HistoryUtxoCard from "./history-utxo";
 
@@ -173,6 +174,9 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
               </Disclosure>
             </Box>
           )}
+          <DialogFooter>
+            <Button onClick={onClose}>OK</Button>
+          </DialogFooter>
         </>
       )}
     </Modal>
