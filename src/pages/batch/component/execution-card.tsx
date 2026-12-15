@@ -16,6 +16,7 @@ import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { forgetPendingTransaction } from "@/utils/api/apis";
 import { bigNumberPlusToString } from "@/utils/common";
 import { describeRecipients } from "@/utils/contact-name";
+import { describeError } from "@/utils/error-text";
 import { formatDuration, formatExact } from "@/utils/format";
 import { notify } from "@/utils/notify";
 import { useNow } from "@/utils/use-now";
@@ -106,7 +107,7 @@ export default function ExecutionCard() {
       notify.done(id, "Transaction forgotten", "Transaction forgotten successfully");
     } catch (error: any) {
       // Title = the action, body = the reason.
-      notify.failed(id, "Couldn't forget transaction", error ? String(error) : "Please try again.");
+      notify.failed(id, "Couldn't forget transaction", describeError(error, "Please try again."));
     }
     setLoadingForget(false);
   }

@@ -6,6 +6,7 @@ import {
   SendTransactionParam,
   SendTransactionResponse,
 } from "@/utils/api/types";
+import { describeError, rawErrorText } from "@/utils/error-text";
 import { addExecutionHistory, deleteExecutionHistory, getExecutionHistory } from "@/utils/storage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { ExecutionState } from "../types";
@@ -171,6 +172,7 @@ export const requestSedExecutionTransaction = createAsyncThunk<
   async ({ serverUrl, param, sendInputs, currentWalletID, currentAddress, syncedBlock }) => {
     let transaction = null;
     let message = "";
+    let reason = "";
     let newLocalHistory = [] as ExecutionHistory[];
     try {
       const rep = await sendTransactionRequest({ serverUrl, param });
@@ -198,12 +200,9 @@ export const requestSedExecutionTransaction = createAsyncThunk<
         message = "Please try again.";
       }
     } catch (error: any) {
-      // Prefer the backend's reason; fall back to a next step.
-      let errorMessage = "Please try again.";
-      if (error.response && error.response.data) {
-        errorMessage = error.response.data;
-      }
-      message = errorMessage;
+      // The backend's reason in readable words, or failing that a next step.
+      reason = rawErrorText(error);
+      message = describeError(error, "Please try again.");
     }
 
     // The backend rejects with a "lustration" message when the chosen inputs are
@@ -211,7 +210,7 @@ export const requestSedExecutionTransaction = createAsyncThunk<
     // address) to spend them. Surface it as a flag so the Send page can prompt
     // just-in-time (rather than an always-on "Accept lustrations" checkbox) and
     // retry with acceptance.
-    const requiresLustration = typeof message === "string" && /lustrat/i.test(message);
+    const requiresLustration = /lustrat/i.test(reason);
 
     return {
       data: {
