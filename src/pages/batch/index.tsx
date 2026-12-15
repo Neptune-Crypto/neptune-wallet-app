@@ -706,22 +706,21 @@ export default function BatchTranferPage() {
                 </div>
 
                 <div className="panel" style={{ padding: "14px 18px" }}>
-                  <Flex direction="row" justify="space-between" align="center" gap={12} wrap="wrap">
-                    <Text fw={620}>Network fee</Text>
-                    <SegmentedControl
-                      aria-label="Network fee"
-                      data={[...FEE_PRESETS, { value: CUSTOM_FEE, label: "Custom" }]}
-                      value={feeChoice}
-                      onChange={(value) => {
-                        if (value === CUSTOM_FEE) {
-                          setCustomFee(true);
-                        } else {
-                          setCustomFee(false);
-                          setFee(value);
-                        }
-                      }}
-                    />
-                  </Flex>
+                  <Text fw={620}>Network fee</Text>
+                  <SegmentedControl
+                    mt={10}
+                    aria-label="Network fee"
+                    data={[...FEE_PRESETS, { value: CUSTOM_FEE, label: "Custom" }]}
+                    value={feeChoice}
+                    onChange={(value) => {
+                      if (value === CUSTOM_FEE) {
+                        setCustomFee(true);
+                      } else {
+                        setCustomFee(false);
+                        setFee(value);
+                      }
+                    }}
+                  />
                   {feeChoice === CUSTOM_FEE && (
                     <NumberInput
                       mt={10}
@@ -741,7 +740,7 @@ export default function BatchTranferPage() {
                       rightSectionWidth={48}
                     />
                   )}
-                  <Text fz={13} c="var(--ink-2)" mt={6}>
+                  <Text fz={13} c="var(--ink-2)" mt={10}>
                     A higher fee makes miners more likely to pick the transaction up sooner.
                   </Text>
                 </div>
