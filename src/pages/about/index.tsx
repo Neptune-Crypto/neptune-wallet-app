@@ -1,9 +1,10 @@
 import { useUpdate } from "@/components/update/update-context";
-import { RELEASES_URL } from "@/constant";
+import { ISSUES_URL, RELEASES_URL, SOURCE_URL } from "@/constant";
 import { queryAboutInfo } from "@/store/about/about-slice";
 import { useBuildInfo, useVersion } from "@/store/about/hooks";
 import { useAppDispatch } from "@/store/hooks";
-import { Anchor, Button, Flex, Loader, Table, Text } from "@mantine/core";
+import { Anchor, Button, Flex, Loader, Text } from "@mantine/core";
+import { IconBrandGithub, IconBug } from "@tabler/icons-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect } from "react";
 
@@ -18,98 +19,85 @@ export function AboutView() {
     dispatch(queryAboutInfo());
   }, [dispatch]);
   return (
-    <Table
-      variant="vertical"
-      layout="fixed"
-      withRowBorders={false}
-      striped={false}
-      styles={{
-        th: {
-          fontSize: "14px",
-          fontWeight: "500",
-          color: "var(--mantine-color-dimmed)",
-          justifyContent: "flex-start",
-          justifyItems: "start",
-          alignItems: "center",
-          background: "transparent",
-        },
-        tr: {
-          fontSize: "14px",
-          fontWeight: "400",
-          justifyContent: "flex-start",
-          justifyItems: "start",
-          alignItems: "center",
-        },
-      }}
-    >
-      <Table.Tbody>
-        <Table.Tr>
-          <Table.Th w={160}>Build time:</Table.Th>
-          <Table.Td>
-            <Text>{buildInfo?.time}</Text>
-          </Table.Td>
-        </Table.Tr>
-
-        <Table.Tr>
-          <Table.Th>Commit:</Table.Th>
-          <Table.Td>
-            <Text>{buildInfo?.commit}</Text>
-          </Table.Td>
-        </Table.Tr>
-
-        <Table.Tr>
-          <Table.Th>Version:</Table.Th>
-          <Table.Td>
-            <Text>{version}</Text>
-          </Table.Td>
-        </Table.Tr>
-
-        <Table.Tr>
-          <Table.Th>Updates:</Table.Th>
-          <Table.Td>
-            {update.status === "checking" && (
-              <Flex align="center" gap={8}>
-                <Loader size="xs" />
-                <Text>Checking for updates…</Text>
-              </Flex>
+    <div style={{ maxWidth: 640 }}>
+      <div className="panel" style={{ padding: "6px 18px" }}>
+        <div className="kv">
+          <Text c="var(--ink-2)">Version</Text>
+          <Flex align="center" gap={12}>
+            <Text fw={560}>{version}</Text>
+            {version && (
+              <Anchor
+                component="button"
+                fz={13}
+                onClick={() => openUrl(`${SOURCE_URL}/releases/tag/v${version}`)}
+              >
+                Release notes
+              </Anchor>
             )}
-            {update.status === "upToDate" && <Text>You're on the latest version.</Text>}
-            {update.status === "available" && (
-              <Flex align="center" gap={12} wrap="wrap">
-                <Text fw={600} c="var(--color-positive)">
-                  Version {update.version} available
-                </Text>
-                <Button size="xs" variant="light" onClick={() => update.install()}>
-                  Install &amp; restart
-                </Button>
-                {/* One-click install can't service every packaging (e.g. Linux
-                    .deb/.rpm installs, which the updater cannot replace in
-                    place), so always offer the releases page as a manual path. */}
-                <Anchor size="xs" onClick={() => openUrl(RELEASES_URL)}>
-                  Download from the releases page
-                </Anchor>
-              </Flex>
-            )}
-            {update.status === "installing" && (
-              <Flex align="center" gap={8}>
-                <Loader size="xs" />
-                <Text>Installing update…</Text>
-              </Flex>
-            )}
-            {update.status === "error" && (
-              <Flex align="center" gap={12} wrap="wrap">
-                <Text>Couldn't check for updates.</Text>
-                <Button size="xs" variant="light" onClick={() => update.checkForUpdates()}>
-                  Retry
-                </Button>
-                <Anchor size="xs" onClick={() => openUrl(RELEASES_URL)}>
-                  Download from the releases page
-                </Anchor>
-              </Flex>
-            )}
-          </Table.Td>
-        </Table.Tr>
-      </Table.Tbody>
-    </Table>
+          </Flex>
+        </div>
+        <div className="kv" style={{ borderTop: "1px solid var(--line-2)" }}>
+          <Text c="var(--ink-2)">Updates</Text>
+          {update.status === "checking" && (
+            <Flex align="center" gap={8}>
+              <Loader size="xs" />
+              <Text>Checking for updates…</Text>
+            </Flex>
+          )}
+          {update.status === "upToDate" && <Text>You're on the latest version.</Text>}
+          {update.status === "available" && (
+            <Flex align="center" justify="flex-end" gap={12} wrap="wrap">
+              <Text fw={600}>Version {update.version} is available</Text>
+              <Button size="xs" onClick={() => update.install()}>
+                Install and restart
+              </Button>
+              {/* One-click install can't service every packaging (e.g. Linux
+                  .deb/.rpm installs, which the updater cannot replace in
+                  place), so always offer the releases page as a manual path. */}
+              <Anchor component="button" fz={13} onClick={() => openUrl(RELEASES_URL)}>
+                Download from the releases page
+              </Anchor>
+            </Flex>
+          )}
+          {update.status === "installing" && (
+            <Flex align="center" gap={8}>
+              <Loader size="xs" />
+              <Text>Installing update…</Text>
+            </Flex>
+          )}
+          {update.status === "error" && (
+            <Flex align="center" justify="flex-end" gap={12} wrap="wrap">
+              <Text>Couldn't check for updates.</Text>
+              <Button size="xs" variant="default" onClick={() => update.checkForUpdates()}>
+                Retry
+              </Button>
+              <Anchor component="button" fz={13} onClick={() => openUrl(RELEASES_URL)}>
+                Download from the releases page
+              </Anchor>
+            </Flex>
+          )}
+        </div>
+        <div className="kv" style={{ borderTop: "1px solid var(--line-2)" }}>
+          <Text c="var(--ink-2)">Build</Text>
+          <Text>{[buildInfo?.commit, buildInfo?.time].filter(Boolean).join(" · ")}</Text>
+        </div>
+      </div>
+      <Flex gap={10} mt={14}>
+        <Button
+          variant="default"
+          leftSection={<IconBrandGithub size={16} />}
+          onClick={() => openUrl(SOURCE_URL)}
+        >
+          Source code
+        </Button>
+        <Button
+          variant="default"
+          leftSection={<IconBug size={16} />}
+          onClick={() => openUrl(ISSUES_URL)}
+        >
+          Report a problem
+        </Button>
+      </Flex>
+    </div>
   );
 }

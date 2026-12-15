@@ -52,7 +52,9 @@ export const AUTO_LOCK_OPTIONS = [
 
 // Manual-download fallback for installs the one-click updater can't service
 // (e.g. Linux .deb/.rpm, which Tauri's updater cannot replace in place).
-export const RELEASES_URL = "https://github.com/Neptune-Crypto/neptune-wallet-app/releases/latest";
+export const SOURCE_URL = "https://github.com/Neptune-Crypto/neptune-wallet-app";
+export const RELEASES_URL = `${SOURCE_URL}/releases/latest`;
+export const ISSUES_URL = `${SOURCE_URL}/issues`;
 
 // Block-explorer page for a single transaction output, keyed by its canonical
 // commitment. Append the commitment hex. The explorer domain is allow-listed

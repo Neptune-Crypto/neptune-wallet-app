@@ -1,52 +1,83 @@
-import { snapshot_dir } from "@/commands/app";
-import {
-  get_disk_cache,
-  set_auto_lock_minutes,
-  set_disk_cache,
-  set_network,
-} from "@/commands/config";
+import { set_auto_lock_minutes, set_disk_cache, set_network } from "@/commands/config";
 import { set_log_level } from "@/commands/log";
 import { AUTO_LOCK_NEVER, AUTO_LOCK_OPTIONS, LOG_LEVELS, NETWORKS } from "@/constant";
 import { useAppDispatch } from "@/store/hooks";
-import { useAutoLockMinutes, useSettingActionData } from "@/store/settings/hooks";
-import { queryAutoLockMinutes, updateAutoLockMinutes } from "@/store/settings/settings-slice";
+import {
+  useAutoLockMinutes,
+  useCacheFiles,
+  useDataDir,
+  useDiskCache,
+  useSettingActionData,
+} from "@/store/settings/hooks";
+import {
+  queryAutoLockMinutes,
+  queryDataDir,
+  queryDiskCache,
+  queryDiskCacheFiles,
+  updateAutoLockMinutes,
+  updateDiskCache,
+} from "@/store/settings/settings-slice";
 import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { notify } from "@/utils/notify";
-import { Flex, Select, Switch, Text } from "@mantine/core";
+import { Button, CopyButton, Select, Switch, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import {
-  IconCirclesRelation,
-  IconClockShield,
-  IconCube,
+  IconCheck,
+  IconClock,
+  IconCopy,
   IconDatabase,
-  IconEye,
-  IconEyeOff,
-  IconFolderOpen,
-  IconFolderShare,
-  IconLicense,
-  IconLockCog,
+  IconExternalLink,
+  IconFileText,
+  IconFolder,
+  IconKey,
   IconPlugConnected,
+  IconRefresh,
+  IconTerminal2,
   IconWorld,
 } from "@tabler/icons-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { useEffect, useState } from "react";
-import CopyedIcon from "../../../components/copyed-icon";
+import { ReactNode, useEffect, useState } from "react";
+import classes from "../settings.module.css";
 import BaseItem from "./base-item";
-import EditRemoteIcon from "./edit-remote-icon";
-import ResetPasswordIcon from "./reset-password-icon";
-import ResyncIcon from "./resync-icon";
-import TrashDiskIcon from "./trash-disk-icon";
+import BlockCacheModal from "./block-cache-modal";
+import EditRemoteModal from "./edit-remote-modal";
+import ResetPasswordModal from "./reset-password-modal";
+import ResyncModal from "./resync-modal";
+
+const SELECT_WIDTH = 132;
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <div className="section-label" style={{ marginBottom: 8 }}>
+        {title}
+      </div>
+      <div className="panel panel-clip">{children}</div>
+    </section>
+  );
+}
+
+// The node's host is enough to recognise it; the full address is in the dialog.
+function hostOf(url: string) {
+  try {
+    return new URL(url).host || url;
+  } catch {
+    return url;
+  }
+}
 
 export default function SettingList() {
   const dispatch = useAppDispatch();
   const { serverUrl, network, logLevel, remoteUrl } = useSettingActionData();
   const autoLockMinutes = useAutoLockMinutes();
-  const [selectedLogLevel, setSelectedLogLevel] = useState<string | null>("");
-
-  const [selectedNetwork, setSelectedNetwork] = useState<string | null>("");
-  const [dataDir, setDataDir] = useState("");
-  const [checked, setChecked] = useState(false);
+  const cacheFiles = useCacheFiles();
+  const diskCache = useDiskCache();
+  const dataDir = useDataDir();
+  const [selectedLogLevel, setSelectedLogLevel] = useState<string | null>(logLevel);
+  const [selectedNetwork, setSelectedNetwork] = useState<string | null>(network);
+  const [dialog, setDialog] = useState<"node" | "password" | "rescan" | "cache" | null>(null);
+  const closeDialog = () => setDialog(null);
   useEffect(() => {
     setSelectedLogLevel(logLevel);
   }, [logLevel]);
@@ -54,27 +85,19 @@ export default function SettingList() {
     setSelectedNetwork(network);
   }, [network]);
   useEffect(() => {
-    queryDiskCache();
-    queryDataRir();
+    dispatch(queryDiskCache());
+    dispatch(queryDataDir());
     dispatch(queryAutoLockMinutes());
+    dispatch(queryDiskCacheFiles());
   }, []);
-  async function queryDataRir() {
-    let address = await snapshot_dir();
-    setDataDir(address);
-  }
-
-  async function queryDiskCache() {
-    let diskCache = await get_disk_cache();
-    setChecked(diskCache);
-  }
 
   async function changeDiskCache(enable: boolean) {
     try {
       await set_disk_cache(enable);
-      setChecked(enable);
-      notify.success("Disk cache has been changed");
+      dispatch(updateDiskCache(enable));
+      notify.success(enable ? "Block cache turned on" : "Block cache turned off");
     } catch (error: any) {
-      notify.error(error, "Please try again.", "Couldn't change disk cache");
+      notify.error(error, "Please try again.", "Couldn't change the block cache");
     }
   }
 
@@ -114,16 +137,14 @@ export default function SettingList() {
     if (!value || value === selectedNetwork) return;
     modals.openConfirmModal({
       title: "Switch network?",
-      centered: true,
       children: (
-        <Text size="sm">
-          Switch from {selectedNetwork} to {value}? The wallet will connect to the {value} network —
-          the active account is deselected, and the accounts, balances, and history shown will be
+        <Text>
+          Switch from {selectedNetwork} to {value}? The wallet will connect to the {value} network.
+          The active account is deselected, and the accounts, balances and history shown will be
           those of {value}.
         </Text>
       ),
       labels: { confirm: "Switch network", cancel: "Cancel" },
-      confirmProps: { variant: "light" },
       onConfirm: async () => {
         try {
           await set_network(value);
@@ -141,155 +162,181 @@ export default function SettingList() {
   }
 
   const [hideServerUrl, setHideServerUrl] = useState(true);
-
-  // Small dimmed group label; mt separates a group from the rows above it.
-  const SectionHeader = ({ first, children }: { first?: boolean; children: string }) => (
-    <Text size="xs" fw={700} c="dimmed" tt="uppercase" mt={first ? 0 : 12}>
-      {children}
-    </Text>
-  );
+  const cacheCount = cacheFiles?.length ?? 0;
 
   return (
-    <Flex direction="column" gap={16} w={"100%"}>
-      <SectionHeader first>Connection</SectionHeader>
-      <BaseItem
-        leftSection={<IconCirclesRelation />}
-        label={"Local RPC URL"}
-        description="The wallet's own local backend (127.0.0.1). Carries an access token, so keep it private."
-        value={serverUrl}
-        hide={hideServerUrl}
-        rightSection={
-          <Flex direction={"row"} gap={8} align={"center"}>
-            {!hideServerUrl ? (
-              <IconEyeOff
-                style={{
-                  cursor: "pointer",
-                }}
-                size={18}
-                onClick={() => setHideServerUrl(true)}
-              />
-            ) : (
-              <IconEye
-                style={{
-                  cursor: "pointer",
-                }}
-                size={18}
-                onClick={() => setHideServerUrl(false)}
+    <div className={classes.columns}>
+      <EditRemoteModal opened={dialog === "node"} close={closeDialog} value={remoteUrl} />
+      <ResetPasswordModal opened={dialog === "password"} close={closeDialog} />
+      <ResyncModal opened={dialog === "rescan"} close={closeDialog} />
+      <BlockCacheModal opened={dialog === "cache"} close={closeDialog} />
+
+      <div className={classes.column}>
+        <Group title="Connection">
+          <BaseItem
+            icon={<IconPlugConnected size={17} />}
+            label="Node"
+            description={remoteUrl ? hostOf(remoteUrl) : "Where the wallet reads the blockchain."}
+          >
+            <Button variant="default" size="xs" onClick={() => setDialog("node")}>
+              Change
+            </Button>
+          </BaseItem>
+          <BaseItem
+            icon={<IconWorld size={17} />}
+            label="Network"
+            description="Which Neptune network to use."
+          >
+            <Select
+              aria-label="Network"
+              w={SELECT_WIDTH}
+              size="xs"
+              allowDeselect={false}
+              data={NETWORKS}
+              value={selectedNetwork}
+              onChange={changeNetwork}
+            />
+          </BaseItem>
+          <BaseItem
+            icon={<IconTerminal2 size={17} />}
+            label="Local API"
+            description={
+              hideServerUrl ? (
+                "For other apps on this computer. Keep it private."
+              ) : (
+                <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
+                  {serverUrl}
+                </span>
+              )
+            }
+          >
+            <Button
+              variant="default"
+              size="xs"
+              aria-pressed={!hideServerUrl}
+              onClick={() => setHideServerUrl(!hideServerUrl)}
+            >
+              {hideServerUrl ? "Show" : "Hide"}
+            </Button>
+            <CopyButton value={serverUrl}>
+              {({ copied, copy }) => (
+                <Button
+                  variant="default"
+                  size="xs"
+                  leftSection={copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
+                  onClick={copy}
+                >
+                  {copied ? "Copied" : "Copy"}
+                </Button>
+              )}
+            </CopyButton>
+          </BaseItem>
+        </Group>
+        <Group title="Diagnostics">
+          <BaseItem
+            icon={<IconFileText size={17} />}
+            label="Log level"
+            description="How much detail the logs record."
+          >
+            <Select
+              aria-label="Log level"
+              w={SELECT_WIDTH}
+              size="xs"
+              allowDeselect={false}
+              data={LOG_LEVELS}
+              value={selectedLogLevel}
+              onChange={changeLogLevel}
+            />
+          </BaseItem>
+        </Group>
+      </div>
+
+      <div className={classes.column}>
+        <Group title="Security">
+          <BaseItem
+            icon={<IconKey size={17} />}
+            label="Password"
+            description="Unlocks the wallet on this computer."
+          >
+            <Button variant="default" size="xs" onClick={() => setDialog("password")}>
+              Change
+            </Button>
+          </BaseItem>
+          <BaseItem
+            icon={<IconClock size={17} />}
+            label="Auto-lock"
+            description="Locks the wallet after it sits idle. Syncing goes on, and a send in progress finishes first."
+          >
+            <Select
+              aria-label="Auto-lock"
+              w={SELECT_WIDTH}
+              size="xs"
+              allowDeselect={false}
+              data={AUTO_LOCK_OPTIONS}
+              value={String(autoLockMinutes)}
+              onChange={changeAutoLock}
+            />
+          </BaseItem>
+        </Group>
+        <Group title="Data and storage">
+          <BaseItem
+            icon={<IconRefresh size={17} />}
+            label="Rescan the blockchain"
+            description="Rebuilds the active account's balance and history from a block you pick."
+          >
+            <Button variant="default" size="xs" onClick={() => setDialog("rescan")}>
+              Rescan
+            </Button>
+          </BaseItem>
+          <BaseItem
+            icon={<IconDatabase size={17} />}
+            label="Block cache"
+            description={
+              cacheCount > 0
+                ? `${cacheCount} ${cacheCount === 1 ? "file" : "files"} on disk. Speeds up later syncs.`
+                : "Keeps downloaded blocks on disk to speed up later syncs."
+            }
+          >
+            <Button
+              variant="default"
+              size="xs"
+              disabled={cacheCount === 0}
+              onClick={() => setDialog("cache")}
+            >
+              Clear
+            </Button>
+            {/* Shown once the saved choice is known, so it never slides from a
+                guess to the real state. */}
+            {diskCache !== null && (
+              <Switch
+                aria-label="Keep a block cache"
+                checked={diskCache}
+                onChange={(event) => changeDiskCache(event.currentTarget.checked)}
               />
             )}
-            <CopyedIcon value={serverUrl} />
-          </Flex>
-        }
-      />
-
-      <BaseItem
-        leftSection={<IconPlugConnected />}
-        label={"Remote node URL"}
-        description="The remote Neptune node the wallet fetches blockchain data from."
-        value={remoteUrl}
-        rightSection={
-          <Flex direction={"row"} gap={8}>
-            <EditRemoteIcon value={remoteUrl} />
-            <CopyedIcon value={remoteUrl} />
-          </Flex>
-        }
-      />
-
-      <BaseItem
-        leftSection={<IconWorld />}
-        label={"Network"}
-        description="Which Neptune network the wallet connects to."
-        rightSection={
-          <Select
-            allowDeselect
-            size="xs"
-            data={NETWORKS}
-            value={selectedNetwork}
-            onChange={changeNetwork}
-          />
-        }
-      />
-
-      <SectionHeader>Security</SectionHeader>
-      <BaseItem
-        leftSection={<IconLockCog />}
-        label={"Password"}
-        description="Change the password that unlocks this wallet."
-        rightSection={<ResetPasswordIcon />}
-      />
-
-      <BaseItem
-        leftSection={<IconClockShield />}
-        label={"Auto-lock"}
-        description="How long the wallet can sit idle before it locks itself. Syncing continues while locked, and a transaction you are sending finishes first."
-        rightSection={
-          <Select
-            allowDeselect={false}
-            size="xs"
-            data={AUTO_LOCK_OPTIONS}
-            value={String(autoLockMinutes)}
-            onChange={changeAutoLock}
-          />
-        }
-      />
-
-      <SectionHeader>Data &amp; storage</SectionHeader>
-      <BaseItem
-        leftSection={<IconCube />}
-        label={"Resync block height"}
-        description="Re-scan the blockchain from a chosen block height to rebuild the active account's balances and history — useful if a balance looks wrong."
-        rightSection={<ResyncIcon />}
-      />
-
-      <BaseItem
-        leftSection={<IconDatabase />}
-        label={"Disk cache"}
-        description="Keep downloaded blocks on disk to speed up future syncs."
-        rightSection={
-          <Flex direction={"row"} gap={8} align={"center"}>
-            <TrashDiskIcon />
-            <Switch
-              checked={checked}
-              onChange={(event) => changeDiskCache(event.currentTarget.checked)}
-              onLabel="ON"
-              offLabel="OFF"
-              size="sm"
-            />
-          </Flex>
-        }
-      />
-
-      <BaseItem
-        leftSection={<IconFolderOpen />}
-        label={"Open data directory"}
-        description="Open the folder where the wallet stores its files."
-        value={`${dataDir}`}
-        rightSection={
-          <IconFolderShare
-            size={18}
-            style={{ cursor: "pointer" }}
-            onClick={async () => {
-              await revealItemInDir(dataDir);
-            }}
-          />
-        }
-      />
-
-      <SectionHeader>Diagnostics</SectionHeader>
-      <BaseItem
-        leftSection={<IconLicense />}
-        label={"Log level"}
-        description="How much detail the app writes to its logs."
-        rightSection={
-          <Select
-            allowDeselect
-            size="xs"
-            data={LOG_LEVELS}
-            value={selectedLogLevel}
-            onChange={changeLogLevel}
-          />
-        }
-      />
-    </Flex>
+          </BaseItem>
+          <BaseItem
+            icon={<IconFolder size={17} />}
+            label="Data folder"
+            description={
+              <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
+                {dataDir}
+              </span>
+            }
+          >
+            <Button
+              variant="default"
+              size="xs"
+              leftSection={<IconExternalLink size={15} />}
+              onClick={async () => {
+                await revealItemInDir(dataDir);
+              }}
+            >
+              Open
+            </Button>
+          </BaseItem>
+        </Group>
+      </div>
+    </div>
   );
 }

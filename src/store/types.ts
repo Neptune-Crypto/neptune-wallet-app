@@ -134,6 +134,10 @@ export interface SettingsState {
   cacheFiles: BlockCacheFile[];
   // Held in the store because both the Settings row and the idle watcher read it.
   autoLockMinutes: number;
+  // Read at startup, so the Settings page shows them from its first frame.
+  // The block cache choice is null until it is known.
+  diskCache: boolean | null;
+  dataDir: string;
 }
 
 export interface BlockCacheFile {

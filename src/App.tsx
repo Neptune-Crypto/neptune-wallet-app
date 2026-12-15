@@ -25,6 +25,8 @@ import { useCurrentPlatform, useSettingActionData } from "./store/settings/hooks
 import {
   queryAutoLockMinutes,
   queryCurrentPlatform,
+  queryDataDir,
+  queryDiskCache,
   querySettingActionData,
 } from "./store/settings/settings-slice";
 import {
@@ -73,10 +75,11 @@ const InitApp = (): null => {
   useEffect(() => {
     dispatch(queryCurrentPlatform());
     dispatch(checkAuthPassword());
-    // Read once at startup rather than on every unlock: it is a plain config
-    // value that does not need the RPC server. The Settings page updates this
-    // value itself whenever the user picks a new one.
+    // Plain config values that need no RPC server, so they are read once here.
+    // Settings updates them when the user changes one.
     dispatch(queryAutoLockMinutes());
+    dispatch(queryDiskCache());
+    dispatch(queryDataDir());
   }, [dispatch]);
 
   useEffect(() => {

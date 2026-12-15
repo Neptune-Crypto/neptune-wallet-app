@@ -1,3 +1,5 @@
+import DialogFooter from "@/components/dialog-footer";
+import Tag from "@/components/tag";
 import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts } from "@/store/contact/hooks";
@@ -5,7 +7,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { notify } from "@/utils/notify";
 import { updateContactAddress } from "@/utils/storage";
 import { useAddressValidation } from "@/utils/use-address-validation";
-import { Badge, Button, Flex, Modal, Text, Textarea, TextInput } from "@mantine/core";
+import { Button, Flex, Modal, Textarea, TextInput } from "@mantine/core";
 import { useEffect, useState } from "react";
 
 export default function EditContact({
@@ -69,30 +71,18 @@ export default function EditContact({
           label="Name"
           value={aliasName}
           onChange={(event) => setAliasName(event.target.value)}
-          placeholder="Enter a name for this address"
+          placeholder="Who the address belongs to"
         />
-        <Flex direction={"column"} gap={4}>
-          <Flex direction={"row"} justify={"space-between"}>
-            <Flex direction={"row"} gap={4} align="center">
-              {/* Matches the built-in Mantine input label (as on the Name
-                  field above), so the two fields read as one form. */}
-              <Text size="sm" fw={500}>
-                Address
-              </Text>
-              <Text size="sm" fw={500} c="var(--input-asterisk-color, var(--mantine-color-error))">
-                *
-              </Text>
-              {addressKeyType && !isDuplicate && (
-                <Badge variant="light" color="gray" radius="sm" tt="none" fw={500}>
-                  {addressKeyType}
-                </Badge>
-              )}
-            </Flex>
-          </Flex>
+        <Flex direction={"column"} gap={6}>
           <Textarea
-            placeholder="Enter a public address"
+            label="Address"
+            placeholder="Paste the address"
             autosize
             minRows={4}
+            maxRows={8}
+            styles={{
+              input: { fontFamily: "var(--mantine-font-family-monospace)", fontSize: 14 },
+            }}
             value={address}
             error={
               isDuplicate
@@ -103,16 +93,25 @@ export default function EditContact({
             }
             onChange={(event) => setAddress(event.target.value)}
           />
+          {addressKeyType && !isDuplicate && (
+            <div>
+              <Tag tone="positive">{addressKeyType} address</Tag>
+            </div>
+          )}
         </Flex>
+      </Flex>
+      <DialogFooter>
+        <Button variant="default" onClick={close}>
+          Cancel
+        </Button>
         <Button
-          variant="light"
           loading={loading}
           disabled={!aliasName || !address.trim() || isDuplicate || isInvalidAddress}
           onClick={handleSubmit}
         >
           Save
         </Button>
-      </Flex>
+      </DialogFooter>
     </Modal>
   );
 }

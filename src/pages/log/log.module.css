@@ -1,0 +1,41 @@
+.view {
+  padding: 8px 0;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.line {
+  display: grid;
+  grid-template-columns: 64px 46px minmax(0, 236px) minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 3px 18px;
+}
+.line[data-level="WARN"] {
+  background: var(--warning-soft);
+}
+.line[data-level="ERROR"] {
+  background: var(--negative-soft);
+}
+.time {
+  color: var(--ink-3);
+}
+.level {
+  color: var(--ink-3);
+  font-weight: 700;
+}
+.line[data-level="WARN"] .level {
+  color: var(--warning);
+}
+.line[data-level="ERROR"] .level {
+  color: var(--color-negative);
+}
+.module {
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
