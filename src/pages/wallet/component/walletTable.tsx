@@ -351,7 +351,8 @@ export default function WalletTable() {
   const rows = wallets.map((element, index) => (
     <Table.Tr
       key={index}
-      bg={currentWalletID === element.id ? "#f4f5fe" : undefined}
+      // The active row is no switch target, so it skips the hover tint.
+      bg={currentWalletID === element.id ? "var(--surface)" : undefined}
       // Row click switches the active account (the menu's Switch item remains);
       // interactive cells below stop propagation so they don't trigger a switch.
       // Skip when the user was drag-selecting text (e.g. an address) — that
