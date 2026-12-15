@@ -1,11 +1,17 @@
 import Amount from "@/components/amount";
+import ContactAvatar from "@/components/contact-avatar";
+import Disclosure from "@/components/disclosure";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import TxOutputs from "@/components/tx-outputs";
+import { useAllContacts } from "@/store/contact/hooks";
 import { MerageHistory } from "@/store/types";
+import { bigNumberPlusToString } from "@/utils/common";
+import { contactDisplayName } from "@/utils/contact-name";
 import { formatExact } from "@/utils/format";
-import { FocusTrap, Modal, ScrollArea, Text } from "@mantine/core";
-import { IconClock } from "@tabler/icons-react";
+import { buildOutputGroups } from "@/utils/tx-output";
+import { Box, Flex, FocusTrap, Modal, ScrollArea, Text } from "@mantine/core";
+import { IconCheck, IconClock } from "@tabler/icons-react";
 import HistoryUtxoCard from "./history-utxo";
 
 export interface ActivityDetail {
@@ -21,13 +27,50 @@ interface Props {
   onClose: () => void;
 }
 
+interface Recipient {
+  address: string;
+  amount?: string;
+}
+
+// Who a send went to: from what the user entered, or failing that from the
+// outputs that carry an address.
+function recipientsOf(history: MerageHistory): Recipient[] {
+  if (history.batchOutput && history.batchOutput.length > 0) {
+    return history.batchOutput.map((output) => ({
+      address: output.toAddress,
+      amount: output.amount,
+    }));
+  }
+  return (buildOutputGroups(history.outputs ?? []) ?? [])
+    .filter((group) => !group.isChange && group.address)
+    .map((group) => ({
+      address: group.address as string,
+      amount: group.items.every((item) => item.amount)
+        ? group.items.reduce((sum, item) => bigNumberPlusToString(sum, item.amount ?? "0"), "0")
+        : undefined,
+    }));
+}
+
+function counted(count: number, one: string, many: string) {
+  return `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
+}
+
 export default function DetailModal({ detail, opened, onClose }: Props) {
+  const contacts = useAllContacts();
   const history = detail?.history;
   const incoming = !!history && !history.changeAmount.startsWith("-");
-  const hasOutputs =
-    !!history &&
-    ((history.outputs && history.outputs.length > 0) ||
-      (history.batchOutput && history.batchOutput.length > 0));
+  const outputCount = history
+    ? Math.max(history.outputs?.length ?? 0, history.batchOutput?.length ?? 0)
+    : 0;
+  const recipients = history && !incoming ? recipientsOf(history) : [];
+  const technical = history
+    ? [
+        outputCount > 0 ? counted(outputCount, "output", "outputs") : "",
+        history.utxos.length > 0
+          ? counted(history.utxos.length, "UTXO change", "UTXO changes")
+          : "",
+      ].filter(Boolean)
+    : [];
 
   return (
     <Modal
@@ -40,27 +83,55 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
       <FocusTrap.InitialFocus />
       {history && (
         <>
-          <Text fz={26} fw={680} mb={2}>
+          <Text fz={26} fw={680} mb={4}>
             <Amount value={history.changeAmount} signed unit incoming={incoming} />
           </Text>
-          {detail.pending && (
-            <Tag tone="warning" icon={<IconClock size={13} />}>
-              Awaiting confirmation
-            </Tag>
+          <Flex align="center" gap={10} wrap="wrap">
+            {detail.pending ? (
+              <Tag tone="warning" icon={<IconClock size={13} />}>
+                Awaiting confirmation
+              </Tag>
+            ) : history.height ? (
+              <Tag tone="positive" icon={<IconCheck size={13} />}>
+                Confirmed
+              </Tag>
+            ) : null}
+            <Text c="var(--ink-2)">
+              {[
+                history.timestamp
+                  ? `${detail.pending ? "Sent " : ""}${formatExact(history.timestamp)}`
+                  : "",
+                history.height ? `block ${history.height.toLocaleString("en-US")}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          </Flex>
+          {recipients.length > 0 && (
+            <Box mt={14}>
+              <div className="section-label">To</div>
+              {recipients.map((recipient, index) => {
+                const name = contactDisplayName(contacts, recipient.address);
+                return (
+                  <Flex key={index} direction="row" align="center" gap={12} py={8}>
+                    <ContactAvatar name={name} />
+                    <Box style={{ flex: 1, minWidth: 0 }}>
+                      <Text fw={560} c={name ? undefined : "var(--ink-2)"}>
+                        {name ?? "Not in your contacts"}
+                      </Text>
+                      <MonoText
+                        value={recipient.address}
+                        copyLabel="Copy address"
+                        c="var(--ink-2)"
+                      />
+                    </Box>
+                    {recipient.amount && <Amount value={recipient.amount} fw={600} />}
+                  </Flex>
+                );
+              })}
+            </Box>
           )}
-          <div style={{ marginTop: 12, borderTop: "1px solid var(--line-2)", paddingTop: 6 }}>
-            {history.timestamp ? (
-              <div className="kv">
-                <Text c="var(--ink-2)">{detail.pending ? "Sent" : "Time"}</Text>
-                <Text>{formatExact(history.timestamp)}</Text>
-              </div>
-            ) : null}
-            {history.height ? (
-              <div className="kv">
-                <Text c="var(--ink-2)">Block</Text>
-                <Text>{history.height.toLocaleString("en-US")}</Text>
-              </div>
-            ) : null}
+          <div style={{ marginTop: 10, borderTop: "1px solid var(--line-2)", paddingTop: 6 }}>
             {history.fee ? (
               <div className="kv">
                 <Text c="var(--ink-2)">Network fee</Text>
@@ -80,21 +151,27 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
               </div>
             ) : null}
           </div>
-          {hasOutputs && (
-            <>
-              <div className="section-label" style={{ margin: "16px 0 8px" }}>
-                Outputs
-              </div>
-              <TxOutputs outputs={history.outputs ?? []} batchOutput={history.batchOutput} />
-            </>
-          )}
-          {history.utxos.length > 0 && (
-            <>
-              <div className="section-label" style={{ margin: "16px 0 4px" }}>
-                UTXO changes
-              </div>
-              <HistoryUtxoCard datas={history.utxos} />
-            </>
+          {technical.length > 0 && (
+            <Box mt={8}>
+              <Disclosure label="Technical details" summary={technical.join(" · ")}>
+                {outputCount > 0 && (
+                  <>
+                    <div className="section-label" style={{ margin: "10px 0 8px" }}>
+                      Outputs
+                    </div>
+                    <TxOutputs outputs={history.outputs ?? []} batchOutput={history.batchOutput} />
+                  </>
+                )}
+                {history.utxos.length > 0 && (
+                  <>
+                    <div className="section-label" style={{ margin: "16px 0 4px" }}>
+                      UTXO changes
+                    </div>
+                    <HistoryUtxoCard datas={history.utxos} />
+                  </>
+                )}
+              </Disclosure>
+            </Box>
           )}
         </>
       )}
