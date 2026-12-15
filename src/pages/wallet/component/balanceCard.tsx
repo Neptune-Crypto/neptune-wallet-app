@@ -1,5 +1,10 @@
 import Amount from "@/components/amount";
-import { useBalanceData, useLoadingBalance } from "@/store/wallet/hooks";
+import {
+  useBalanceData,
+  useBalanceWalletId,
+  useLoadingBalance,
+  useWallets,
+} from "@/store/wallet/hooks";
 import { balanceParts } from "@/utils/balance";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { Tooltip } from "@mantine/core";
@@ -46,6 +51,11 @@ export default function BalanceCard() {
   const loading = useLoadingBalance();
   const { total, available, awaiting, locked } = balanceParts(useBalanceData());
   const [hidden, setHidden] = useHideAmounts();
+  // The account the figure was read from: right after a switch, still the
+  // previous one.
+  const balanceWalletId = useBalanceWalletId();
+  const name = useWallets()?.find((w) => w.id === balanceWalletId)?.name;
+  const label = name ? `${name} balance` : "Balance";
 
   return (
     // A refresh, after an account switch for example, dims the figures in place.
@@ -62,7 +72,15 @@ export default function BalanceCard() {
             {hidden ? <IconEyeOff size={18} /> : <IconEye size={18} />}
           </button>
         </Tooltip>
-        <span className={classes.totalLabel}>Total balance</span>
+        <span className={classes.totalLabel} title={label}>
+          {name ? (
+            <>
+              <span className={classes.accountName}>{name}</span>&nbsp;balance
+            </>
+          ) : (
+            label
+          )}
+        </span>
         <span className={classes.figure}>
           <Amount value={total} unit />
         </span>

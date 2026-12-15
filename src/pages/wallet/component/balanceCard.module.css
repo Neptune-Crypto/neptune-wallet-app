@@ -27,9 +27,18 @@
     linear-gradient(135deg, var(--balancebackground) 0%, var(--balancebackgrounddeep) 100%);
 }
 .totalLabel {
+  display: flex;
+  /* Clear of the eye button on both sides, so the label stays centred. */
+  max-width: calc(100% - 56px);
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
   opacity: 0.8;
+}
+/* A long name gives way, so "balance" always shows. */
+.accountName {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .figure {
   font-size: 32px;
