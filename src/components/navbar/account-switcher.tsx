@@ -5,6 +5,7 @@ import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { Wallet } from "@/store/types";
 import { useCurrentWalledId, useWallets } from "@/store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
+import { describeError } from "@/utils/error-text";
 import { notify } from "@/utils/notify";
 import { Box, Group, Menu, Text, UnstyledButton } from "@mantine/core";
 import { IconCheck, IconChevronDown } from "@tabler/icons-react";
@@ -28,7 +29,12 @@ export default function AccountSwitcher() {
   async function changeWallet(wallet: Wallet) {
     if (currentWalletID === wallet.id) return;
     const id = notify.loading("Changing account", "Switching to " + wallet.name);
-    await setCurrentWallet(wallet.id);
+    try {
+      await setCurrentWallet(wallet.id);
+    } catch (error) {
+      notify.failed(id, "Couldn't change account", describeError(error, "Please try again."));
+      return;
+    }
     setTimeout(() => {
       dispatch(querySyncBlockStatus({ serverUrl }));
       dispatch(queryWallets());

@@ -69,6 +69,12 @@ body {
   border-color: var(--field-line);
 }
 
+/* Toasts rise above a page's bottom bar when it has one. Padding rather than
+   an offset, so Mantine's own gap from the window edge stays. */
+.mantine-Notifications-root[data-position="bottom-right"] {
+  padding-bottom: var(--toast-lift, 0px);
+}
+
 /* One table style: small uppercase column labels over roomy rows. */
 .mantine-Table-table {
   --table-border-color: var(--line-2);

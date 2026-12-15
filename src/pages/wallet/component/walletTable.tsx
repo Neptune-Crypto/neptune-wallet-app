@@ -10,6 +10,7 @@ import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { Wallet } from "@/store/types";
 import { useCurrentWalledId, useLoadingWallets, useWallets } from "@/store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
+import { describeError } from "@/utils/error-text";
 import { formatAmount } from "@/utils/format";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
@@ -237,9 +238,13 @@ export default function WalletTable() {
     let canChange = currentWalletID != wallet.id;
     if (canChange) {
       const id = notify.loading("Changing account", "Switching to " + wallet.name);
-      await setCurrentWallet(wallet.id);
-      await refreshWalletData();
-      notify.done(id, "Account changed", "Switched to " + wallet.name);
+      try {
+        await setCurrentWallet(wallet.id);
+        await refreshWalletData();
+        notify.done(id, "Account changed", "Switched to " + wallet.name);
+      } catch (error) {
+        notify.failed(id, "Couldn't change account", describeError(error, "Please try again."));
+      }
     }
   }
 

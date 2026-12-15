@@ -32,13 +32,10 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <Provider store={store}>
       <HashRouter>
         <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver}>
-          {/* paddingTop offsets the toasts from the top via padding (not `top`,
-              which broke pointer events on the overlay). It also keeps each of
-              the six toast corners 24px tall when empty, so the corners let
-              clicks through and only the toasts take them. */}
+          {/* Only the toasts take clicks, not the empty areas that hold them. */}
           <Notifications
             styles={{
-              root: { paddingTop: 24, pointerEvents: "none" },
+              root: { pointerEvents: "none" },
               notification: { pointerEvents: "auto" },
             }}
           />
