@@ -1,11 +1,14 @@
-/* Form on the left, summary on the right; the summary drops below the form
-   when the window is too narrow for both. */
+/* Form on the left, summary on the right. A window too narrow for both gets
+   one column, with the total and the button pinned in a bar at the bottom. */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
   grid-template-areas:
     "form summary"
     "pending summary";
+  /* A summary taller than the form stretches the second row, so the pending
+     list still sits right under the form. */
+  grid-template-rows: auto 1fr;
   gap: 16px 20px;
   align-items: start;
 }
@@ -22,16 +25,36 @@
   padding: 18px;
 }
 
+.bar {
+  display: none;
+}
+
 @media (max-width: 1000px) {
   .layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "form"
-      "summary"
-      "pending";
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
   }
   .summary {
     position: static;
+  }
+  /* The bar stands in for the summary, except during a send, when the
+     summary is the record of what is being sent. */
+  .summary:not([data-sending]) {
+    display: none;
+  }
+  /* Out to the window's edges, through the page's side and bottom padding. */
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 -40px -24px;
+    padding: 12px 40px;
+    border-top: 1px solid var(--line);
+    border-bottom-left-radius: var(--body-radius);
+    background: var(--surface);
   }
 }
 

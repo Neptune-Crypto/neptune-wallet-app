@@ -1,5 +1,6 @@
 import { AddressValidation, validateAddress } from "@/commands/wallet";
 import Amount from "@/components/amount";
+import BottomBar from "@/components/bottom-bar";
 import ContactAvatar from "@/components/contact-avatar";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader.tsx";
 import MonoText from "@/components/mono-text";
@@ -505,8 +506,19 @@ export default function BatchTranferPage() {
             : "")
       : undefined;
 
+  const reviewButton = (
+    <Button
+      size="md"
+      disabled={checkButtonDisabled() || preflighting}
+      loading={preflighting}
+      onClick={handleSendButtonClick}
+    >
+      Review and send
+    </Button>
+  );
+
   const summaryCard = (
-    <div className={`panel ${classes.summary}`}>
+    <div className={`panel ${classes.summary}`} data-sending={sending ? true : undefined}>
       <Text fw={620} mb={8}>
         Summary
       </Text>
@@ -551,16 +563,7 @@ export default function BatchTranferPage() {
       </Box>
       {!sending && (
         <>
-          <Button
-            fullWidth
-            size="md"
-            mt={12}
-            disabled={checkButtonDisabled() || preflighting}
-            loading={preflighting}
-            onClick={handleSendButtonClick}
-          >
-            Review and send
-          </Button>
+          <Stack mt={12}>{reviewButton}</Stack>
           {sendDisabledReason ? (
             <Text fz={13} c="var(--color-negative)" mt={8}>
               {sendDisabledReason}
@@ -758,6 +761,38 @@ export default function BatchTranferPage() {
           </div>
         </div>
       </ScrollArea>
+      {/* Shown in narrow windows only, where the summary is hidden. */}
+      {!sending && (
+        <BottomBar className={classes.bar}>
+          <div style={{ minWidth: 0 }}>
+            <Flex align="baseline" gap={10}>
+              <Text fw={620}>Total</Text>
+              <Text fz={18} fw={680} c={overBalance ? "var(--color-negative)" : undefined}>
+                <Amount value={totalWithFee} unit />
+              </Text>
+            </Flex>
+            {sendDisabledReason ? (
+              <Text fz={13} c="var(--color-negative)">
+                {sendDisabledReason}
+              </Text>
+            ) : (
+              <Text fz={13} c="var(--ink-2)">
+                Includes the <Amount value={feeInvalid ? "0" : fee} /> fee
+                {hasAnyAmount && (
+                  <>
+                    {" · "}
+                    <Amount value={leftAfter} />{" "}
+                    {selectionKnown ? "left of the selected coins" : "left afterwards"}
+                  </>
+                )}
+              </Text>
+            )}
+          </div>
+          <Box miw={200} style={{ flex: "none", display: "grid" }}>
+            {reviewButton}
+          </Box>
+        </BottomBar>
+      )}
     </WithTitlePageHeader>
   );
 }
