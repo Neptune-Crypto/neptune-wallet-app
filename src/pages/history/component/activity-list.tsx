@@ -201,7 +201,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
     <>
       <DetailModal detail={detail} opened={showDetail} onClose={() => setShowDetail(false)} />
       <Box pos="relative" className="panel panel-clip" mih={120}>
-        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: "sm", blur: 2 }} />
+        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: 14, blur: 2 }} />
         {rows.length > 0
           ? rows
           : !loading && <EmptyTable message={EMPTY_MESSAGE[historyType] ?? EMPTY_MESSAGE.All} />}

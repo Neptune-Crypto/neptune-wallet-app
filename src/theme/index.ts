@@ -32,6 +32,8 @@ const theme = createTheme({
     },
   },
   primaryColor: "myColor",
+  // Four corner radii: 8 for controls, 12 for notes and menus, 14 for panels
+  // and the content area, 16 for dialogs and the lock card.
   defaultRadius: "md",
   colors: {
     myColor,
@@ -143,7 +145,7 @@ const theme = createTheme({
     },
     SegmentedControl: {
       defaultProps: {
-        radius: 10,
+        radius: 8,
       },
       vars: (_theme: any, props: any) => ({
         root: props.size === "xs" ? { "--sc-font-size": rem(13) } : {},

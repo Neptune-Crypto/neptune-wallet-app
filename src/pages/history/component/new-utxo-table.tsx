@@ -182,7 +182,7 @@ export default function NewUtxoTable() {
         </Flex>
       </Flex>
       <Box pos="relative" className="panel panel-clip" style={{ overflowX: "auto" }}>
-        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: "sm", blur: 2 }} />
+        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: 14, blur: 2 }} />
         {!loading && availableUtxos && availableUtxos.length > 0 ? (
           <Table stickyHeaderOffset={0} stickyHeader>
             <Table.Thead>

@@ -254,7 +254,7 @@ button.word[data-slot="filled"] {
   max-width: 100%;
   padding: 34px 32px 26px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: #fff;
   box-shadow: 0 20px 50px -30px rgba(20, 22, 60, 0.4);
   text-align: center;

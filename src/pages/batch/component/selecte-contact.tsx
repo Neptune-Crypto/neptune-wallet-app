@@ -71,7 +71,7 @@ export default function SelecteContact({
   return (
     <Modal size={"md"} opened={opened} onClose={close} title="Choose a contact">
       <Box pos="relative">
-        <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ radius: "sm", blur: 2 }} />
+        <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ radius: 8, blur: 2 }} />
         <TextInput
           data-autofocus
           mb="sm"

@@ -174,7 +174,7 @@ export default function ContactTable() {
         pos="relative"
         style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
       >
-        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: "sm", blur: 2 }} />
+        <LoadingOverlay visible={loading} zIndex={10} overlayProps={{ radius: 14, blur: 2 }} />
         {/* The LoadingOverlay covers the table during a refetch, so the table
             stays mounted. An empty list only means "no contacts" once a fetch
             has settled, so the empty state waits for contactsLoaded. */}

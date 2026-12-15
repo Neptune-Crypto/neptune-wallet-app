@@ -489,7 +489,7 @@ export default function WalletTable() {
           <LoadingOverlay
             visible={loading && (wallets ?? []).length === 0}
             zIndex={1000}
-            overlayProps={{ radius: "sm", blur: 2 }}
+            overlayProps={{ radius: 14, blur: 2 }}
           />
           <Table stickyHeader>
             <Table.Thead>
