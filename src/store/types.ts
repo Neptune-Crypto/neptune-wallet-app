@@ -18,6 +18,10 @@ export interface WalletState {
 
   loadingBalance: boolean;
   balanceData: WalletBalanceData;
+  /** The account balanceData belongs to; -1 before the first fetch. */
+  balanceWalletId: number;
+  /** Number of the request balanceData came from. */
+  balanceSeq: number;
 }
 
 export interface Wallet {

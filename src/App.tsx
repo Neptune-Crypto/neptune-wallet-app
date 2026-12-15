@@ -67,6 +67,7 @@ const InitApp = (): null => {
   // balances when the height actually advanced, or the Wallet page's loading
   // states flash on a once-a-minute heartbeat.
   const lastSyncedHeight = useRef<number | null>(null);
+  const lastLiveBalance = useRef(0);
   useEffect(() => {
     // Same chain height, different account: the post-switch sync must refetch,
     // so the guard resets whenever the active account changes.
@@ -103,6 +104,13 @@ const InitApp = (): null => {
   function initEvent() {
     listen<number>(SYNC_HEIGHT_EVENT, (event) => {
       dispatch(updateSyncedBlock(event.payload));
+      // The balance shows coins as the scan finds them, a few seconds late at
+      // most.
+      const now = Date.now();
+      if (now - lastLiveBalance.current >= 3000) {
+        lastLiveBalance.current = now;
+        dispatch(queryWalletBalance({ serverUrl, quiet: true }));
+      }
     });
     listen<number>(SYNC_NEW_BLOCK_EVENT, (event) => {
       // Fired as the wallet picks up a block, before it takes the spend lock to

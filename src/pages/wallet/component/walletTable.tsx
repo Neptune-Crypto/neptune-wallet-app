@@ -6,13 +6,20 @@ import Tag from "@/components/tag";
 import { useAppDispatch } from "@/store/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { Wallet } from "@/store/types";
-import { useCurrentWalledId, useLoadingWallets, useWallets } from "@/store/wallet/hooks";
+import {
+  useBalanceData,
+  useBalanceWalletId,
+  useCurrentWalledId,
+  useLoadingWallets,
+  useWallets,
+} from "@/store/wallet/hooks";
 import { queryWallets } from "@/store/wallet/wallet-slice";
 import { formatAmount } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
+import { syncStatus } from "@/utils/sync-status";
 import { useSwitchAccount } from "@/utils/use-switch-account";
 import {
   Box,
@@ -113,12 +120,9 @@ function SyncStatusCell({
         label = "Syncing";
         detail = `Synced to ${height} of ${latestBlock.toLocaleString()} — catching up automatically`;
       } else {
-        // Same label as an inactive account's lag: the countdown itself, the
-        // Active badge, and the bottom left indicator already mark this row
-        // as being worked on, and a "Syncing" prefix would set the column's
-        // worst case width. The tooltip keeps the distinction.
-        color = "yellow";
-        label = `${lag(behind)} behind`;
+        // Rounded down, so it never runs ahead of the sidebar's percent.
+        color = "indigo";
+        label = `Syncing · ${Math.floor(syncStatus(syncHeight, latestBlock).percent)}%`;
         detail = `${behind.toLocaleString()} blocks behind — synced to ${height} of ${latestBlock.toLocaleString()} — catching up automatically`;
       }
     } else {
@@ -226,10 +230,17 @@ export default function WalletTable() {
   const [renameWalletData, setRenameWalletData] = useState({} as Wallet);
   const [renameValue, setRenameValue] = useState("");
 
+  // The card's live figure is the newest for its account. Right after a switch
+  // that is still the previous account, until the new one's figure arrives.
+  const balanceData = useBalanceData();
+  const balanceWalletId = useBalanceWalletId();
+  const balanceOf = (w: Wallet) =>
+    w.id === balanceWalletId ? balanceData.total_balance : w.balance;
+
   // Portfolio total across all accounts. Each balance is cut to the four
   // decimals its row shows before summing, so the total matches the column.
   const totalBalance = (wallets ?? []).reduce(
-    (sum, w) => sum.plus(new BigNumber(w.balance || 0).decimalPlaces(4, BigNumber.ROUND_DOWN)),
+    (sum, w) => sum.plus(new BigNumber(balanceOf(w) || 0).decimalPlaces(4, BigNumber.ROUND_DOWN)),
     new BigNumber(0)
   );
 
@@ -367,7 +378,7 @@ export default function WalletTable() {
         </Flex>
       </Table.Td>
       <Table.Td ta="right">
-        <Amount value={element.balance} fw={600} />
+        <Amount value={balanceOf(element)} fw={600} />
       </Table.Td>
       <Table.Td style={{ paddingLeft: 32 }}>
         <SyncStatusCell

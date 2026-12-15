@@ -34,6 +34,10 @@ export interface WalletBalanceData {
   total_balance: string;
 }
 
+export interface WalletBalanceResponse extends WalletBalanceData {
+  wallet_id: number;
+}
+
 export interface PendingTransaction {
   tx_id: string;
   status: string;

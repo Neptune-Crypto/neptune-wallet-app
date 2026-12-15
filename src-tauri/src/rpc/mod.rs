@@ -113,6 +113,9 @@ pub(crate) struct WalletBalance {
     /// Total balance including locked coins, as it will stand once all
     /// outgoing pending transactions are confirmed.
     pub(crate) total_balance: String,
+    /// The account these figures were read from. It can differ from the active
+    /// one while an account switch is under way.
+    pub(crate) wallet_id: i64,
 }
 
 pub(crate) struct WalletRpcImpl;
@@ -131,6 +134,7 @@ pub(crate) trait WalletRpc {
             spendable_balance: spendable_balance.display_lossless(),
             pending_change: pending_change.display_lossless(),
             total_balance: total_balance.display_lossless(),
+            wallet_id: wallet.id,
         })
     }
     async fn current_wallet_address(index: u64) -> Result<String, RestError> {

@@ -93,7 +93,7 @@ pub(crate) struct WalletState {
     pub(crate) pool: Pool<Sqlite>,
     updater: TransactionUpdater,
     key_cache: key_cache::KeyCache,
-    id: i64,
+    pub(crate) id: i64,
 
     /// Guards wallet state against concurrent mutation. Held while a block is
     /// applied, and while a send reads or writes the tables a block touches. Not
