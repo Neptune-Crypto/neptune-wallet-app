@@ -60,11 +60,11 @@ import ExecutionCard from "./component/execution-card";
 import SendProgress from "./component/send-progress";
 import classes from "./component/send.module.css";
 
-const DEFAULT_FEE = "0.5";
+const DEFAULT_FEE = "0.3";
 const FEE_PRESETS = [
   { value: "0.1", label: "Low · 0.1" },
-  { value: DEFAULT_FEE, label: "Normal · 0.5" },
-  { value: "1", label: "High · 1" },
+  { value: DEFAULT_FEE, label: "Normal · 0.3" },
+  { value: "0.5", label: "High · 0.5" },
 ];
 const CUSTOM_FEE = "custom";
 
