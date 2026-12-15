@@ -2,6 +2,7 @@ import { Contact } from "@/database/types/contact";
 import { ExecutionHistory } from "@/database/types/localhistory";
 import {
   OutputInfo,
+  ReceivedOn,
   SendInputItem,
   SendTransactionResponse,
   WalletBalanceData,
@@ -110,6 +111,8 @@ export interface MerageHistory {
   outputs: (OutputInfo | string)[];
   batchOutput?: SendInputItem[];
   utxos: HistoryUtxo[];
+  /** The own addresses coins in this block came in on. */
+  receivedOn?: ReceivedOn[];
 }
 
 export interface DayHistory {

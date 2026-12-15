@@ -1,14 +1,27 @@
 use anyhow::Result;
 use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
 use neptune_primitives::timestamp::Timestamp;
+use neptune_wallet::address::KeyType;
 use serde::Deserialize;
 use serde::Serialize;
 
 impl super::WalletState {
     pub(crate) async fn get_balance_history(&self) -> Result<Vec<WalletHistory>> {
         let utxos = self.get_utxos().await?;
+        let owners = self.key_owners();
+        let labels = self.address_labels().await?;
         let mut history = Vec::new();
         for utxo in utxos {
+            let received_on = match owners.get(&utxo.recovery_data.receiver_preimage) {
+                Some(&(key_type, key_index)) if key_type != KeyType::Symmetric => {
+                    Some(ReceivedOn {
+                        key_type,
+                        key_index,
+                        label: labels.get(&(key_type, key_index)).cloned(),
+                    })
+                }
+                _ => None,
+            };
             history.push(WalletHistory {
                 amount: utxo
                     .recovery_data
@@ -20,6 +33,7 @@ impl super::WalletState {
                 index: utxo.recovery_data.aocl_index,
                 release_date: utxo.recovery_data.utxo.release_date(),
                 txid: utxo.confirmed_txid,
+                received_on,
             });
             if let Some(spent_in_block) = utxo.spent_in_block {
                 history.push(WalletHistory {
@@ -34,6 +48,7 @@ impl super::WalletState {
                     index: utxo.recovery_data.aocl_index,
                     release_date: utxo.recovery_data.utxo.release_date(),
                     txid: utxo.spent_txid,
+                    received_on: None,
                 })
             }
         }
@@ -126,4 +141,15 @@ pub(crate) struct WalletHistory {
     pub(crate) index: u64,
     pub(crate) release_date: Option<Timestamp>,
     pub(crate) txid: Option<String>,
+    /// For an incoming entry, the address it came in on. None for a spend, for
+    /// a symmetric key (change and the wallet's own mining rewards), and for a
+    /// UTXO that matches no known key.
+    pub(crate) received_on: Option<ReceivedOn>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub(crate) struct ReceivedOn {
+    pub(crate) key_type: KeyType,
+    pub(crate) key_index: u64,
+    pub(crate) label: Option<String>,
 }

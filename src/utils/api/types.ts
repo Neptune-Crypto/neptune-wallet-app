@@ -50,6 +50,14 @@ export interface HistoryData {
   index: number;
   release_date: any;
   txid: string;
+  received_on?: ReceivedOn | null;
+}
+
+// Matches the Rust ReceivedOn struct
+export interface ReceivedOn {
+  key_type: NeptuneKeyType;
+  key_index: number;
+  label?: string | null;
 }
 
 export interface SendInputItem {

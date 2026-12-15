@@ -1,6 +1,6 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
 import { requestActivityTransactions, requestAvailableUtxos } from "@/utils/api/apis";
-import { HistoryData } from "@/utils/api/types";
+import { HistoryData, ReceivedOn } from "@/utils/api/types";
 import { bigNumberPlusToString } from "@/utils/common";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { getExecutionHistory } from "@/utils/storage";
@@ -190,6 +190,7 @@ async function handleTransaction(data: HistoryData[], addressId: number, history
       history.index = element.index;
       history.release_date = element.release_date;
       history.utxos = findUtxoHistoryByHeight(data, element.height);
+      history.receivedOn = receivedOnAt(data, element.height);
       if (historyType == "Sent") {
         if (!isPositive) {
           merageHistorys.push(history);
@@ -216,6 +217,16 @@ function findUtxoHistoryByHeight(data: HistoryData[], height: number) {
       });
     });
   return utxoHistorys;
+}
+
+function receivedOnAt(data: HistoryData[], height: number) {
+  const keys: ReceivedOn[] = [];
+  data.forEach(({ height: at, received_on: key }) => {
+    if (at !== height || !key) return;
+    const known = keys.some((k) => k.key_type === key.key_type && k.key_index === key.key_index);
+    if (!known) keys.push(key);
+  });
+  return keys;
 }
 
 export const {} = historySlice.actions;

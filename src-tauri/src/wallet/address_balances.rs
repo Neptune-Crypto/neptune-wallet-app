@@ -5,6 +5,7 @@ use anyhow::Result;
 use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
 use neptune_primitives::timestamp::Timestamp;
 use neptune_wallet::address::KeyType;
+use neptune_wallet::twenty_first::tip5::Digest;
 use serde::Serialize;
 use strum::IntoEnumIterator;
 
@@ -122,8 +123,8 @@ impl Sums {
 }
 
 impl super::WalletState {
-    /// Return the wallet's UTXO totals per receiving key.
-    pub(crate) async fn address_balances(&self) -> Result<AddressBalances> {
+    /// The key of each receiver preimage, for every known and future key.
+    pub(super) fn key_owners(&self) -> HashMap<Digest, (KeyType, u64)> {
         let mut owner = HashMap::new();
         for key_type in KeyType::iter() {
             let end = self.ephemeral_key_index(key_type) + self.num_future_keys();
@@ -133,7 +134,12 @@ impl super::WalletState {
                     .or_insert((key_type, idx));
             }
         }
+        owner
+    }
 
+    /// Return the wallet's UTXO totals per receiving key.
+    pub(crate) async fn address_balances(&self) -> Result<AddressBalances> {
+        let owner = self.key_owners();
         let now = Timestamp::now();
         let mut by_key: HashMap<(KeyType, u64), Sums> = HashMap::new();
         let mut internal = Sums::default();
@@ -182,6 +188,7 @@ mod tests {
     use crate::tests::test_devnet_wallet;
     use crate::tests::test_wallet_db;
     use crate::tests::wallet_block_from_test_data;
+    use crate::wallet::balance::ReceivedOn;
     use crate::wallet::tests::block_guessed_by;
     use crate::wallet::tests::template_with_guesser_fee;
     use crate::wallet::wallet_state_table::UtxoBlockInfo;
@@ -312,6 +319,45 @@ mod tests {
         let balances = wallet_state.address_balances().await.unwrap();
         assert!(balances.by_key.is_empty());
         assert_eq!(num_rewards, balances.internal.utxo_count as usize);
+    }
+
+    #[traced_test]
+    #[tokio::test]
+    async fn history_names_the_receiving_key() {
+        let wallet_state = wallet_after_spend_and_change().await;
+        wallet_state
+            .set_address_label(KeyType::Generation, 2, Some("pool B".into()))
+            .await
+            .unwrap();
+        let history = wallet_state.get_balance_history().await.unwrap();
+        let received_on = |amount: String| {
+            let entries: Vec<_> = history.iter().filter(|h| h.amount == amount).collect();
+            assert_eq!(1, entries.len(), "one entry of {amount}");
+            entries[0].received_on.clone()
+        };
+        let generation = |key_index, label: Option<&str>| {
+            Some(ReceivedOn {
+                key_type: KeyType::Generation,
+                key_index,
+                label: label.map(String::from),
+            })
+        };
+
+        assert_eq!(generation(1, None), received_on(coins(nau("0.75"))));
+        assert_eq!(
+            generation(2, Some("pool B")),
+            received_on(coins(nau("0.5")))
+        );
+        assert_eq!(None, received_on(format!("-{}", coins(nau("0.75")))));
+
+        // A symmetric key's reward names no address.
+        let wallet_state = test_devnet_wallet().await;
+        let key = WalletEntropy::devnet_wallet().nth_spending_key(KeyType::Symmetric, 1);
+        let block = block_guessed_by(&template_with_guesser_fee(), &key);
+        wallet_state.update_new_tip(&block).await.unwrap();
+        let history = wallet_state.get_balance_history().await.unwrap();
+        assert!(!history.is_empty());
+        assert!(history.iter().all(|h| h.received_on.is_none()));
     }
 
     #[traced_test]

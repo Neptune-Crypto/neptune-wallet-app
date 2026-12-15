@@ -13,6 +13,7 @@ import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { MerageHistory } from "@/store/types";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
+import { receivedTitle } from "@/utils/address-name";
 import { bigNumberPlusToString } from "@/utils/common";
 import { describeRecipients } from "@/utils/contact-name";
 import { formatDayHeading, formatDuration, formatTime } from "@/utils/format";
@@ -161,7 +162,11 @@ export default function ActivityList({ historyType }: { historyType: string }) {
     }
     const incoming = !history.changeAmount.startsWith("-");
     const recipients = recipientsOf(history);
-    const title = incoming ? "Received" : recipients ? `Sent to ${recipients}` : "Sent";
+    const title = incoming
+      ? receivedTitle(history.receivedOn)
+      : recipients
+        ? `Sent to ${recipients}`
+        : "Sent";
     const facts = [
       formatTime(history.timestamp),
       `block ${history.height.toLocaleString("en-US")}`,

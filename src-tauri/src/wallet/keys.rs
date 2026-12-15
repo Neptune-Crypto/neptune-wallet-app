@@ -138,6 +138,20 @@ impl super::WalletState {
         Ok(())
     }
 
+    /// The labels of all addresses, by key type and index.
+    pub(crate) async fn address_labels(&self) -> Result<HashMap<(KeyType, u64), String>> {
+        let rows: Vec<(String, i64, String)> =
+            sqlx::query_as("SELECT key_type, key_index, label FROM address_labels")
+                .fetch_all(&self.pool)
+                .await?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(key_type, key_index, label)| {
+                Some(((key_type.parse().ok()?, key_index.try_into().ok()?), label))
+            })
+            .collect())
+    }
+
     /// Add a new address of the specified type to the wallet, and return the
     /// newly added address.
     ///
