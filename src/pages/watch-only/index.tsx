@@ -324,7 +324,7 @@ export default function WatchOnlyPage() {
                       <MonoText value={item.address} copyLabel="Copy address" c="var(--ink-2)" />
                     </Table.Td>
                     <Table.Td ta="right">
-                      <Amount value={item.total_received} />
+                      <Amount value={item.total_received} fw={620} />
                     </Table.Td>
                     <Table.Td ta="right">
                       <Tooltip label={balanceTooltip} withArrow position="top" multiline maw={320}>

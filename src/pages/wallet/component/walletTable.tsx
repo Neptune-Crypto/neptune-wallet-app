@@ -449,8 +449,11 @@ export default function WalletTable() {
         <Flex direction={"row"} align={"baseline"} gap={12}>
           <Text fw={620}>Accounts</Text>
           {wallets.length > 1 && (
-            <Text fz={13} c="var(--ink-2)">
-              All accounts <Amount value={totalBalance} unit fw={600} />
+            <Text c="var(--ink-2)">
+              All accounts{" "}
+              <Text span fw={620} c="var(--ink)">
+                <Amount value={totalBalance} unit />
+              </Text>
             </Text>
           )}
         </Flex>

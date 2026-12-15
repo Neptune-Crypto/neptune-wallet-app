@@ -547,7 +547,7 @@ export default function AddressesPage() {
                         <MonoText value={item.address} copy={false} c="var(--ink-2)" />
                       </Table.Td>
                       <Table.Td ta="right">
-                        {neverReceived(item) ? unused : <Amount value={item.received} />}
+                        {neverReceived(item) ? unused : <Amount value={item.received} fw={620} />}
                       </Table.Td>
                       <Table.Td ta="right">
                         {item.last_received_height !== null && (
