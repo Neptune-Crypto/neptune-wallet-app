@@ -109,7 +109,7 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
           </Flex>
           {recipients.length > 0 && (
             <Box mt={14}>
-              <div className="section-label">To</div>
+              <Text fw={620}>To</Text>
               {recipients.map((recipient, index) => {
                 const name = contactDisplayName(contacts, recipient.address);
                 return (
@@ -156,17 +156,17 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
               <Disclosure label="Technical details" summary={technical.join(" · ")}>
                 {outputCount > 0 && (
                   <>
-                    <div className="section-label" style={{ margin: "10px 0 8px" }}>
+                    <Text fw={620} mt={10} mb={8}>
                       Outputs
-                    </div>
+                    </Text>
                     <TxOutputs outputs={history.outputs ?? []} batchOutput={history.batchOutput} />
                   </>
                 )}
                 {history.utxos.length > 0 && (
                   <>
-                    <div className="section-label" style={{ margin: "16px 0 4px" }}>
+                    <Text fw={620} mt={16} mb={4}>
                       UTXO changes
-                    </div>
+                    </Text>
                     <HistoryUtxoCard datas={history.utxos} />
                   </>
                 )}

@@ -362,7 +362,7 @@ export default function AddressesPage() {
             />
             <Flex direction="column" gap="md" maw={240}>
               <Box>
-                <div className="section-label">Address</div>
+                <Text fw={620}>Address</Text>
                 <Box mt={4}>
                   {/* Full text for the short types; a head/tail abbreviation
                       for generation, whose full text would dwarf the column.

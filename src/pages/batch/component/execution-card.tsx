@@ -208,9 +208,9 @@ export default function ExecutionCard() {
                 <Amount value={totalOf(item)} unit fw={650} />
               </div>
             </Box>
-            <div className="section-label" style={{ margin: "10px 0 6px" }}>
+            <Text fw={620} mt={10} mb={6}>
               Outputs
-            </div>
+            </Text>
             <TxOutputs outputs={item.outputs} batchOutput={item.batchOutput} />
           </div>
         ))}
