@@ -89,7 +89,7 @@ function SyncStatusCell({
   let detail: string;
 
   if (syncHeight == null) {
-    color = "gray";
+    color = "var(--ink-3)";
     label = "Not synced";
     detail = "This account has not synced yet";
   } else {
@@ -98,30 +98,30 @@ function SyncStatusCell({
     if (latestBlock <= 0) {
       // Latest chain height unknown (e.g. right after startup): state the
       // height without judging freshness.
-      color = "gray";
+      color = "var(--ink-3)";
       label = `At ${height}`;
       detail = `Synced to ${height}`;
     } else if (behind < -2) {
       // A start height above the tip: the scan waits for the chain to reach it
       // and finds nothing until then. A stale latest height can trail the
       // synced one by a block or two, so only a clear gap is flagged.
-      color = "red";
+      color = "var(--color-negative)";
       label = "Above chain tip";
       detail = `Synced height ${height} is above the chain tip ${latestBlock.toLocaleString()} — nothing is scanned until the chain reaches it. Resync from a lower height.`;
     } else if (behind <= 0) {
-      color = "green";
+      color = "var(--color-positive)";
       label = "Synced";
       detail = `Synced to ${height}`;
     } else if (isActive) {
       // The sync loop follows the active account, so its lag is being fixed:
       // 1-2 blocks is the normal rhythm between polls, more is a catch-up.
       if (behind <= 2) {
-        color = "green";
+        color = "var(--color-positive)";
         label = "Syncing";
         detail = `Synced to ${height} of ${latestBlock.toLocaleString()} — catching up automatically`;
       } else {
         // Rounded down, so it never runs ahead of the sidebar's percent.
-        color = "indigo";
+        color = "var(--accent)";
         label = `Syncing · ${Math.floor(syncStatus(syncHeight, latestBlock).percent)}%`;
         detail = `${behind.toLocaleString()} blocks behind — synced to ${height} of ${latestBlock.toLocaleString()} — catching up automatically`;
       }
@@ -129,7 +129,7 @@ function SyncStatusCell({
       // Nothing syncs an inactive account; its lag only grows until the user
       // switches to it. Time-first: "how old is this balance" is the question
       // the cell answers; exact block counts live in the tooltip.
-      color = "yellow";
+      color = "var(--warning)";
       label = `${lag(behind)} behind`;
       detail = `${behind.toLocaleString()} blocks behind — synced to ${height} of ${latestBlock.toLocaleString()}`;
     }
@@ -144,7 +144,7 @@ function SyncStatusCell({
         h={8}
         style={{
           borderRadius: "50%",
-          backgroundColor: `var(--mantine-color-${color}-6)`,
+          backgroundColor: color,
           flexShrink: 0,
         }}
       />
@@ -170,12 +170,12 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
         device — without your seed phrase backup, you will permanently lose access to its funds.
       </Text>
       {hasFunds ? (
-        <Flex align="center" gap={6}>
-          <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />
-          <Text size="sm" c="#c2410c" fw={600}>
+        <div className="note" data-tone="warning">
+          <IconAlertTriangle size={18} />
+          <span>
             {amountsHidden ? "This account holds funds." : `This account holds ${shownAmount} NPT.`}
-          </Text>
-        </Flex>
+          </span>
+        </div>
       ) : (
         <Text size="sm" c="dimmed">
           This account's balance is 0.0000 NPT.
@@ -486,7 +486,6 @@ export default function WalletTable() {
             visible={loading && (wallets ?? []).length === 0}
             zIndex={1000}
             overlayProps={{ radius: "sm", blur: 2 }}
-            loaderProps={{ color: "blue" }}
           />
           <Table stickyHeader>
             <Table.Thead>

@@ -23,7 +23,6 @@ export const UpdateHandler = () => {
         <Text size="sm">A new version ({version}) is available. Download and install it now?</Text>
       ),
       labels: { confirm: "Update now", cancel: "Later" },
-      confirmProps: { color: "blue" },
       onConfirm: () => install(),
     });
   }, [status, version, install]);

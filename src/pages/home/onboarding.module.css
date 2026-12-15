@@ -153,7 +153,7 @@
   background: var(--color-negative);
 }
 .meter[data-score="2"] i[data-on] {
-  background: #c98a1b;
+  background: var(--warning);
 }
 
 .wordsWrap {

@@ -20,6 +20,11 @@
   --positive-soft: #e5f5ec;
   --warning: #9a5800;
   --warning-soft: #fff3de;
+  /* Text and edge of a warning note, on --warning-soft. */
+  --warning-ink: #5f3900;
+  --warning-line: #f3dcae;
+  /* Edge of an accent note, on --accent-soft. */
+  --accent-line: #d5d9f8;
   --negative-soft: #fdecec;
   --navbarbackground: #141432;
   --navbarhovercolor: #202038;
@@ -252,7 +257,7 @@ button.list-row:focus-visible {
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid #d5d9f8;
+  border: 1px solid var(--accent-line);
   border-radius: 12px;
   background: var(--accent-soft);
   color: var(--accent-deep);
@@ -260,9 +265,9 @@ button.list-row:focus-visible {
   line-height: 1.45;
 }
 .note[data-tone="warning"] {
-  border-color: #f3dcae;
+  border-color: var(--warning-line);
   background: var(--warning-soft);
-  color: #5f3900;
+  color: var(--warning-ink);
 }
 .note > svg {
   flex: none;

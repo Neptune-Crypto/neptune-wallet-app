@@ -22,7 +22,7 @@ export const notify = {
   success(message: ReactNode, title?: string) {
     notifications.show({
       position: POSITION,
-      color: "green",
+      color: "var(--color-positive)",
       ...headed(message, title),
       autoClose: SUCCESS_AUTO_CLOSE,
     });
@@ -42,7 +42,7 @@ export const notify = {
     notifications.show({
       id: opts?.id,
       position: POSITION,
-      color: "red",
+      color: "var(--color-negative)",
       ...headed(describeError(error, fallback), title),
       autoClose: opts?.sticky ? false : ERROR_AUTO_CLOSE,
       withCloseButton: true,
@@ -52,7 +52,6 @@ export const notify = {
   info(message: ReactNode, title?: string) {
     notifications.show({
       position: POSITION,
-      color: "blue",
       ...headed(message, title),
       autoClose: ERROR_AUTO_CLOSE,
     });
@@ -74,7 +73,7 @@ export const notify = {
     notifications.update({
       id,
       position: POSITION,
-      color: "green",
+      color: "var(--color-positive)",
       title,
       message,
       icon: <IconCheck size={18} />,
@@ -88,7 +87,7 @@ export const notify = {
     notifications.update({
       id,
       position: POSITION,
-      color: "red",
+      color: "var(--color-negative)",
       title,
       message,
       loading: false,
