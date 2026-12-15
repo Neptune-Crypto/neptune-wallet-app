@@ -13,6 +13,7 @@ import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
+import { addressNumber } from "@/utils/address-name";
 import {
   AddressRow,
   NO_BALANCES,
@@ -79,6 +80,7 @@ export default function AddressesPage() {
   // State for managing the QR modal
   const [qrModalOpened, { open: openQrModal, close: closeQrModal }] = useDisclosure(false);
   const [selectedAddress, setSelectedAddress] = useState("");
+  const [qrTitle, setQrTitle] = useState("");
 
   // State for the label editor
   const [labelModalOpened, { open: openLabelModal, close: closeLabelModal }] = useDisclosure(false);
@@ -289,6 +291,10 @@ export default function AddressesPage() {
           aria-label="Show QR code"
           onClick={() => {
             setSelectedAddress(item.address);
+            const number = addressNumber(keyTypeFromTab(activeTab), item.key_index);
+            setQrTitle(
+              item.label ? `${item.label}, ${number}` : number[0].toUpperCase() + number.slice(1)
+            );
             openQrModal();
           }}
         >
@@ -316,7 +322,7 @@ export default function AddressesPage() {
     <Modal
       opened={qrModalOpened}
       onClose={closeQrModal}
-      title="Receive funds"
+      title={qrTitle}
       size="auto"
       // Mantine's default vertical clearance caps the modal height just below
       // what the code needs in the fixed app window, forcing a scrollbar.
