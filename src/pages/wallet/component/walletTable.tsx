@@ -93,7 +93,7 @@ function SyncStatusCell({
   if (syncHeight == null) {
     color = "var(--ink-3)";
     label = "Not synced";
-    detail = "This account has not synced yet";
+    detail = "This account has not synced yet.";
   } else {
     const height = `block ${syncHeight.toLocaleString()}`;
     const behind = latestBlock - syncHeight;
@@ -102,7 +102,7 @@ function SyncStatusCell({
       // height without judging freshness.
       color = "var(--ink-3)";
       label = `At ${height}`;
-      detail = `Synced to ${height}`;
+      detail = `Synced to ${height}.`;
     } else if (behind < -2) {
       // A start height above the tip: the scan waits for the chain to reach it
       // and finds nothing until then. A stale latest height can trail the
@@ -113,19 +113,19 @@ function SyncStatusCell({
     } else if (behind <= 0) {
       color = "var(--color-positive)";
       label = "Synced";
-      detail = `Synced to ${height}`;
+      detail = `Synced to ${height}.`;
     } else if (isActive) {
       // The sync loop follows the active account, so its lag is being fixed:
       // 1-2 blocks is the normal rhythm between polls, more is a catch-up.
       if (behind <= 2) {
         color = "var(--color-positive)";
         label = "Syncing";
-        detail = `Synced to ${height} of ${latestBlock.toLocaleString()} — catching up automatically`;
+        detail = `Synced to ${height} of ${latestBlock.toLocaleString()}. Catching up automatically.`;
       } else {
         // Rounded down, so it never runs ahead of the sidebar's percent.
         color = "var(--accent)";
         label = `Syncing · ${Math.floor(syncStatus(syncHeight, latestBlock).percent)}%`;
-        detail = `${behind.toLocaleString()} blocks behind — synced to ${height} of ${latestBlock.toLocaleString()} — catching up automatically`;
+        detail = `${behind.toLocaleString()} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString()}, catching up automatically.`;
       }
     } else {
       // Nothing syncs an inactive account; its lag only grows until the user
@@ -133,7 +133,7 @@ function SyncStatusCell({
       // the cell answers; exact block counts live in the tooltip.
       color = "var(--warning)";
       label = `${lag(behind)} behind`;
-      detail = `${behind.toLocaleString()} blocks behind — synced to ${height} of ${latestBlock.toLocaleString()}`;
+      detail = `${behind.toLocaleString()} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString()}.`;
     }
   }
 
@@ -169,7 +169,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
     <Flex direction={"column"} gap={16}>
       <Text size="sm">
         Are you sure you want to delete "{wallet.name}"? Its secret key will be erased from this
-        computer — without your seed phrase backup, you will permanently lose access to its funds.
+        computer. Without your seed phrase backup, you will permanently lose access to its funds.
       </Text>
       {hasFunds ? (
         <div className="note" data-tone="warning">
@@ -254,7 +254,7 @@ export default function WalletTable() {
       await removeWallet(wallet.id);
       remoceContact(wallet.address);
       dispatch(queryWallets());
-      notify.success("Account " + wallet.name + " has been deleted", "Account deleted");
+      notify.success(`"${wallet.name}" was deleted.`, "Account deleted");
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't delete account");
     }
@@ -272,7 +272,7 @@ export default function WalletTable() {
     try {
       await renameWallet(renameWalletData.id, name);
       dispatch(queryWallets());
-      notify.success('Account renamed to "' + name + '"', "Account renamed");
+      notify.success(`Account renamed to "${name}".`, "Account renamed");
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't rename account");
     }

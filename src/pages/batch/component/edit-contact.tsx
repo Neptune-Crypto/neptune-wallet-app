@@ -89,7 +89,7 @@ export default function EditContact({
               isDuplicate
                 ? "A contact with this address already exists"
                 : isInvalidAddress
-                  ? "Not a valid address for this network"
+                  ? "Not a valid address for this network."
                   : undefined
             }
             onChange={(event) => setAddress(event.target.value)}

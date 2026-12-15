@@ -56,7 +56,7 @@ export function checkSeedPhrase(text: string): SeedPhraseCheck {
     const more = unknown.length - 1;
     const verdict =
       more === 0 ? "is not a seed phrase word" : `and ${more} more are not seed phrase words`;
-    return result(`${count}. “${first}” ${verdict}.`, true);
+    return result(`${count}. "${first}" ${verdict}.`, true);
   }
   if (words.length > SEED_WORDS) {
     return result(`${words.length} words. A seed phrase has ${SEED_WORDS}.`, true);

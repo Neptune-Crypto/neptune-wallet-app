@@ -36,12 +36,12 @@ test("a word that is not listed is named", () => {
   const check = checkSeedPhrase(`${WORDS.slice(0, 16).join(" ")} abandn `);
   assert.equal(check.valid, false);
   assert.equal(check.problem, true);
-  assert.equal(check.message, "17 of 18 words. “abandn” is not a seed phrase word.");
+  assert.equal(check.message, '17 of 18 words. "abandn" is not a seed phrase word.');
 });
 
 test("several unlisted words are counted", () => {
   const check = checkSeedPhrase("legal xx winner yy zz thank");
-  assert.equal(check.message, "6 of 18 words. “xx” and 2 more are not seed phrase words.");
+  assert.equal(check.message, '6 of 18 words. "xx" and 2 more are not seed phrase words.');
 });
 
 test("the word being typed is not flagged while a listed word starts with it", () => {

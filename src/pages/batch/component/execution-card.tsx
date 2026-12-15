@@ -90,7 +90,7 @@ export default function ExecutionCard() {
   }
 
   async function forgetTx(txid: string) {
-    const id = notify.loading("Forgetting transaction", "Forgetting transaction, please wait...");
+    const id = notify.loading("Forgetting transaction", "Releasing its coins…");
     try {
       setLoadingForget(true);
       await forgetPendingTransaction({ serverUrl, txid });

@@ -115,7 +115,7 @@ export default function SeedPhraseFields({
             thousandSeparator
             allowDecimal={false}
             allowNegative={false}
-            error={noKeys ? "Enter at least 1" : undefined}
+            error={noKeys ? "Enter at least 1." : undefined}
             value={value.numKeys}
             onChange={(next) => onChange({ ...value, numKeys: Number(next) })}
           />
@@ -136,7 +136,7 @@ export default function SeedPhraseFields({
             allowNegative={false}
             error={
               aboveTip
-                ? `Above the newest block (${latestBlock.toLocaleString("en-US")})`
+                ? `Above the newest block (${latestBlock.toLocaleString("en-US")}).`
                 : undefined
             }
             value={value.startHeight}

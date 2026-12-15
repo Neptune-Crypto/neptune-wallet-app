@@ -437,7 +437,7 @@ export default function BatchTranferPage() {
         <Stack gap={12}>
           <Text size="sm">
             Some coins in this transaction are old enough that the network requires them to be made
-            public before you can spend them — a standard rule for older coins.
+            public before you can spend them. This is a standard rule for older coins.
           </Text>
           <List size="sm" spacing={8}>
             <List.Item>
@@ -445,11 +445,11 @@ export default function BatchTranferPage() {
               become public on the blockchain.
             </List.Item>
             <List.Item>
-              <b>Not affected:</b> your other coins aren't revealed by this transaction.
+              <b>Not affected:</b> your other coins are not revealed by this transaction.
             </List.Item>
             <List.Item>
-              <b>Going forward:</b> newer coins aren't affected — you'd only see this again if you
-              later spend other old coins.
+              <b>Going forward:</b> newer coins are not affected. You would only see this again if
+              you later spend other old coins.
             </List.Item>
           </List>
         </Stack>
@@ -664,14 +664,14 @@ export default function BatchTranferPage() {
                       showRemove={sendInputs.length > 1}
                       addressError={
                         duplicateIndexes.has(index)
-                          ? "This address is already a recipient"
+                          ? "This address is already a recipient."
                           : invalidAddressIndexes.has(index)
-                            ? "Not a valid address for this network"
+                            ? "Not a valid address for this network."
                             : undefined
                       }
                       addressKeyType={addressChecks[item.toAddress.trim()]?.keyType}
                       amountError={
-                        zeroAmountIndexes.has(index) ? "Amount must be greater than 0" : undefined
+                        zeroAmountIndexes.has(index) ? "Amount must be greater than 0." : undefined
                       }
                       onMax={() => {
                         const max = maxAmountFor(index);
@@ -742,7 +742,7 @@ export default function BatchTranferPage() {
                       allowNegative={false}
                       placeholder="Enter a fee"
                       hideControls
-                      error={feeInvalid ? "Enter a fee" : undefined}
+                      error={feeInvalid ? "Enter a fee." : undefined}
                       rightSection={
                         <Text fz={13} c="var(--ink-3)">
                           NPT

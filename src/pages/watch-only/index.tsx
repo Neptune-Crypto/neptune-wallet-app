@@ -279,11 +279,11 @@ export default function WatchOnlyPage() {
                   : "";
                 const balanceTooltip = item.tracks_balance
                   ? hasLocked
-                    ? `Available ${amountText(item.available)} NPT. ${lockedUntil}`
-                    : "Spends are tracked with the receiver preimage"
+                    ? `Available ${amountText(item.available)} NPT. ${lockedUntil}.`
+                    : "Spends are tracked with the receiver preimage."
                   : hasLocked
-                    ? `${lockedUntil}. Add the receiver preimage to track spends and see a balance`
-                    : "Add the receiver preimage to track spends and see a balance";
+                    ? `${lockedUntil}. Add the receiver preimage to track spends and see a balance.`
+                    : "Add the receiver preimage to track spends and see a balance.";
                 return (
                   <Table.Tr key={item.id}>
                     <Table.Td>

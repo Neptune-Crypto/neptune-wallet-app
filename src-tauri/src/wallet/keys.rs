@@ -124,7 +124,7 @@ impl super::WalletState {
         // Counted in characters, not bytes, so non-ASCII labels get the same
         // length as ASCII ones.
         if label.chars().count() > 64 {
-            bail!("Label must be at most 64 characters");
+            bail!("Label must be at most 64 characters.");
         }
         sqlx::query(
             "INSERT INTO address_labels (key_type, key_index, label) VALUES (?, ?, ?) \

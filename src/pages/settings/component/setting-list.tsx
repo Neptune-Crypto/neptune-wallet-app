@@ -153,7 +153,10 @@ export default function SettingList() {
           dispatch(queryWallets());
           dispatch(queryWalletBalance({ serverUrl }));
           dispatch(querySyncBlockStatus({ serverUrl }));
-          notify.success("Switched to " + value, "Network changed");
+          notify.success(
+            `Switched to ${NETWORKS.find((network) => network.value === value)?.label ?? value}.`,
+            "Network changed"
+          );
         } catch (error: any) {
           notify.error(error, "Please try again.", "Couldn't switch network");
         }

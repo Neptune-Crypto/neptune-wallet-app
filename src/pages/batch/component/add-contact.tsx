@@ -80,7 +80,7 @@ export default function AddContact({ opened, close }: { opened: boolean; close: 
               isDuplicate
                 ? "A contact with this address already exists"
                 : isInvalidAddress
-                  ? "Not a valid address for this network"
+                  ? "Not a valid address for this network."
                   : undefined
             }
             onChange={(event) =>

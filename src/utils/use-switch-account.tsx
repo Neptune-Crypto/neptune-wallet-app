@@ -44,7 +44,7 @@ export function useSwitchAccount() {
   async function switchAccount(wallet: Wallet) {
     if (currentWalletID === wallet.id) return;
     if (heldBySend(`Switch to "${wallet.name}"`)) return;
-    const id = notify.loading("Switching account", "Switching to " + wallet.name);
+    const id = notify.loading("Switching account", `Switching to "${wallet.name}"…`);
     try {
       await setCurrentWallet(wallet.id);
     } catch (error) {
@@ -56,7 +56,7 @@ export function useSwitchAccount() {
       dispatch(queryWallets());
       dispatch(queryWalletBalance({ serverUrl }));
     }, 200);
-    notify.done(id, "Account switched", "Switched to " + wallet.name);
+    notify.done(id, "Account switched", `Switched to "${wallet.name}".`);
   }
 
   return { switchAccount, heldBySend };

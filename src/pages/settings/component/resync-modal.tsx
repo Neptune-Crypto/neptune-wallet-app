@@ -61,7 +61,7 @@ export default function ResyncModal({ opened, close }: { opened: boolean; close:
         min={0}
         max={latestBlock > 0 ? latestBlock : undefined}
         error={
-          aboveTip ? `Above the newest block (${latestBlock.toLocaleString("en-US")})` : undefined
+          aboveTip ? `Above the newest block (${latestBlock.toLocaleString("en-US")}).` : undefined
         }
       />
       <div className="note" style={{ marginTop: 14 }}>

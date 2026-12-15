@@ -250,7 +250,7 @@ pub(crate) async fn remove_wallet(id: i64) -> Result<()> {
 pub(crate) async fn rename_wallet(id: i64, name: String) -> Result<()> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("Account name cannot be empty".to_string());
+        return Err("Account name cannot be empty.".to_string());
     }
     let config = crate::service::get_state::<Arc<Config>>();
     config

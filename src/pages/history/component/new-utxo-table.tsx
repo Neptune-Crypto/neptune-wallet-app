@@ -217,7 +217,7 @@ export default function NewUtxoTable() {
                     <Flex align="center" gap={4}>
                       Locked until
                       <Tooltip
-                        label="Time-locked coins can't be spent or selected until this date has passed."
+                        label="Time-locked coins cannot be spent or selected until this date has passed."
                         multiline
                         w={280}
 
