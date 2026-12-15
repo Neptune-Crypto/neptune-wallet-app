@@ -55,7 +55,7 @@ export default function NewUtxoTable() {
   }, [latestBlock, syncedBlock, addressId, containLocked]);
 
   useEffect(() => {
-    dispatch(queryAvailableUtxosList({ serverUrl, sortType }));
+    dispatch(queryAvailableUtxosList({ serverUrl, sortType, containLocked }));
   }, [sortType, serverUrl]);
   const rows =
     availableUtxos &&
@@ -76,7 +76,6 @@ export default function NewUtxoTable() {
             }
           />
         </Table.Td>
-        <Table.Td>{Number(element.id).toLocaleString("en-US")}</Table.Td>
         <Table.Td className="wide-only">
           {Number(element.confirm_height).toLocaleString("en-US")}
         </Table.Td>
@@ -174,7 +173,7 @@ export default function NewUtxoTable() {
               <SegmentedControl
                 size="xs"
                 aria-label="Sort by"
-                data={["Amount", "ID"]}
+                data={["Amount", "Date"]}
                 value={sortType}
                 onChange={setSortType}
               />
@@ -197,7 +196,6 @@ export default function NewUtxoTable() {
                     onChange={() => setSelectedRows(allSelected ? [] : selectableIds)}
                   />
                 </Table.Th>
-                <Table.Th>ID</Table.Th>
                 <Table.Th className="wide-only">Block</Table.Th>
                 <Table.Th ta="right">Amount (NPT)</Table.Th>
                 <Table.Th>Hash</Table.Th>

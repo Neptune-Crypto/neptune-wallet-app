@@ -57,8 +57,8 @@ export const queryAvailableUtxosList = createAsyncThunk<
     const data = res.data as UtxoItem[];
     if (sortType === "Amount") {
       data.sort((a, b) => Number(b.amount) - Number(a.amount));
-    } else if (sortType === "ID") {
-      data.sort((a, b) => Number(b.id) - Number(a.id));
+    } else if (sortType === "Date") {
+      data.sort((a, b) => b.confirm_height - a.confirm_height);
     }
     newList = data;
     if (!containLocked) {

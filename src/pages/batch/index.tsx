@@ -33,7 +33,6 @@ import {
   Box,
   Button,
   Flex,
-  HoverCard,
   List,
   NumberInput,
   ScrollArea,
@@ -629,20 +628,10 @@ export default function BatchTranferPage() {
                   <div className="note" style={{ alignItems: "center" }}>
                     <span style={{ flex: 1 }}>
                       Spending only from{" "}
-                      <HoverCard width={320} shadow="md" withArrow openDelay={200} closeDelay={400}>
-                        <HoverCard.Target>
-                          <Text span fw={620} style={{ cursor: "help" }}>
-                            {selectedInputs.length} selected{" "}
-                            {selectedInputs.length === 1 ? "UTXO" : "UTXOs"}
-                          </Text>
-                        </HoverCard.Target>
-                        <HoverCard.Dropdown>
-                          <Text fw={620}>Selected UTXO IDs</Text>
-                          <Text fz={13} mt={6} c="var(--ink-2)">
-                            {selectedInputs.join(", ")}
-                          </Text>
-                        </HoverCard.Dropdown>
-                      </HoverCard>
+                      <Text span fw={620}>
+                        {selectedInputs.length} selected{" "}
+                        {selectedInputs.length === 1 ? "UTXO" : "UTXOs"}
+                      </Text>
                       {selectionKnown && (
                         <>
                           , worth <Amount value={selectedAmount} unit />
