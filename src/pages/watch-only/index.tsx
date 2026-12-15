@@ -163,7 +163,7 @@ export default function WatchOnlyPage() {
   }
 
   const addModal = (
-    <Modal opened={modalOpened} onClose={handleClose} title="Add a watch-only address">
+    <Modal opened={modalOpened} onClose={handleClose} title="Add watch-only address">
       <Flex direction="column" gap={14}>
         <Text c="var(--ink-2)">
           You will see what the address receives. You can never spend it from here.
@@ -173,7 +173,7 @@ export default function WatchOnlyPage() {
           data-autofocus
           value={nameInput}
           onChange={(event) => setNameInput(event.currentTarget.value)}
-          placeholder="A name to recognise this address"
+          placeholder="Exchange deposit, for example"
         />
         <Box>
           <Textarea

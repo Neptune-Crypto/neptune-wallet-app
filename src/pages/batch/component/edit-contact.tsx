@@ -72,12 +72,12 @@ export default function EditContact({
           label="Name"
           value={aliasName}
           onChange={(event) => setAliasName(event.target.value)}
-          placeholder="Who the address belongs to"
+          placeholder="Alice, for example"
         />
         <Flex direction={"column"} gap={6}>
           <Textarea
             label="Address"
-            placeholder="Paste the address"
+            placeholder="Paste an address"
             autosize
             minRows={4}
             maxRows={8}

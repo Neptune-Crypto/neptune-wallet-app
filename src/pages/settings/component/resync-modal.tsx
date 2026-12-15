@@ -48,9 +48,8 @@ export default function ResyncModal({ opened, close }: { opened: boolean; close:
         forward again. It can take as long as the first sync.
       </Text>
       <NumberInput
-        label="Start from block"
+        label="Start block"
         description="A block at or before the account's first transaction. 0 scans the whole chain: slowest, and always complete."
-        placeholder="Block height"
         thousandSeparator=","
         rightSection={null}
         value={height}

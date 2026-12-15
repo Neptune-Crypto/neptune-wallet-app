@@ -168,8 +168,8 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
   return (
     <Flex direction={"column"} gap={16}>
       <Text size="sm">
-        Are you sure you want to delete "{wallet.name}"? Its secret key will be erased from this
-        computer. Without your seed phrase backup, you will permanently lose access to its funds.
+        "{wallet.name}" and its secret key are erased from this computer. Without your seed phrase
+        backup, you will permanently lose access to its funds.
       </Text>
       {hasFunds ? (
         <div className="note" data-tone="warning">
@@ -328,7 +328,7 @@ export default function WalletTable() {
       return;
     }
     openConfirm({
-      title: "Import a randomness file",
+      title: "Import randomness file",
       children: (
         <Text>
           Recovers funds from an incoming randomness (.dat) file, such as one exported from
@@ -428,7 +428,7 @@ export default function WalletTable() {
           <TextInput
             data-autofocus
             label="Account name"
-            placeholder="Enter a name for your account"
+            placeholder="Savings, for example"
             value={renameValue}
             onChange={(event) => setRenameValue(event.currentTarget.value)}
             onKeyDown={(event) => {
