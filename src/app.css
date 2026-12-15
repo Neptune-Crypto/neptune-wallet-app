@@ -11,8 +11,8 @@
   --ink-3: #676d85;
   --line: #e3e6f0;
   --line-2: #eef0f6;
-  /* The edge of a control that takes input: 3:1 against white. */
-  --field-line: #8e94ab;
+  /* Border of input fields. */
+  --field-line: #a9aec2;
   --surface: #ffffff;
   --accent: #3e46ca;
   --accent-deep: #2832a2;
