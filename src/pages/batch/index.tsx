@@ -317,7 +317,7 @@ export default function BatchTranferPage() {
                   </Text>
                   <MonoText value={item.toAddress} copyLabel="Copy address" c="var(--ink-2)" />
                 </Box>
-                <Amount value={item.amount} shown fw={600} />
+                <Amount value={item.amount} shown fw={620} />
               </Flex>
             );
           })}
@@ -328,7 +328,7 @@ export default function BatchTranferPage() {
             </div>
             <div className="kv">
               <Text fw={620}>Total</Text>
-              <Text fz={18} fw={680}>
+              <Text fz={18} fw={650}>
                 <Amount value={grandTotal} unit shown />
               </Text>
             </div>
@@ -552,7 +552,7 @@ export default function BatchTranferPage() {
       <Box style={{ borderTop: "1px solid var(--line)" }} mt={6} pt={6}>
         <div className="kv">
           <Text fw={620}>Total</Text>
-          <Text fz={18} fw={680} c={!sending && overBalance ? "var(--color-negative)" : undefined}>
+          <Text fz={18} fw={650} c={!sending && overBalance ? "var(--color-negative)" : undefined}>
             {sending || hasAnyAmount ? (
               <Amount
                 value={
@@ -767,7 +767,7 @@ export default function BatchTranferPage() {
           <div style={{ minWidth: 0 }}>
             <Flex align="baseline" gap={10}>
               <Text fw={620}>Total</Text>
-              <Text fz={18} fw={680} c={overBalance ? "var(--color-negative)" : undefined}>
+              <Text fz={18} fw={650} c={overBalance ? "var(--color-negative)" : undefined}>
                 {hasAnyAmount ? <Amount value={totalWithFee} unit shown /> : noAmount}
               </Text>
             </Flex>

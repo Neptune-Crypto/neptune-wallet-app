@@ -7,7 +7,7 @@ export default function HistoryUtxoCard({ datas }: { datas: HistoryUtxo[] }) {
     <Table.Tr key={index}>
       <Table.Td>{Number(item.id).toLocaleString("en-US")}</Table.Td>
       <Table.Td ta="right">
-        <Amount value={item.amount} signed incoming={Number(item.amount) > 0} fw={600} />
+        <Amount value={item.amount} signed incoming={Number(item.amount) > 0} fw={620} />
       </Table.Td>
     </Table.Tr>
   ));

@@ -330,7 +330,7 @@ export default function WatchOnlyPage() {
                       <Tooltip label={balanceTooltip} withArrow position="top" multiline maw={320}>
                         <Box>
                           {item.tracks_balance ? (
-                            <Amount value={item.balance} fw={600} />
+                            <Amount value={item.balance} fw={620} />
                           ) : (
                             <Text fz={13} c="var(--ink-3)">
                               Not tracked

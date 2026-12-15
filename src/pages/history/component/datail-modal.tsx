@@ -83,7 +83,7 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
       <FocusTrap.InitialFocus />
       {history && (
         <>
-          <Text fz={26} fw={680} mb={4}>
+          <Text fz={26} fw={650} mb={4}>
             <Amount value={history.changeAmount} signed unit incoming={incoming} />
           </Text>
           <Flex align="center" gap={10} wrap="wrap">
@@ -125,7 +125,7 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
                         c="var(--ink-2)"
                       />
                     </Box>
-                    {recipient.amount && <Amount value={recipient.amount} fw={600} />}
+                    {recipient.amount && <Amount value={recipient.amount} fw={620} />}
                   </Flex>
                 );
               })}

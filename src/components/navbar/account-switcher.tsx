@@ -28,7 +28,7 @@ export default function AccountSwitcher() {
         <Menu.Target>
           <UnstyledButton className={classes.accountSwitcher}>
             <Group gap={8} wrap="nowrap">
-              <Text size="sm" fw={600} truncate style={{ flex: 1, minWidth: 0 }}>
+              <Text size="sm" fw={560} truncate style={{ flex: 1, minWidth: 0 }}>
                 {current?.name ?? "—"}
               </Text>
               <IconChevronDown size={16} style={{ flexShrink: 0, opacity: 0.7 }} />

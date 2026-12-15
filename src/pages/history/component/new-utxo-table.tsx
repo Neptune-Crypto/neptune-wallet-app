@@ -80,7 +80,7 @@ export default function NewUtxoTable() {
           {Number(element.confirm_height).toLocaleString("en-US")}
         </Table.Td>
         <Table.Td ta="right">
-          <Amount value={element.amount} fw={600} />
+          <Amount value={element.amount} fw={620} />
         </Table.Td>
         <Table.Td>
           <MonoText value={element.hash} chars={8} copyLabel="Copy hash" />

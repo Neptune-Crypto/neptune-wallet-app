@@ -379,7 +379,7 @@ export default function WalletTable() {
         </Flex>
       </Table.Td>
       <Table.Td ta="right">
-        <Amount value={balanceOf(element)} fw={600} />
+        <Amount value={balanceOf(element)} fw={620} />
       </Table.Td>
       <Table.Td style={{ paddingLeft: 32 }}>
         <SyncStatusCell

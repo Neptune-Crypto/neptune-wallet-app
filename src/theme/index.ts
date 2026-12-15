@@ -138,7 +138,15 @@ const theme = createTheme({
       styles: {
         root: { backgroundColor: "var(--line-2)" },
         // 18px lines make the control as tall as a button beside it (36px).
-        label: { fontWeight: 540, lineHeight: "18px" },
+        label: { fontWeight: 560, lineHeight: "18px" },
+      },
+    },
+    // Six weights: 400 text, 500 labels, tabs and the sidebar, 560 controls and
+    // names, 620 headings and figures, 650 titles and big totals, and 450 for
+    // the unit beside a figure.
+    Tabs: {
+      styles: {
+        tab: { fontWeight: 500 },
       },
     },
     Menu: {
@@ -147,7 +155,7 @@ const theme = createTheme({
         shadow: "lg",
       },
       styles: {
-        item: { borderRadius: 8, fontWeight: 520 },
+        item: { borderRadius: 8, fontWeight: 560 },
       },
     },
     Text: {

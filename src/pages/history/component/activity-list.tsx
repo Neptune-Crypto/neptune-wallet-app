@@ -142,7 +142,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
             )}
           </Box>
           <Tag tone="warning">Awaiting confirmation</Tag>
-          {known && <Amount value={history.changeAmount} signed fw={600} />}
+          {known && <Amount value={history.changeAmount} signed fw={620} />}
           <IconChevronRight size={16} color="var(--ink-3)" />
         </button>
       );
@@ -191,7 +191,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
             {facts.join(" · ")}
           </Text>
         </Box>
-        <Amount value={history.changeAmount} signed incoming={incoming} fw={600} />
+        <Amount value={history.changeAmount} signed incoming={incoming} fw={620} />
         <IconChevronRight size={16} color="var(--ink-3)" />
       </button>
     );

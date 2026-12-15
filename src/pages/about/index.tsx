@@ -47,7 +47,7 @@ export function AboutView() {
           {update.status === "upToDate" && <Text>You're on the latest version.</Text>}
           {update.status === "available" && (
             <Flex align="center" justify="flex-end" gap={12} wrap="wrap">
-              <Text fw={600}>Version {update.version} is available</Text>
+              <Text fw={620}>Version {update.version} is available</Text>
               <Button size="xs" onClick={() => update.install()}>
                 Install and restart
               </Button>

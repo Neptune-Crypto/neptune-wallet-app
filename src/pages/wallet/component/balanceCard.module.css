@@ -106,7 +106,7 @@
   color: var(--ink);
 }
 .part[data-lead] dd {
-  font-weight: 600;
+  font-weight: 620;
 }
 /* A part that is zero keeps its place, so the card never changes shape. */
 .part[data-zero] dd {

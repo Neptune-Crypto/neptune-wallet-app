@@ -58,7 +58,7 @@ export default function TxOutputs({
             {group.isChange ? (
               <Flex gap={6} align="center">
                 <IconArrowBackUp size={14} color="var(--mantine-color-gray-6)" />
-                <Text size="sm" fw={600}>
+                <Text size="sm" fw={620}>
                   Change{" "}
                   <Text span size="sm" fw={400} c="dimmed">
                     · back to your account
@@ -68,7 +68,7 @@ export default function TxOutputs({
             ) : (
               <Flex gap={6} align="center">
                 <IconArrowUpRight size={14} color="var(--accent)" />
-                <Text size="sm" fw={600}>
+                <Text size="sm" fw={620}>
                   To
                 </Text>
                 {group.address ? (

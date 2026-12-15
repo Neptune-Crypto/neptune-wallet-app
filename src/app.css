@@ -67,6 +67,12 @@ body {
   overflow: hidden;
 }
 
+/* Bold inside running text, on the theme's weight scale. */
+b,
+strong {
+  font-weight: 620;
+}
+
 .main {
   background: var(--navbarbackground);
   height: 100vh;

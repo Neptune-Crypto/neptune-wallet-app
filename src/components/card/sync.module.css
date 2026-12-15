@@ -29,12 +29,12 @@
 
 .title {
   flex: 1;
-  font-weight: 600;
+  font-weight: 620;
 }
 
 .percent {
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 620;
 }
 
 .detail {

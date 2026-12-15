@@ -133,7 +133,7 @@
   color: var(--accent);
 }
 .stepTitle {
-  font-weight: 580;
+  font-weight: 560;
   line-height: 28px;
 }
 .step[data-state="todo"] .stepTitle {

@@ -23,7 +23,7 @@ export default function ContactAvatar({ name }: { name?: string }) {
   return (
     <span
       className="icon-disc"
-      style={{ ...TINTS[hash % TINTS.length], fontWeight: 640, fontSize: 13 }}
+      style={{ ...TINTS[hash % TINTS.length], fontWeight: 620, fontSize: 13 }}
     >
       {initials(name)}
     </span>
