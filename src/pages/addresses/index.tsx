@@ -286,7 +286,7 @@ export default function AddressesPage() {
 
   const qr_button = (item: AddressRecord) => {
     return (
-      <Tooltip label="Show QR code" withArrow position="top">
+      <Tooltip label="Show QR code" position="top">
         <ActionIcon
           size={22}
           aria-label="Show QR code"
@@ -519,7 +519,7 @@ export default function AddressesPage() {
                           <Tooltip
                             label={item.label}
                             disabled={!item.label}
-                            withArrow
+
                             position="top-start"
                           >
                             <UnstyledButton
@@ -528,7 +528,8 @@ export default function AddressesPage() {
                               style={{ minWidth: 0 }}
                             >
                               <Text
-                                fw={item.label ? 560 : undefined}
+                                fw={560}
+                                fz={item.label ? undefined : 13}
                                 c={item.label ? undefined : "var(--accent)"}
                                 truncate="end"
                               >
@@ -555,7 +556,7 @@ export default function AddressesPage() {
                             {item.last_received_timestamp !== null && (
                               <Tooltip
                                 label={formatExact(item.last_received_timestamp)}
-                                withArrow
+
                                 openDelay={300}
                               >
                                 <Text style={{ whiteSpace: "nowrap" }}>

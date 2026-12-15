@@ -15,7 +15,7 @@ export default function CopyedIcon({
   // to a checkmark: swapping would change its footprint and shift right-aligned
   // inline text (e.g. addresses in a confirm modal), and the toast already confirms it.
   return (
-    <Tooltip label={tooltipLable} withArrow>
+    <Tooltip label={tooltipLable}>
       {/* A real button so the copy action is keyboard-focusable and labelled. */}
       <ActionIcon
         variant="subtle"

@@ -33,7 +33,7 @@ function Part({ label, value, hint, lead }: PartProps) {
       <dt>
         <span className={classes.label}>{label}</span>
         {hint && (
-          <Tooltip label={hint} multiline w={250} withArrow position="top">
+          <Tooltip label={hint} multiline w={280} position="top">
             <IconInfoCircle size={14} color="var(--ink-3)" style={{ cursor: "help" }} />
           </Tooltip>
         )}
@@ -61,7 +61,7 @@ export default function BalanceCard() {
     // A refresh, after an account switch for example, dims the figures in place.
     <div className={classes.cards} data-loading={loading || undefined}>
       <div className={classes.total}>
-        <Tooltip label={hidden ? "Show amounts" : "Hide amounts"} withArrow position="left">
+        <Tooltip label={hidden ? "Show amounts" : "Hide amounts"} position="left">
           <button
             type="button"
             className={classes.eye}

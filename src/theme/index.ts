@@ -173,6 +173,11 @@ const theme = createTheme({
         item: { borderRadius: 8, fontWeight: 560 },
       },
     },
+    Tooltip: {
+      defaultProps: {
+        withArrow: true,
+      },
+    },
     Text: {
       styles: () => ({
         root: {

@@ -27,7 +27,7 @@ import { useNavigate } from "react-router-dom";
 
 function DayCell({ timestamp }: { timestamp: number }) {
   return (
-    <Tooltip label={formatExact(timestamp)} withArrow openDelay={300}>
+    <Tooltip label={formatExact(timestamp)} openDelay={300}>
       <Text span>{formatDay(timestamp)}</Text>
     </Tooltip>
   );
@@ -172,7 +172,6 @@ export default function NewUtxoTable() {
             <Flex direction={"row"} align={"center"} gap={8}>
               <Text c="var(--ink-2)">Sort by</Text>
               <SegmentedControl
-                size="xs"
                 aria-label="Sort by"
                 data={["Amount", "Date"]}
                 value={sortType}
@@ -217,8 +216,8 @@ export default function NewUtxoTable() {
                       <Tooltip
                         label="Time-locked coins can't be spent or selected until this date has passed."
                         multiline
-                        w={240}
-                        withArrow
+                        w={280}
+
                         position="top"
                       >
                         <IconInfoCircle size={14} color="var(--ink-3)" style={{ cursor: "help" }} />

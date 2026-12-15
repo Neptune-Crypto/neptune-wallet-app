@@ -29,6 +29,7 @@ export function AboutView() {
               <Anchor
                 component="button"
                 fz={13}
+                fw={560}
                 onClick={() => openUrl(`${SOURCE_URL}/releases/tag/v${version}`)}
               >
                 Release notes
@@ -54,7 +55,7 @@ export function AboutView() {
               {/* One-click install can't service every packaging (e.g. Linux
                   .deb/.rpm installs, which the updater cannot replace in
                   place), so always offer the releases page as a manual path. */}
-              <Anchor component="button" fz={13} onClick={() => openUrl(RELEASES_URL)}>
+              <Anchor component="button" fz={13} fw={560} onClick={() => openUrl(RELEASES_URL)}>
                 Download from the releases page
               </Anchor>
             </Flex>
@@ -71,7 +72,7 @@ export function AboutView() {
               <Button size="xs" variant="default" onClick={() => update.checkForUpdates()}>
                 Retry
               </Button>
-              <Anchor component="button" fz={13} onClick={() => openUrl(RELEASES_URL)}>
+              <Anchor component="button" fz={13} fw={560} onClick={() => openUrl(RELEASES_URL)}>
                 Download from the releases page
               </Anchor>
             </Flex>

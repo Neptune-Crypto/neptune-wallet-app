@@ -5,9 +5,11 @@ import {
 } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import DialogFooter from "@/components/dialog-footer";
+import Disclosure from "@/components/disclosure";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import MonoText from "@/components/mono-text";
+import Tag from "@/components/tag";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { WatchOnlyAddressRecord, WatchOnlyKeyType } from "@/utils/api/types";
@@ -22,7 +24,6 @@ import {
   Box,
   Button,
   Center,
-  Collapse,
   Flex,
   Loader,
   Menu,
@@ -33,12 +34,9 @@ import {
   Textarea,
   TextInput,
   Tooltip,
-  UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
-  IconChevronRight,
-  IconCircleCheck,
   IconDots,
   IconEye,
   IconInfoCircle,
@@ -70,7 +68,6 @@ export default function WatchOnlyPage() {
   const [addressInput, setAddressInput] = useState("");
   const [preimageInput, setPreimageInput] = useState("");
   const [nameInput, setNameInput] = useState("");
-  const [showPreimage, setShowPreimage] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const trimmedKey = addressInput.trim();
@@ -120,7 +117,6 @@ export default function WatchOnlyPage() {
     setAddressInput("");
     setPreimageInput("");
     setNameInput("");
-    setShowPreimage(false);
     closeModal();
   };
 
@@ -193,46 +189,28 @@ export default function WatchOnlyPage() {
             }}
           />
           {keyType && (
-            <Flex align="center" gap={6} mt={6} c="var(--color-positive)">
-              <IconCircleCheck size={15} />
-              <Text fz={13} c="var(--ink-2)">
-                {keyType === "EcHybrid"
-                  ? "EC hybrid viewing key. It is checked when you add it."
-                  : "Viewing address recognised"}
-              </Text>
+            <Flex align="center" gap={8} mt={6}>
+              <Tag tone="positive">
+                {keyType === "EcHybrid" ? "EC hybrid viewing key" : "Viewing address"}
+              </Tag>
+              {keyType === "EcHybrid" && (
+                <Text fz={13} c="var(--ink-2)">
+                  It is checked when you add it.
+                </Text>
+              )}
             </Flex>
           )}
         </Box>
-        <Box>
-          <UnstyledButton
-            onClick={() => setShowPreimage((shown) => !shown)}
-            aria-expanded={showPreimage}
-            c="var(--accent)"
-            fw={560}
-            fz={13}
-            style={{ display: "flex", alignItems: "center", gap: 6 }}
-          >
-            <IconChevronRight
-              size={15}
-              style={{
-                transform: showPreimage ? "rotate(90deg)" : "none",
-                transition: "transform 0.15s ease",
-              }}
-            />
-            Also track spending (optional)
-          </UnstyledButton>
-          <Collapse in={showPreimage}>
-            <TextInput
-              mt={10}
-              label="Receiver preimage"
-              value={preimageInput}
-              onChange={(event) => setPreimageInput(event.currentTarget.value)}
-              placeholder="Hex digest"
-              description="With the viewing key alone you see the total received. With the receiver preimage the wallet also sees spends, and can show a balance."
-              inputWrapperOrder={["label", "input", "description", "error"]}
-            />
-          </Collapse>
-        </Box>
+        <Disclosure label="Also track spending (optional)">
+          <TextInput
+            mt={10}
+            label="Receiver preimage"
+            value={preimageInput}
+            onChange={(event) => setPreimageInput(event.currentTarget.value)}
+            placeholder="Hex digest"
+            description="With the viewing key alone you see the total received. With the receiver preimage the wallet also sees spends, and can show a balance."
+          />
+        </Disclosure>
         <div className="note">
           <IconInfoCircle size={18} />
           <span>
@@ -327,7 +305,7 @@ export default function WatchOnlyPage() {
                       <Amount value={item.total_received} fw={620} />
                     </Table.Td>
                     <Table.Td ta="right">
-                      <Tooltip label={balanceTooltip} withArrow position="top" multiline maw={320}>
+                      <Tooltip label={balanceTooltip} position="top" multiline w={280}>
                         <Box>
                           {item.tracks_balance ? (
                             <Amount value={item.balance} fw={620} />

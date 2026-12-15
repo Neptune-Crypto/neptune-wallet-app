@@ -175,7 +175,11 @@ export default function ExecutionCard() {
         {executions.map((item) => (
           <div key={item.txid} className={classes.pendingItem}>
             <Flex direction="row" justify="space-between" align="center" gap={12}>
-              <Tooltip label={formatExact(item.timestamp)} withArrow disabled={!item.timestamp}>
+              <Tooltip
+                label={formatExact(item.timestamp)}
+                openDelay={300}
+                disabled={!item.timestamp}
+              >
                 <Text fw={560}>{describe(item)}</Text>
               </Tooltip>
               <Button

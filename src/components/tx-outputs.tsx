@@ -27,7 +27,7 @@ function OutputCommitment({ commitment, amount }: { commitment: string; amount?:
         </Text>
       )}
       <MonoText value={commitment} copy={false} c="dimmed" chars={8} />
-      <Tooltip label="View on explorer" withArrow>
+      <Tooltip label="View on explorer">
         <ActionIcon
           size={22}
           aria-label="View output on block explorer"

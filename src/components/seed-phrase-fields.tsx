@@ -36,7 +36,7 @@ function HintedLabel({ label, hint }: { label: string; hint: ReactNode }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
       {label}
-      <Tooltip label={hint} multiline w={280} withArrow position="top">
+      <Tooltip label={hint} multiline w={280} position="top">
         <IconInfoCircle size={14} color="var(--ink-3)" style={{ cursor: "help" }} />
       </Tooltip>
     </span>

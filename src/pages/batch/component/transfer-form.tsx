@@ -64,7 +64,7 @@ export default function TransferForm(props: Props) {
         }}
       />
       {settled ? (
-        <Tooltip label="Change the address" withArrow openDelay={500}>
+        <Tooltip label="Change the address" openDelay={500}>
           <UnstyledButton className={classes.resolved} onClick={() => setEditingAddress(true)}>
             <ContactAvatar name={recipientName} />
             <Box style={{ minWidth: 0 }}>
@@ -91,7 +91,7 @@ export default function TransferForm(props: Props) {
           error={addressError}
           rightSectionPointerEvents="all"
           rightSection={
-            <Tooltip label="Choose a contact" withArrow>
+            <Tooltip label="Choose a contact">
               <ActionIcon
                 aria-label="Choose a contact"
                 // Keeps the field from losing focus first, which would swap it
@@ -135,7 +135,7 @@ export default function TransferForm(props: Props) {
         rightSectionWidth={92}
       />
       {showRemove && (
-        <Tooltip label="Remove recipient" withArrow>
+        <Tooltip label="Remove recipient">
           <ActionIcon
             size="lg"
             aria-label="Remove recipient"
