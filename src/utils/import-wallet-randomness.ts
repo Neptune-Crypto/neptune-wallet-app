@@ -1,6 +1,7 @@
 import { importIncomingRandomness } from "@/commands/wallet";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readTextFile } from "@tauri-apps/plugin-fs";
+import { amountsHidden } from "./hide-amounts";
 import { notify } from "./notify";
 
 export interface IncomingUtxoRecoveryData {
@@ -45,8 +46,9 @@ export async function handleImportRandomness(): Promise<void> {
 
     if (recoveredAmount > 0) {
       // Success Notification (Positive Amount)
+      const recovered = amountsHidden() ? "" : ` Recovered amount: ${recoveredAmountStr} NPT.`;
       notify.success(
-        `Successfully imported ${parsedData.length} records. Recovered amount: ${recoveredAmountStr} NPT.`,
+        `Successfully imported ${parsedData.length} records.${recovered}`,
         "Import successful"
       );
     } else {

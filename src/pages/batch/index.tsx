@@ -53,6 +53,7 @@ import {
 } from "@/store/wallet/wallet-slice.ts";
 import { bigNumberMinus, bigNumberPlusToString } from "@/utils/common";
 import { formatAmount } from "@/utils/format";
+import { useHideAmounts } from "@/utils/hide-amounts";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { notify } from "@/utils/notify";
 import { useLocation } from "react-router-dom";
@@ -70,6 +71,7 @@ const CUSTOM_FEE = "custom";
 
 export default function BatchTranferPage() {
   const { serverUrl } = useSettingActionData();
+  const [amountsHidden] = useHideAmounts();
   const loading = usePendingExecution();
   const dispatch = useAppDispatch();
   const sendStatus = useSendState();
@@ -316,19 +318,19 @@ export default function BatchTranferPage() {
                   </Text>
                   <MonoText value={item.toAddress} copyLabel="Copy address" c="var(--ink-2)" />
                 </Box>
-                <Amount value={item.amount} fw={600} />
+                <Amount value={item.amount} shown fw={600} />
               </Flex>
             );
           })}
           <Box style={{ borderTop: "1px solid var(--line)" }} mt={6} pt={6}>
             <div className="kv">
               <Text c="var(--ink-2)">Network fee</Text>
-              <Amount value={fee} />
+              <Amount value={fee} shown />
             </div>
             <div className="kv">
               <Text fw={620}>Total</Text>
               <Text fz={18} fw={680}>
-                <Amount value={grandTotal} unit />
+                <Amount value={grandTotal} unit shown />
               </Text>
             </div>
           </Box>
@@ -495,14 +497,16 @@ export default function BatchTranferPage() {
   const leftAfter = bigNumberMinus(spendCeiling, totalWithFee);
   const feeChoice =
     !customFee && FEE_PRESETS.some((preset) => preset.value === fee) ? fee : CUSTOM_FEE;
+  // The limit is a balance, so the sentence leaves it out while amounts are hidden.
+  const limit = (value: string) => (amountsHidden ? "" : ` (${formatAmount(value)} NPT)`);
   const sendDisabledReason = syncing
     ? "Sending resumes when the wallet has caught up with the network."
     : overBalance
       ? selectionKnown
-        ? `Amounts plus fee exceed the value of the selected coins (${formatAmount(spendCeiling)} NPT).`
-        : `Amounts plus fee exceed what can be spent right now (${formatAmount(spendableBalance)} NPT).` +
+        ? `Amounts plus fee exceed the value of the selected coins${limit(spendCeiling)}.`
+        : `Amounts plus fee exceed what can be spent right now${limit(spendableBalance)}.` +
           (hasPendingChange
-            ? ` ${formatAmount(pendingChange)} NPT is awaiting confirmation and can be spent once your pending transaction confirms.`
+            ? ` ${amountsHidden ? "Some coins are" : `${formatAmount(pendingChange)} NPT is`} awaiting confirmation and can be spent once your pending transaction confirms.`
             : "")
       : undefined;
 
@@ -530,11 +534,11 @@ export default function BatchTranferPage() {
       </div>
       <div className="kv">
         <Text c="var(--ink-2)">Amount</Text>
-        <Amount value={sending ? sentAmount(sending.recipients) : totalOut} />
+        <Amount value={sending ? sentAmount(sending.recipients) : totalOut} shown />
       </div>
       <div className="kv">
         <Text c="var(--ink-2)">Network fee</Text>
-        <Amount value={sending ? sending.fee : feeInvalid ? "0" : fee} />
+        <Amount value={sending ? sending.fee : feeInvalid ? "0" : fee} shown />
       </div>
       <Box style={{ borderTop: "1px solid var(--line)" }} mt={6} pt={6}>
         <div className="kv">
@@ -547,6 +551,7 @@ export default function BatchTranferPage() {
                   : totalWithFee
               }
               unit
+              shown
             />
           </Text>
         </div>
@@ -760,7 +765,7 @@ export default function BatchTranferPage() {
             <Flex align="baseline" gap={10}>
               <Text fw={620}>Total</Text>
               <Text fz={18} fw={680} c={overBalance ? "var(--color-negative)" : undefined}>
-                <Amount value={totalWithFee} unit />
+                <Amount value={totalWithFee} unit shown />
               </Text>
             </Flex>
             {sendDisabledReason ? (
@@ -769,7 +774,7 @@ export default function BatchTranferPage() {
               </Text>
             ) : (
               <Text fz={13} c="var(--ink-2)">
-                Includes the <Amount value={feeInvalid ? "0" : fee} /> fee
+                Includes the <Amount value={feeInvalid ? "0" : fee} shown /> fee
                 {hasAnyAmount && (
                   <>
                     {" · "}

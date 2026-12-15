@@ -15,7 +15,8 @@ import { MerageHistory } from "@/store/types";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { bigNumberPlusToString } from "@/utils/common";
 import { describeRecipients } from "@/utils/contact-name";
-import { formatAmount, formatDayHeading, formatDuration, formatTime } from "@/utils/format";
+import { formatDayHeading, formatDuration, formatTime } from "@/utils/format";
+import { useAmountText } from "@/utils/hide-amounts";
 import { useNow } from "@/utils/use-now";
 import { Box, LoadingOverlay, Text } from "@mantine/core";
 import {
@@ -70,6 +71,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
   const latestBlock = useLatestBlock();
   const syncedBlock = useSyncedBlock();
   const now = useNow(30_000);
+  const amountText = useAmountText();
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const [showDetail, setShowDetail] = useState(false);
 
@@ -116,7 +118,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
       const known = (item.batchOutput ?? []).length > 0;
       const facts = [
         item.timestamp ? `Sent ${formatDuration((now - item.timestamp) / 1000)} ago` : "",
-        item.fee ? `fee ${formatAmount(item.fee)}` : "",
+        item.fee ? `fee ${amountText(item.fee)}` : "",
       ].filter(Boolean);
       rows.push(
         <button
@@ -163,7 +165,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
     const facts = [
       formatTime(history.timestamp),
       `block ${history.height.toLocaleString("en-US")}`,
-      history.fee ? `fee ${formatAmount(history.fee)}` : "",
+      history.fee ? `fee ${amountText(history.fee)}` : "",
       incoming && history.utxos.length > 1 ? `${history.utxos.length} coins` : "",
     ].filter(Boolean);
     rows.push(

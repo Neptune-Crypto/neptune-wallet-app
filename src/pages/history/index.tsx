@@ -1,5 +1,6 @@
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import { useActivityPerDay } from "@/store/history/hooks";
+import { useHideAmounts } from "@/utils/hide-amounts";
 import { BarChart, ChartTooltip } from "@mantine/charts";
 import { Box, Button, Group, ScrollArea, SegmentedControl, Tabs, Text } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
@@ -39,6 +40,7 @@ export default function HistoryPage() {
     getInitialValueInEffect: false,
   });
   const perDay = useActivityPerDay();
+  const [amountsHidden] = useHideAmounts();
 
   // Series order is bottom-to-top of the stack: Sent on the bottom, Received on top.
   const series = [
@@ -101,7 +103,11 @@ export default function HistoryPage() {
                     {historyType !== "Received" && <LegendKey color={SENT_COLOR} label="Sent" />}
                   </Group>
                 </Group>
-                {perDay && perDay.length > 0 ? (
+                {amountsHidden ? (
+                  <Text c="var(--ink-2)" py={14}>
+                    The chart is not shown while amounts are hidden.
+                  </Text>
+                ) : perDay && perDay.length > 0 ? (
                   <BarChart
                     h={200}
                     data={perDay}

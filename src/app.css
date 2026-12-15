@@ -144,6 +144,9 @@ body {
 .amount[data-incoming] {
   color: var(--color-positive);
 }
+.amount[data-hidden] {
+  letter-spacing: 0.08em;
+}
 
 .tag {
   display: inline-flex;

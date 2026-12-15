@@ -1,8 +1,9 @@
 import Amount from "@/components/amount";
 import { useBalanceData, useLoadingBalance } from "@/store/wallet/hooks";
 import { balanceParts } from "@/utils/balance";
+import { useHideAmounts } from "@/utils/hide-amounts";
 import { Tooltip } from "@mantine/core";
-import { IconInfoCircle } from "@tabler/icons-react";
+import { IconEye, IconEyeOff, IconInfoCircle } from "@tabler/icons-react";
 import BigNumber from "bignumber.js";
 import classes from "./balanceCard.module.css";
 
@@ -16,11 +17,13 @@ interface PartProps {
 
 function Part({ label, value, hint, lead }: PartProps) {
   const zero = new BigNumber(value).isZero();
+  const [hidden] = useHideAmounts();
   return (
     <div
       className={classes.part}
       data-lead={lead || undefined}
-      data-zero={(zero && !lead) || undefined}
+      // A dimmed line would tell a hidden zero from a hidden figure.
+      data-zero={(zero && !lead && !hidden) || undefined}
     >
       <dt>
         <span className={classes.label}>{label}</span>
@@ -42,11 +45,23 @@ function Part({ label, value, hint, lead }: PartProps) {
 export default function BalanceCard() {
   const loading = useLoadingBalance();
   const { total, available, awaiting, locked } = balanceParts(useBalanceData());
+  const [hidden, setHidden] = useHideAmounts();
 
   return (
     // A refresh, after an account switch for example, dims the figures in place.
     <div className={classes.cards} data-loading={loading || undefined}>
       <div className={classes.total}>
+        <Tooltip label={hidden ? "Show amounts" : "Hide amounts"} withArrow position="left">
+          <button
+            type="button"
+            className={classes.eye}
+            aria-label="Hide amounts"
+            aria-pressed={hidden}
+            onClick={() => setHidden(!hidden)}
+          >
+            {hidden ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+          </button>
+        </Tooltip>
         <span className={classes.totalLabel}>Total balance</span>
         <span className={classes.figure}>
           <Amount value={total} unit />

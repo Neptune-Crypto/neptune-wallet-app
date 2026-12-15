@@ -9,6 +9,7 @@ import { Wallet } from "@/store/types";
 import { useCurrentWalledId, useLoadingWallets, useWallets } from "@/store/wallet/hooks";
 import { queryWallets } from "@/store/wallet/wallet-slice";
 import { formatAmount } from "@/utils/format";
+import { useHideAmounts } from "@/utils/hide-amounts";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
@@ -157,6 +158,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
   const hasFunds = /[1-9]/.test(wallet.balance || "");
   const shown = formatAmount(wallet.balance);
   const shownAmount = hasFunds && shown === "0.0000" ? "less than 0.0001" : shown;
+  const [amountsHidden] = useHideAmounts();
   return (
     <Flex direction={"column"} gap={16}>
       <Text size="sm">
@@ -167,7 +169,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
         <Flex align="center" gap={6}>
           <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />
           <Text size="sm" c="#c2410c" fw={600}>
-            This account holds {shownAmount} NPT.
+            {amountsHidden ? "This account holds funds." : `This account holds ${shownAmount} NPT.`}
           </Text>
         </Flex>
       ) : (

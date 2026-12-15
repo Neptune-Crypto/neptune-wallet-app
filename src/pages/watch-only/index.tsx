@@ -11,7 +11,8 @@ import MonoText from "@/components/mono-text";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { WatchOnlyAddressRecord, WatchOnlyKeyType } from "@/utils/api/types";
-import { formatAmount, formatExact } from "@/utils/format";
+import { formatExact } from "@/utils/format";
+import { useAmountText } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
 import { addressTypeLabel } from "@/utils/use-address-types";
 import { useAddressValidation } from "@/utils/use-address-validation";
@@ -53,6 +54,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const EC_HYBRID_KEY_PREFIX = "nechvk";
 
 export default function WatchOnlyPage() {
+  const amountText = useAmountText();
   // Watch-only entries are account-scoped, so refetch whenever the active
   // account changes (mirrors the Receive page).
   const currentWalletID = useCurrentWalledId();
@@ -294,11 +296,11 @@ export default function WatchOnlyPage() {
                 // cannot have been spent, so the lock shows.
                 const hasLocked = item.next_release_date != null;
                 const lockedUntil = hasLocked
-                  ? `${formatAmount(item.locked)} NPT locked until ${formatExact(item.next_release_date!)}`
+                  ? `${amountText(item.locked)} NPT locked until ${formatExact(item.next_release_date!)}`
                   : "";
                 const balanceTooltip = item.tracks_balance
                   ? hasLocked
-                    ? `Available ${formatAmount(item.available)} NPT. ${lockedUntil}`
+                    ? `Available ${amountText(item.available)} NPT. ${lockedUntil}`
                     : "Spends are tracked with the receiver preimage"
                   : hasLocked
                     ? `${lockedUntil}. Add the receiver preimage to track spends and see a balance`
@@ -338,7 +340,7 @@ export default function WatchOnlyPage() {
                             <Flex align="center" justify="flex-end" gap={4} c="var(--ink-2)">
                               <IconLock size={12} className="wide-only" />
                               <Text fz={13} c="var(--ink-2)" style={{ whiteSpace: "nowrap" }}>
-                                {formatAmount(item.locked)} locked
+                                {amountText(item.locked)} locked
                               </Text>
                             </Flex>
                           )}

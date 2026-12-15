@@ -55,7 +55,7 @@ export default function SendProgress({
         <Loader size={22} />
         <div>
           <Text fz={17} fw={650}>
-            Sending <Amount value={amount} unit /> to {count}{" "}
+            Sending <Amount value={amount} unit shown /> to {count}{" "}
             {count === 1 ? "recipient" : "recipients"}
           </Text>
           <Text fz={13} c="var(--ink-2)">
