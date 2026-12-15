@@ -50,7 +50,7 @@ export default function SendProgress({
   const count = sending.recipients.length;
 
   return (
-    <div className="panel" style={{ padding: "22px 24px" }}>
+    <div className="panel" style={{ padding: "18px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
         <Loader size={22} />
         <div>

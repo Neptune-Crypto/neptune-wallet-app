@@ -486,7 +486,6 @@ export default function AddressesPage() {
                 w="100%"
                 // Fits the smallest window without scrolling sideways.
                 miw={560}
-                horizontalSpacing={12}
                 styles={{ th: { whiteSpace: "nowrap" } }}
               >
                 <Table.Thead>
