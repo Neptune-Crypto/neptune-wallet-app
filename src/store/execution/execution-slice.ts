@@ -15,6 +15,7 @@ const initialState: ExecutionState = {
   executionAddressId: -1,
   send_state: "",
   executionPending: false,
+  sending: null,
   requesetSendTransactionResponse: {
     transaction: null,
     message: "",
@@ -50,11 +51,18 @@ const executionSlice = createSlice({
       state.executionData = action.payload.data;
       state.executionAddressId = action.meta.arg.addressId;
     });
-    builder.addCase(requestSedExecutionTransaction.pending, (state) => {
+    builder.addCase(requestSedExecutionTransaction.pending, (state, action) => {
       state.executionPending = true;
+      state.sending = {
+        startedAt: Date.now(),
+        walletId: action.meta.arg.currentWalletID,
+        recipients: action.meta.arg.sendInputs,
+        fee: action.meta.arg.param.fee,
+      };
     });
     builder.addCase(requestSedExecutionTransaction.rejected, (state) => {
       state.executionPending = false;
+      state.sending = null;
     });
     builder.addCase(requestSedExecutionTransaction.fulfilled, (state, action) => {
       state.requesetSendTransactionResponse = action.payload.data;
@@ -62,6 +70,7 @@ const executionSlice = createSlice({
       state.executionAddressId = action.meta.arg.currentWalletID;
       state.send_state = "";
       state.executionPending = false;
+      state.sending = null;
     });
   },
 });

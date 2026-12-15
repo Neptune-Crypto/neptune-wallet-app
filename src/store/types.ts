@@ -190,6 +190,13 @@ export interface SyncingData {
   updated_to_tip: boolean;
 }
 
+export interface SendInFlight {
+  startedAt: number;
+  walletId: number;
+  recipients: SendInputItem[];
+  fee: string;
+}
+
 export interface ExecutionState {
   loadingExecution: boolean;
   executionData: ExecutionHistory[];
@@ -199,6 +206,9 @@ export interface ExecutionState {
   executionAddressId: number;
   send_state: string;
   executionPending: boolean;
+  // The send in flight, kept here so its progress survives leaving the Send
+  // page and the sidebar can show it.
+  sending: SendInFlight | null;
   requesetSendTransactionResponse: {
     transaction: SendTransactionResponse | null;
     message: string;

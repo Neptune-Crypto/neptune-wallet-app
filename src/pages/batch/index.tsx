@@ -1,5 +1,6 @@
 import { AddressValidation, validateAddress } from "@/commands/wallet";
-import AccountContextLabel from "@/components/account-context-label";
+import Amount from "@/components/amount";
+import ContactAvatar from "@/components/contact-avatar";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader.tsx";
 import MonoText from "@/components/mono-text";
 import TransferForm from "@/pages/batch/component/transfer-form.tsx";
@@ -13,6 +14,7 @@ import {
   usePendingExecution,
   useRequesetSendTransactionResponse,
   useSendState,
+  useSending,
 } from "@/store/execution/hooks.ts";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { useSettingActionData } from "@/store/settings/hooks.ts";
@@ -29,20 +31,19 @@ import { contactDisplayName } from "@/utils/contact-name";
 import {
   Box,
   Button,
-  Divider,
   Flex,
   HoverCard,
   List,
-  NumberFormatter,
   NumberInput,
   ScrollArea,
+  SegmentedControl,
   Stack,
   Text,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { modals } from "@mantine/modals";
-import { IconAlertTriangle, IconPlus } from "@tabler/icons-react";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { IconAlertTriangle, IconArrowUpRight, IconPlus, IconShieldLock } from "@tabler/icons-react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   queryCurrentWalletID,
@@ -50,17 +51,28 @@ import {
   queryWallets,
 } from "@/store/wallet/wallet-slice.ts";
 import { bigNumberMinus, bigNumberPlusToString } from "@/utils/common";
+import { formatAmount } from "@/utils/format";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { notify } from "@/utils/notify";
 import { useLocation } from "react-router-dom";
 import ExecutionCard from "./component/execution-card";
 import SendProgress from "./component/send-progress";
+import classes from "./component/send.module.css";
+
+const DEFAULT_FEE = "0.5";
+const FEE_PRESETS = [
+  { value: "0.1", label: "Low · 0.1" },
+  { value: DEFAULT_FEE, label: "Normal · 0.5" },
+  { value: "1", label: "High · 1" },
+];
+const CUSTOM_FEE = "custom";
 
 export default function BatchTranferPage() {
   const { serverUrl } = useSettingActionData();
   const loading = usePendingExecution();
   const dispatch = useAppDispatch();
   const sendStatus = useSendState();
+  const sending = useSending();
   const location = useLocation();
   const [sendInputs, setSendInputs] = useState([
     {
@@ -69,12 +81,16 @@ export default function BatchTranferPage() {
       amount: "",
     },
   ] as SendInputItem[]);
-  const [fee, setFee] = useState<string>("0.5");
+  const [fee, setFee] = useState<string>(DEFAULT_FEE);
+  const [customFee, setCustomFee] = useState(false);
 
   const latestBlock = useLatestBlock();
   const currentWalletID = useCurrentWalledId();
   const wallets = useWallets();
-  const currentAccountName = wallets.find((w) => w.id === currentWalletID)?.name;
+  // A send in flight keeps the account it started from, whatever is active now.
+  const currentAccountName = wallets.find(
+    (w) => w.id === (sending ? sending.walletId : currentWalletID)
+  )?.name;
   const currentAddress = useCurrentAddress();
   const syncedBlock = useSyncedBlock();
   const requesTransactionResponse = useRequesetSendTransactionResponse();
@@ -91,7 +107,15 @@ export default function BatchTranferPage() {
     dispatch(queryWalletBalance({ serverUrl }));
   }, [serverUrl]);
   useEffect(() => {
-    if (location.state) {
+    const recipient = (location.state as { recipient?: string } | null)?.recipient;
+    if (recipient) {
+      // From a contact's Send shortcut: fills an empty form, never replaces input.
+      setSendInputs((prev) =>
+        prev.length === 1 && prev[0].toAddress === ""
+          ? [{ ...prev[0], toAddress: recipient }]
+          : prev
+      );
+    } else if (Array.isArray(location.state)) {
       // The selected UTXOs (id + amount) travel through navigation, so this page
       // has their values directly — no cross-page store lookup and no id
       // string/number mismatch (UtxoItem.id is a string; the input field is i64).
@@ -273,77 +297,48 @@ export default function BatchTranferPage() {
     const grandTotal = bigNumberPlusToString(totalOut, fee.toString() || "0");
 
     modals.openConfirmModal({
-      title: "Confirm transaction",
-      centered: true,
-      size: "lg",
-      styles: {
-        header: { paddingBottom: 8 },
-        body: { paddingTop: 8 },
-      },
+      title: "Review transaction",
+      size: 480,
       children: (
-        <Stack gap={12}>
-          <Flex align="center" gap={6}>
-            <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />
-            {/* No stock Mantine orange clears WCAG AA at 12px on white (orange.8
-                ~3.6:1, orange.9 ~4.3:1 vs the required 4.5). This deeper warm tone
-                is ~5.2:1 and still reads as a warning; the icon stays orange-6. */}
-            <Text size="xs" c="#c2410c" fw={500}>
-              This action is irreversible.
-            </Text>
-          </Flex>
-          <Box
-            style={{
-              display: "grid",
-              gridTemplateColumns: "auto 1fr",
-              columnGap: 16,
-              rowGap: 8,
-              alignItems: "center",
-            }}
-          >
-            {sendInputs.map((item, index) => (
-              <Fragment key={index}>
-                {index > 0 && <Divider style={{ gridColumn: "1 / -1" }} variant="dashed" />}
-                <Text size="sm" c="dimmed">
-                  {sendInputs.length > 1 ? `Address ${index + 1}` : "Address"}
-                </Text>
-                {/* Known recipient: lead with the contact/account name (the thing a
-                    human actually verifies) and dim the address to supporting detail. */}
-                {contactDisplayName(contacts, item.toAddress) ? (
-                  <Flex direction="column" align="flex-end">
-                    <Text size="sm" fw={600}>
-                      {contactDisplayName(contacts, item.toAddress)}
-                    </Text>
-                    <MonoText value={item.toAddress} copy={false} fz="xs" c="dimmed" ta="right" />
-                  </Flex>
-                ) : (
-                  <MonoText value={item.toAddress} copy={false} fz="sm" ta="right" />
-                )}
-                <Text size="sm" c="dimmed">
-                  Amount
-                </Text>
-                <Text size="sm" ta="right" fw={600}>
-                  {item.amount} NPT
-                </Text>
-              </Fragment>
-            ))}
-            <Divider style={{ gridColumn: "1 / -1" }} />
-            <Text size="sm" c="dimmed">
-              Fee
-            </Text>
-            <Text size="sm" ta="right">
-              {fee} NPT
-            </Text>
-            <Text size="sm" c="dimmed">
-              Total (amount + fee)
-            </Text>
-            <Text size="sm" ta="right" fw={700}>
-              {grandTotal} NPT
-            </Text>
+        <Box>
+          <Text fz={13} c="var(--ink-2)" mb={2}>
+            From {currentAccountName}
+          </Text>
+          {sendInputs.map((item, index) => {
+            const name = contactDisplayName(contacts, item.toAddress);
+            return (
+              <Flex key={index} direction="row" align="center" gap={12} py={9}>
+                <ContactAvatar name={name} />
+                <Box style={{ flex: 1, minWidth: 0 }}>
+                  <Text fw={560} c={name ? undefined : "var(--ink-2)"}>
+                    {name ?? "Not in your contacts"}
+                  </Text>
+                  <MonoText value={item.toAddress} copyLabel="Copy address" c="var(--ink-2)" />
+                </Box>
+                <Amount value={item.amount} fw={600} />
+              </Flex>
+            );
+          })}
+          <Box style={{ borderTop: "1px solid var(--line)" }} mt={6} pt={6}>
+            <div className="kv">
+              <Text c="var(--ink-2)">Network fee</Text>
+              <Amount value={fee} />
+            </div>
+            <div className="kv">
+              <Text fw={620}>Total</Text>
+              <Text fz={18} fw={680}>
+                <Amount value={grandTotal} unit />
+              </Text>
+            </div>
           </Box>
-        </Stack>
+          <div className="note" data-tone="warning" style={{ marginTop: 8 }}>
+            <IconAlertTriangle size={18} />
+            <span>A sent transaction cannot be recalled. Check each address first.</span>
+          </div>
+        </Box>
       ),
-      labels: { confirm: "Confirm & send", cancel: "Cancel" },
-      confirmProps: { color: "green" },
+      labels: { confirm: `Send ${formatAmount(grandTotal)} NPT`, cancel: "Back" },
+      confirmProps: { leftSection: <IconArrowUpRight size={17} /> },
       onConfirm: () => sendTransaction(),
     });
   }
@@ -433,7 +428,6 @@ export default function BatchTranferPage() {
   function promptLustration(pinnedInputs: number[]) {
     modals.openConfirmModal({
       title: "Reveal older coins to spend them?",
-      centered: true,
       children: (
         <Stack gap={12}>
           <Text size="sm">
@@ -455,13 +449,17 @@ export default function BatchTranferPage() {
           </List>
         </Stack>
       ),
-      labels: { confirm: "Reveal & send", cancel: "Cancel" },
-      confirmProps: { color: "green" },
+      labels: { confirm: "Reveal and send", cancel: "Cancel" },
       onConfirm: () => broadcast(pinnedInputs, true),
     });
   }
 
+  // The last response stays in the store, so reopening the page would handle
+  // it again and wipe a coin selection carried in by navigation.
+  const handledResponse = useRef(requesTransactionResponse);
   useEffect(() => {
+    if (handledResponse.current === requesTransactionResponse) return;
+    handledResponse.current = requesTransactionResponse;
     handleRequesTransactionResponse();
   }, [requesTransactionResponse]);
   function handleRequesTransactionResponse() {
@@ -484,249 +482,286 @@ export default function BatchTranferPage() {
         amount: "",
       },
     ] as SendInputItem[]);
-    setFee("0.5");
+    setFee(DEFAULT_FEE);
+    setCustomFee(false);
     setSelectedInputs([]);
-    // Hide the progress panel: the backend's last status would otherwise linger
-    // indefinitely (nothing else ever clears it). The success toast and the
-    // Pending transactions section take over from here.
+    setSelectedAmount("");
+    // The backend's last status would otherwise linger: nothing else clears it.
     dispatch(updateSendState(""));
   }
+
+  const syncing = syncedBlock != 0 && syncedBlock < latestBlock;
+  const leftAfter = bigNumberMinus(spendCeiling, totalWithFee);
+  const feeChoice =
+    !customFee && FEE_PRESETS.some((preset) => preset.value === fee) ? fee : CUSTOM_FEE;
+  const sendDisabledReason = syncing
+    ? "Sending resumes when the wallet has caught up with the network."
+    : overBalance
+      ? selectionKnown
+        ? `Amounts plus fee exceed the value of the selected coins (${formatAmount(spendCeiling)} NPT).`
+        : `Amounts plus fee exceed what can be spent right now (${formatAmount(spendableBalance)} NPT).` +
+          (hasPendingChange
+            ? ` ${formatAmount(pendingChange)} NPT is awaiting confirmation and can be spent once your pending transaction confirms.`
+            : "")
+      : undefined;
+
+  const summaryCard = (
+    <div className={`panel ${classes.summary}`}>
+      <Text fw={620} mb={8}>
+        Summary
+      </Text>
+      <div className="kv">
+        <Text c="var(--ink-2)">From</Text>
+        <Text fw={560} truncate>
+          {currentAccountName}
+        </Text>
+      </div>
+      <div className="kv">
+        <Text c="var(--ink-2)">Amount</Text>
+        <Amount value={sending ? sentAmount(sending.recipients) : totalOut} />
+      </div>
+      <div className="kv">
+        <Text c="var(--ink-2)">Network fee</Text>
+        <Amount value={sending ? sending.fee : feeInvalid ? "0" : fee} />
+      </div>
+      <Box style={{ borderTop: "1px solid var(--line)" }} mt={6} pt={6}>
+        <div className="kv">
+          <Text fw={620}>Total</Text>
+          <Text fz={18} fw={680} c={!sending && overBalance ? "var(--color-negative)" : undefined}>
+            <Amount
+              value={
+                sending
+                  ? bigNumberPlusToString(sentAmount(sending.recipients), sending.fee || "0")
+                  : totalWithFee
+              }
+              unit
+            />
+          </Text>
+        </div>
+        {!sending && hasAnyAmount && !overBalance && (
+          <div className="kv" style={{ paddingTop: 0 }}>
+            <Text fz={13} c="var(--ink-2)">
+              {selectionKnown ? "Left of the selected coins" : "Left to spend afterwards"}
+            </Text>
+            <Text fz={13} c="var(--ink-2)">
+              <Amount value={leftAfter} />
+            </Text>
+          </div>
+        )}
+      </Box>
+      {!sending && (
+        <>
+          <Button
+            fullWidth
+            size="md"
+            mt={12}
+            disabled={checkButtonDisabled() || preflighting}
+            loading={preflighting}
+            onClick={handleSendButtonClick}
+          >
+            Review and send
+          </Button>
+          {sendDisabledReason ? (
+            <Text fz={13} c="var(--color-negative)" mt={8}>
+              {sendDisabledReason}
+            </Text>
+          ) : (
+            <Flex direction="row" gap={6} justify="center" align="center" mt={8}>
+              <IconShieldLock size={15} color="var(--ink-3)" />
+              <Text fz={13} c="var(--ink-2)">
+                Proved privately on this device. This can take a minute or two.
+              </Text>
+            </Flex>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   return (
-    <WithTitlePageHeader title="Send">
+    <WithTitlePageHeader
+      title="Send"
+      buttons={
+        // The send ceiling, the same figure as Available on the Wallet page.
+        <Box ta="right">
+          <Text c="var(--ink-2)">
+            Available{" "}
+            <Text span fw={620} c="var(--ink)">
+              <Amount value={spendableBalance} unit />
+            </Text>
+          </Text>
+          {hasPendingChange && (
+            <Text fz={13} c="var(--ink-2)">
+              <Amount value={pendingChange} /> awaiting confirmation
+            </Text>
+          )}
+        </Box>
+      }
+    >
       <ScrollArea
         type="auto"
         scrollbarSize={8}
         style={{ flex: 1, minHeight: 0, marginLeft: -24, marginRight: -24 }}
         styles={{ viewport: { paddingLeft: 24, paddingRight: 24 } }}
       >
-        <Stack gap="md">
-          <Flex direction={"row"} justify={"space-between"} align={"center"} wrap={"wrap"} gap={8}>
-            <Flex direction={"row"} gap={8} align={"center"}>
-              <AccountContextLabel label="Sending from" name={currentAccountName} />
-              {selectedInputs && selectedInputs.length > 0 && (
-                <Flex direction={"row"} gap={8} align={"center"}>
-                  <Text
-                    size="sm"
-                    c="dimmed"
-                  >{`Selected ${selectedInputs.length} UTXOs amount:`}</Text>
-                  <HoverCard width={320} shadow="md" withArrow openDelay={200} closeDelay={400}>
-                    <HoverCard.Target>
-                      <Text
-                        size="sm"
-                        fw={600}
-                        c="var(--color-positive)"
-                        style={{
-                          wordWrap: "break-word",
-                          overflowWrap: "break-word",
-                        }}
-                      >
-                        {selectedAmount}{" "}
-                        <Text span size="sm" c="dimmed" fw={400}>
-                          NPT
-                        </Text>
-                      </Text>
-                    </HoverCard.Target>
-                    <HoverCard.Dropdown>
-                      <Stack gap={5}>
-                        <Text size="sm" fw={700} style={{ lineHeight: 1 }}>
-                          Selected UTXO IDs
-                        </Text>
-                      </Stack>
-                      <Text size="xs" mt="xs">
-                        {`[${selectedInputs.join(", ")}]`}
-                      </Text>
-                    </HoverCard.Dropdown>
-                  </HoverCard>
-                  {/* Drop the input constraint without going back to History. */}
+        <div className={classes.layout}>
+          <Stack gap={16} className={classes.form}>
+            {sending ? (
+              <SendProgress status={sendStatus} sending={sending} />
+            ) : (
+              <>
+                {hasSelection && (
+                  <div className="note" style={{ alignItems: "center" }}>
+                    <span style={{ flex: 1 }}>
+                      Spending only from{" "}
+                      <HoverCard width={320} shadow="md" withArrow openDelay={200} closeDelay={400}>
+                        <HoverCard.Target>
+                          <Text span fw={620} style={{ cursor: "help" }}>
+                            {selectedInputs.length} selected{" "}
+                            {selectedInputs.length === 1 ? "UTXO" : "UTXOs"}
+                          </Text>
+                        </HoverCard.Target>
+                        <HoverCard.Dropdown>
+                          <Text fw={620}>Selected UTXO IDs</Text>
+                          <Text fz={13} mt={6} c="var(--ink-2)">
+                            {selectedInputs.join(", ")}
+                          </Text>
+                        </HoverCard.Dropdown>
+                      </HoverCard>
+                      {selectionKnown && (
+                        <>
+                          , worth <Amount value={selectedAmount} unit />
+                        </>
+                      )}
+                      .
+                    </span>
+                    {/* Drop the input constraint without going back to History. */}
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      onClick={() => {
+                        setSelectedInputs([]);
+                        setSelectedAmount("");
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                )}
+
+                <div className="panel" style={{ padding: "14px 18px 10px" }}>
+                  <Text fw={620}>To</Text>
+                  {sendInputs.map((item, index) => (
+                    <TransferForm
+                      key={item.index}
+                      showRemove={sendInputs.length > 1}
+                      addressError={
+                        duplicateIndexes.has(index)
+                          ? "This address is already a recipient"
+                          : invalidAddressIndexes.has(index)
+                            ? "Not a valid address for this network"
+                            : undefined
+                      }
+                      addressKeyType={addressChecks[item.toAddress.trim()]?.keyType}
+                      amountError={
+                        zeroAmountIndexes.has(index) ? "Amount must be greater than 0" : undefined
+                      }
+                      onMax={() => {
+                        const max = maxAmountFor(index);
+                        setSendInputs((prev) =>
+                          prev.map((item, i) => (i === index ? { ...item, amount: max } : item))
+                        );
+                      }}
+                      onChangeAmount={(amount) => {
+                        setSendInputs((prev) =>
+                          prev.map((item, i) => (i === index ? { ...item, amount: amount } : item))
+                        );
+                      }}
+                      onChangeToAddress={(address) => {
+                        setSendInputs((prev) =>
+                          prev.map((item, i) =>
+                            i === index ? { ...item, toAddress: address } : item
+                          )
+                        );
+                      }}
+                      onRemoveWallet={(removeIndex) => {
+                        const newItems = sendInputs.filter((input) => input.index !== removeIndex);
+                        setSendInputs(newItems);
+                      }}
+                      data={item}
+                    />
+                  ))}
                   <Button
-                    size="compact-xs"
-                    variant="light"
+                    size="xs"
+                    variant="subtle"
+                    ml={-10}
+                    leftSection={<IconPlus size={15} />}
                     onClick={() => {
-                      setSelectedInputs([]);
-                      setSelectedAmount("");
+                      let newSendInput = {
+                        index: queryNextIndex(),
+                        toAddress: "",
+                        amount: "",
+                      };
+                      setSendInputs([...sendInputs, newSendInput]);
                     }}
                   >
-                    Clear
+                    Add recipient
                   </Button>
-                </Flex>
-              )}
-            </Flex>
+                </div>
 
-            {/* size="sm" everywhere in this row: the theme already forces 14px, but
-                without the size prop the line-height stays at the md default (1.55),
-                making these ~1px taller than the account label — which then gets
-                center-shifted down relative to its position on other pages. */}
-            <Flex direction={"row"} gap={8}>
-              {/* This figure is the send ceiling: unlike the Wallet page's
-                  ownership figure, it must exclude change awaiting
-                  confirmation. */}
-              <Text size="sm" c="dimmed">
-                Spendable now:
-              </Text>
-              <Text size="sm" fw={600} c="var(--color-positive)">
-                {balanceData.spendable_balance}{" "}
-                <Text span size="sm" c="dimmed" fw={400}>
-                  NPT
-                </Text>
-              </Text>
-              {hasPendingChange && (
-                <Text size="sm" c="dimmed">
-                  · {pendingChange} NPT awaiting confirmation
-                </Text>
-              )}
-            </Flex>
-          </Flex>
-
-          <Stack gap={16}>
-            {sendInputs &&
-              sendInputs.length > 0 &&
-              sendInputs.map((item, index) => {
-                return (
-                  <TransferForm
-                    key={index}
-                    keyIndex={index}
-                    showRemove={sendInputs.length > 1}
-                    addressError={
-                      duplicateIndexes.has(index)
-                        ? "Duplicate recipient address"
-                        : invalidAddressIndexes.has(index)
-                          ? "Not a valid address for this network"
-                          : undefined
-                    }
-                    addressKeyType={addressChecks[item.toAddress.trim()]?.keyType}
-                    amountError={
-                      zeroAmountIndexes.has(index) ? "Amount must be greater than 0" : undefined
-                    }
-                    onMax={() => {
-                      const max = maxAmountFor(index);
-                      setSendInputs((prev) =>
-                        prev.map((item, i) => (i === index ? { ...item, amount: max } : item))
-                      );
-                    }}
-                    onChangeAmount={(amount) => {
-                      setSendInputs((prev) =>
-                        prev.map((item, i) => (i === index ? { ...item, amount: amount } : item))
-                      );
-                    }}
-                    onChangeToAddress={(address) => {
-                      setSendInputs((prev) =>
-                        prev.map((item, i) =>
-                          i === index ? { ...item, toAddress: address } : item
-                        )
-                      );
-                    }}
-                    onRemoveWallet={(removeIndex) => {
-                      const newItems = sendInputs.filter((input) => input.index !== removeIndex);
-                      setSendInputs(newItems);
-                    }}
-                    data={item}
-                  />
-                );
-              })}
+                <div className="panel" style={{ padding: "14px 18px" }}>
+                  <Flex direction="row" justify="space-between" align="center" gap={12} wrap="wrap">
+                    <Text fw={620}>Network fee</Text>
+                    <SegmentedControl
+                      aria-label="Network fee"
+                      data={[...FEE_PRESETS, { value: CUSTOM_FEE, label: "Custom" }]}
+                      value={feeChoice}
+                      onChange={(value) => {
+                        if (value === CUSTOM_FEE) {
+                          setCustomFee(true);
+                        } else {
+                          setCustomFee(false);
+                          setFee(value);
+                        }
+                      }}
+                    />
+                  </Flex>
+                  {feeChoice === CUSTOM_FEE && (
+                    <NumberInput
+                      mt={10}
+                      w={200}
+                      aria-label="Custom network fee"
+                      value={fee}
+                      onChange={(value) => setFee(value.toString())}
+                      allowNegative={false}
+                      placeholder="Enter a fee"
+                      hideControls
+                      error={feeInvalid ? "Enter a fee" : undefined}
+                      rightSection={
+                        <Text fz={13} c="var(--ink-3)">
+                          NPT
+                        </Text>
+                      }
+                      rightSectionWidth={48}
+                    />
+                  )}
+                  <Text fz={13} c="var(--ink-2)" mt={6}>
+                    A higher fee makes miners more likely to pick the transaction up sooner.
+                  </Text>
+                </div>
+              </>
+            )}
           </Stack>
-
-          <Flex>
-            <Button
-              size="xs"
-              variant="light"
-              leftSection={<IconPlus size={14} />}
-              onClick={() => {
-                let newSendInput = {
-                  index: queryNextIndex(),
-                  toAddress: "",
-                  amount: "",
-                };
-                setSendInputs([...sendInputs, newSendInput]);
-              }}
-            >
-              Add address
-            </Button>
-          </Flex>
-
-          <Flex direction={"column"} gap={6} mt="sm">
-            <NumberInput
-              label={"Fee"}
-              w={200}
-              value={fee}
-              onChange={(value) => setFee(value.toString())}
-              required
-              allowNegative={false}
-              placeholder="Enter fee"
-              hideControls
-              error={feeInvalid ? "Enter a fee" : undefined}
-              rightSection={
-                <Text size="sm" c="dimmed">
-                  NPT
-                </Text>
-              }
-              rightSectionWidth={48}
-            />
-            <Flex direction={"row"} gap={6}>
-              {[
-                { label: "Low", value: "0.1" },
-                { label: "Normal", value: "0.5" },
-                { label: "High", value: "1" },
-              ].map((preset) => (
-                <Button
-                  key={preset.value}
-                  size="compact-xs"
-                  variant={fee === preset.value ? "filled" : "light"}
-                  onClick={() => setFee(preset.value)}
-                >
-                  {preset.label} {preset.value}
-                </Button>
-              ))}
-            </Flex>
-          </Flex>
-
-          {/* Live total (recipient amounts + fee), so the user sees what will
-              leave the wallet before the confirm modal. Set off with a divider and
-              an emphasized value so it reads as the summary, not another field.
-              Shown once an amount is entered — a fee-only total is noise. */}
-          {hasAnyAmount && (
-            <>
-              <Divider mt={4} />
-              <Flex direction={"row"} justify={"space-between"} align={"center"}>
-                <Text size="sm" c="dimmed">
-                  Total (amount + fee)
-                </Text>
-                <Text size="sm" fw={600} c={overBalance ? "red" : undefined}>
-                  <NumberFormatter value={totalWithFee} thousandSeparator /> NPT
-                </Text>
-              </Flex>
-            </>
-          )}
-          {overBalance && (
-            <Text c="red" size="sm">
-              {selectionKnown
-                ? `Amounts plus fee exceed the selected UTXOs' value (${spendCeiling} NPT).`
-                : `Amounts plus fee exceed what's spendable right now (${spendableBalance} NPT).` +
-                  (hasPendingChange
-                    ? ` ${pendingChange} NPT is awaiting confirmation and becomes spendable once your pending transaction is confirmed.`
-                    : "")}
-            </Text>
-          )}
-          <Flex mt="md">
-            <Button
-              variant="filled"
-              size="sm"
-              disabled={checkButtonDisabled() || preflighting}
-              loading={loading || preflighting}
-              onClick={handleSendButtonClick}
-            >
-              Send
-            </Button>
-          </Flex>
-
-          {syncedBlock != 0 && syncedBlock < latestBlock ? (
-            <Text c={"red"} ta="center">
-              * Wait for syncing...
-            </Text>
-          ) : null}
-          {sendStatus ? <SendProgress status={sendStatus} /> : null}
-          <ExecutionCard />
-        </Stack>
+          {summaryCard}
+          <div className={classes.pending}>
+            <ExecutionCard />
+          </div>
+        </div>
       </ScrollArea>
     </WithTitlePageHeader>
   );
+}
+
+function sentAmount(recipients: SendInputItem[]) {
+  return recipients.reduce((sum, item) => bigNumberPlusToString(sum, item.amount || "0"), "0");
 }

@@ -1,9 +1,12 @@
 import RustySessionStore from "@/commands/store";
 import { lockWallet } from "@/store/auth/auth-slice";
 import { useAuth } from "@/store/auth/hooks";
+import { useSending } from "@/store/execution/hooks";
 import { useAppDispatch } from "@/store/hooks";
+import { formatClock } from "@/utils/format";
 import { notify } from "@/utils/notify";
-import { Box, Flex, Group, Image, Space, UnstyledButton } from "@mantine/core";
+import { useNow } from "@/utils/use-now";
+import { Box, Flex, Group, Image, Loader, Space, UnstyledButton } from "@mantine/core";
 import { IconLock } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -13,12 +16,24 @@ import SyncBlockCard from "../card/sync-block-card";
 import AccountSwitcher from "./account-switcher";
 import classes from "./navbar.module.css";
 
+// Shown on the Send item, so a send in progress is visible from every page.
+function SendTimer({ startedAt }: { startedAt: number }) {
+  const now = useNow();
+  return (
+    <span className={classes.sendTimer} aria-label="Sending in progress">
+      <Loader size={12} color="#fff" />
+      {formatClock((now - startedAt) / 1000)}
+    </span>
+  );
+}
+
 function Navbar() {
   const [active, setActive] = useState("");
   const location = useLocation();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { hasPassword } = useAuth();
+  const sending = useSending();
 
   async function handleLock() {
     try {
@@ -57,6 +72,9 @@ function Navbar() {
         }}
         {...item}
         key={item.label}
+        rightSection={
+          item.href === "/send" && sending ? <SendTimer startedAt={sending.startedAt} /> : undefined
+        }
       />
     ));
   const links = renderLinks(linkdata);

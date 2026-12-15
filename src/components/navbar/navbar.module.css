@@ -101,6 +101,15 @@
   }
 }
 
+.sendTimer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Account switcher: a soft filled "slot" in the same borderless language as the
    nav items (which tint on hover), instead of an outlined pill. */
 .accountSwitcher {

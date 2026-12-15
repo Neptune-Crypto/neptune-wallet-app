@@ -1,22 +1,26 @@
+import ContactAvatar from "@/components/contact-avatar";
+import MonoText from "@/components/mono-text";
+import Tag from "@/components/tag";
 import { useAllContacts } from "@/store/contact/hooks";
 import { SendInputItem } from "@/utils/api/types.ts";
 import { contactDisplayName } from "@/utils/contact-name";
 import {
   ActionIcon,
-  Badge,
+  Box,
   Button,
-  Divider,
   Flex,
   NumberInput,
   Text,
   TextInput,
+  Tooltip,
+  UnstyledButton,
 } from "@mantine/core";
-import { IconAddressBook, IconTrash } from "@tabler/icons-react";
+import { IconAddressBook, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import SelecteContact from "./selecte-contact";
+import classes from "./send.module.css";
 
 interface Props {
-  keyIndex: number;
   data: SendInputItem;
   showRemove: boolean;
   addressError?: string;
@@ -31,7 +35,6 @@ interface Props {
 
 export default function TransferForm(props: Props) {
   const {
-    keyIndex,
     showRemove,
     data,
     addressError,
@@ -43,13 +46,15 @@ export default function TransferForm(props: Props) {
     onChangeAmount,
   } = props;
   const [showSelectContactModal, setShowSelectContactModal] = useState(false);
-  // Known recipient? Resolve the entered address against the contact list (and
-  // the wallet's own accounts) so the user sees WHO they're paying, not just a
-  // bech32m string — names are far easier to verify than address fragments.
+  const [editingAddress, setEditingAddress] = useState(false);
+  // A name is far easier to verify than a fragment of an address, so a settled
+  // address leads with the contact or account it belongs to.
   const contacts = useAllContacts();
   const recipientName = contactDisplayName(contacts, data.toAddress);
+  const settled = !editingAddress && data.toAddress !== "" && !addressError;
+
   return (
-    <Flex direction={"column"} gap={4} key={data.index}>
+    <div className={classes.recipient}>
       <SelecteContact
         opened={showSelectContactModal}
         close={() => setShowSelectContactModal(false)}
@@ -58,89 +63,88 @@ export default function TransferForm(props: Props) {
           setShowSelectContactModal(false);
         }}
       />
-      <Flex direction={"row"} justify={"space-between"} align={"center"}>
-        <Flex direction={"row"} gap={4} align={"center"}>
-          <Text fz={14} fw={500}>
-            {showRemove ? `Address ${keyIndex + 1}` : "Address"}
-          </Text>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="lg"
-            aria-label="Choose from contacts"
-            onClick={() => setShowSelectContactModal(true)}
-          >
-            <IconAddressBook size={18} />
-          </ActionIcon>
-          {recipientName && (
-            <Badge variant="light" radius="sm" tt="none" fw={600}>
-              {recipientName}
-            </Badge>
-          )}
-          {addressKeyType && !addressError && (
-            <Badge variant="light" color="gray" radius="sm" tt="none" fw={500}>
-              {addressKeyType}
-            </Badge>
-          )}
-        </Flex>
-        {showRemove && (
-          <ActionIcon
-            variant="subtle"
-            color="red"
-            size="lg"
-            aria-label="Remove address"
-            onClick={() => {
-              if (onRemoveWallet) {
-                onRemoveWallet(data.index);
-              }
-            }}
-          >
-            <IconTrash size={18} />
-          </ActionIcon>
-        )}
-      </Flex>
-      <Flex direction={"row"} gap={16} align={"flex-start"} wrap={"wrap"}>
+      {settled ? (
+        <Tooltip label="Change the address" withArrow openDelay={500}>
+          <UnstyledButton className={classes.resolved} onClick={() => setEditingAddress(true)}>
+            <ContactAvatar name={recipientName} />
+            <Box style={{ minWidth: 0 }}>
+              <Flex direction={"row"} gap={8} align={"center"}>
+                <Text fw={560} c={recipientName ? undefined : "var(--ink-2)"}>
+                  {recipientName ?? "Not in your contacts"}
+                </Text>
+                {addressKeyType && <Tag>{addressKeyType}</Tag>}
+              </Flex>
+              <MonoText value={data.toAddress} copy={false} c="var(--ink-2)" />
+            </Box>
+          </UnstyledButton>
+        </Tooltip>
+      ) : (
         <TextInput
           style={{ flex: 1, minWidth: 240 }}
+          aria-label="Recipient address"
+          placeholder="Paste an address, or pick a contact"
+          autoFocus={editingAddress}
           value={data.toAddress}
-          onChange={(event) => {
-            onChangeToAddress(event.target.value.trim());
-          }}
-          required
-          placeholder="Enter address"
+          onFocus={() => setEditingAddress(true)}
+          onBlur={() => setEditingAddress(false)}
+          onChange={(event) => onChangeToAddress(event.target.value.trim())}
           error={addressError}
-        />
-        <NumberInput
-          w={200}
-          placeholder="Amount"
-          allowNegative={false}
-          value={data.amount}
-          onChange={(value) => {
-            onChangeAmount(value.toString());
-          }}
-          required
-          hideControls
-          error={amountError}
           rightSectionPointerEvents="all"
           rightSection={
-            <Flex align="center" gap={8} pr={8}>
-              <Button
-                variant="light"
-                size="compact-xs"
-                onClick={onMax}
-                aria-label="Use maximum available amount"
+            <Tooltip label="Choose a contact" withArrow>
+              <ActionIcon
+                aria-label="Choose a contact"
+                // Keeps the field from losing focus first, which would swap it
+                // for the settled view under the pointer.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setShowSelectContactModal(true)}
               >
-                Max
-              </Button>
-              <Divider orientation="vertical" my={8} />
-              <Text size="sm" c="dimmed">
-                NPT
-              </Text>
-            </Flex>
+                <IconAddressBook size={18} />
+              </ActionIcon>
+            </Tooltip>
           }
-          rightSectionWidth={100}
         />
-      </Flex>
-    </Flex>
+      )}
+      <NumberInput
+        w={200}
+        aria-label="Amount"
+        placeholder="Amount"
+        allowNegative={false}
+        value={data.amount}
+        onChange={(value) => onChangeAmount(value.toString())}
+        hideControls
+        thousandSeparator=","
+        error={amountError}
+        rightSectionPointerEvents="all"
+        rightSection={
+          <Flex align="center" gap={8} pr={10}>
+            <Button
+              variant="light"
+              size="compact-xs"
+              radius="xl"
+              onClick={onMax}
+              aria-label="Use the maximum available amount"
+            >
+              Max
+            </Button>
+            <Text fz={13} c="var(--ink-3)">
+              NPT
+            </Text>
+          </Flex>
+        }
+        rightSectionWidth={92}
+      />
+      {showRemove && (
+        <Tooltip label="Remove recipient" withArrow>
+          <ActionIcon
+            size="lg"
+            aria-label="Remove recipient"
+            onClick={() => onRemoveWallet?.(data.index)}
+          >
+            <IconX size={16} />
+          </ActionIcon>
+        </Tooltip>
+      )}
+    </div>
   );
 }

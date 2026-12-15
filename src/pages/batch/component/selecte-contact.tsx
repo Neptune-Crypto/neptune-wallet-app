@@ -1,21 +1,12 @@
+import ContactAvatar from "@/components/contact-avatar";
 import EmptyTable from "@/components/empty-table";
 import MonoText from "@/components/mono-text";
 import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts, useLoadingContacts } from "@/store/contact/hooks";
 import { useAppDispatch } from "@/store/hooks";
-import {
-  Box,
-  Button,
-  Checkbox,
-  Flex,
-  LoadingOverlay,
-  Modal,
-  ScrollArea,
-  Table,
-  Tabs,
-  Text,
-} from "@mantine/core";
+import { Box, LoadingOverlay, Modal, ScrollArea, Tabs, Text, TextInput } from "@mantine/core";
+import { IconSearch } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 
 export default function SelecteContact({
@@ -30,104 +21,75 @@ export default function SelecteContact({
   const dispatch = useAppDispatch();
   const loading = useLoadingContacts();
   const contracts = useAllContacts();
-  const [selectedAddress, setSelectedAddress] = useState<string>("");
   const [activeTab, setActiveTab] = useState<string | null>("contacts");
+  const [query, setQuery] = useState("");
   useEffect(() => {
     dispatch(queryAllContacts());
   }, [dispatch]);
 
   useEffect(() => {
-    setSelectedAddress("");
     setActiveTab("contacts");
+    setQuery("");
   }, [opened]);
 
-  // Split the merged list so the picker can present saved contacts and the
-  // wallet's own addresses (type "owner", useful for self-transfers) separately.
-  const list = contracts ?? [];
+  // Saved contacts and the wallet's own addresses (type "owner", for moving
+  // funds between accounts) are listed apart.
+  const needle = query.trim().toLowerCase();
+  const list = (contracts ?? []).filter(
+    (element) =>
+      needle === "" ||
+      element.aliasName.toLowerCase().includes(needle) ||
+      element.address.toLowerCase().includes(needle)
+  );
   const contacts = list.filter((element) => element.type !== "owner");
   const myAccounts = list.filter((element) => element.type === "owner");
 
   const renderRow = (element: Contact) => (
-    <Table.Tr
+    <button
+      type="button"
+      className="list-row"
       key={element.address}
-      bg={selectedAddress === element.address ? "var(--mantine-color-blue-light)" : undefined}
+      onClick={() => selectedContact(element.address)}
     >
-      <Table.Td>
-        <Checkbox
-          aria-label="Select row"
-          checked={selectedAddress === element.address}
-          onChange={(event) =>
-            setSelectedAddress(event.currentTarget.checked ? element.address : "")
-          }
-        />
-      </Table.Td>
-      <Table.Td>
-        <Text style={{ minWidth: "115px" }}>{element.aliasName}</Text>
-      </Table.Td>
-      <Table.Td>
-        <MonoText value={element.address} />
-      </Table.Td>
-    </Table.Tr>
+      <ContactAvatar name={element.aliasName} />
+      <Box style={{ minWidth: 0 }}>
+        <Text fw={560}>{element.aliasName}</Text>
+        <MonoText value={element.address} copy={false} c="var(--ink-2)" />
+      </Box>
+    </button>
   );
 
-  const renderTable = (items: Contact[]) =>
+  const renderList = (items: Contact[], emptyMessage: string) =>
     items.length > 0 ? (
-      <ScrollArea h={"420px"} type="auto" scrollbarSize={8} offsetScrollbars>
-        <Table
-          stickyHeader
-          verticalSpacing="sm"
-          striped
-          highlightOnHover
-          styles={{
-            thead: {
-              fontSize: "14px",
-              fontWeight: 600,
-            },
-          }}
-        >
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th></Table.Th>
-              <Table.Th>Name</Table.Th>
-              <Table.Th>Address</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>{items.map(renderRow)}</Table.Tbody>
-        </Table>
-      </ScrollArea>
+      <ScrollArea.Autosize mah={360} type="auto" scrollbarSize={8}>
+        {items.map(renderRow)}
+      </ScrollArea.Autosize>
     ) : (
-      // The empty state is shared by both tabs — word it for whichever is open.
-      <EmptyTable message={activeTab === "accounts" ? "No other accounts" : "No saved contacts"} />
+      <EmptyTable message={needle ? "Nothing matches the search" : emptyMessage} />
     );
 
   return (
-    <Modal size={"lg"} opened={opened} onClose={close} title="Select contact to send">
-      <Flex direction={"column"} gap={16}>
-        <Box pos="relative">
-          <LoadingOverlay
-            visible={loading}
-            zIndex={1000}
-            overlayProps={{ radius: "sm", blur: 2 }}
-            loaderProps={{ color: "blue" }}
-          />
-          <Tabs value={activeTab} onChange={setActiveTab}>
-            <Tabs.List mb="sm">
-              <Tabs.Tab value="contacts">Contacts</Tabs.Tab>
-              <Tabs.Tab value="accounts">My accounts</Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel value="contacts">{renderTable(contacts)}</Tabs.Panel>
-            <Tabs.Panel value="accounts">{renderTable(myAccounts)}</Tabs.Panel>
-          </Tabs>
-        </Box>
-        <Button
-          variant={"light"}
-          fullWidth
-          disabled={!selectedAddress}
-          onClick={() => selectedContact(selectedAddress)}
-        >
-          Confirm
-        </Button>
-      </Flex>
+    <Modal size={"md"} opened={opened} onClose={close} title="Choose a contact">
+      <Box pos="relative">
+        <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ radius: "sm", blur: 2 }} />
+        <TextInput
+          data-autofocus
+          mb="sm"
+          aria-label="Search contacts"
+          placeholder="Search name or address"
+          leftSection={<IconSearch size={16} />}
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+        <Tabs value={activeTab} onChange={setActiveTab}>
+          <Tabs.List mb={4}>
+            <Tabs.Tab value="contacts">Contacts</Tabs.Tab>
+            <Tabs.Tab value="accounts">My accounts</Tabs.Tab>
+          </Tabs.List>
+          <Tabs.Panel value="contacts">{renderList(contacts, "No saved contacts")}</Tabs.Panel>
+          <Tabs.Panel value="accounts">{renderList(myAccounts, "No other accounts")}</Tabs.Panel>
+        </Tabs>
+      </Box>
     </Modal>
   );
 }

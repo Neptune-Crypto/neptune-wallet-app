@@ -1,0 +1,173 @@
+/* Form on the left, summary on the right; the summary drops below the form
+   when the window is too narrow for both. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-areas:
+    "form summary"
+    "pending summary";
+  gap: 16px 20px;
+  align-items: start;
+}
+.form {
+  grid-area: form;
+}
+.pending {
+  grid-area: pending;
+}
+.summary {
+  grid-area: summary;
+  position: sticky;
+  top: 0;
+  padding: 18px;
+}
+
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "form"
+      "summary"
+      "pending";
+  }
+  .summary {
+    position: static;
+  }
+}
+
+.recipient {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-2);
+}
+.recipient:first-of-type {
+  border-top: 0;
+}
+
+/* A recipient whose address is settled reads as a person, not a field. */
+.resolved {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 240px;
+  min-height: 36px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: text;
+}
+.resolved:hover {
+  background: #f7f8fd;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+}
+.step {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 20px;
+}
+.step::before {
+  content: "";
+  position: absolute;
+  top: 30px;
+  bottom: 2px;
+  left: 13px;
+  width: 2px;
+  background: var(--line);
+}
+.step:last-child::before {
+  display: none;
+}
+.bullet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 620;
+}
+.step[data-state="done"] .bullet {
+  border-color: var(--color-positive);
+  background: var(--color-positive);
+  color: #fff;
+}
+.step[data-state="active"] .bullet {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  color: var(--accent);
+}
+.stepTitle {
+  font-weight: 580;
+  line-height: 28px;
+}
+.step[data-state="todo"] .stepTitle {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+/* Shows that work is going on without claiming how far along it is. */
+.activity {
+  position: relative;
+  max-width: 420px;
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--accent-soft);
+}
+.activity::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 34%;
+  border-radius: 99px;
+  background: var(--accent);
+  animation: slide 1.6s ease-in-out infinite;
+}
+@keyframes slide {
+  from {
+    left: -34%;
+  }
+  to {
+    left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .activity::after {
+    left: 0;
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}
+
+.pendingHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+}
+.pendingHeader:hover {
+  background: #f7f8fd;
+}
+.pendingItem {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line-2);
+}
