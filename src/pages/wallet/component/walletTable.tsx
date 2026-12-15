@@ -16,7 +16,7 @@ import {
 } from "@/store/wallet/hooks";
 import { queryWallets } from "@/store/wallet/wallet-slice";
 import { openConfirm } from "@/utils/confirm";
-import { formatAmount } from "@/utils/format";
+import { formatAmount, formatPercent } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
@@ -53,7 +53,7 @@ import ExportWalletModal from "./export-wallet-modal";
 function formatLag(blocksBehind: number, blockIntervalMs: number) {
   const mins = (blocksBehind * blockIntervalMs) / 60_000;
   const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
-  if (mins < 90) return `${Math.round(mins)} min`;
+  if (mins < 90) return plural(Math.round(mins), "minute");
   if (mins < 48 * 60) return plural(Math.round(mins / 60), "hour");
   return plural(Math.round(mins / (24 * 60)), "day");
 }
@@ -78,7 +78,7 @@ function SyncStatusCell({
   const lag = (behind: number) =>
     blockIntervalMs != null
       ? formatLag(behind, blockIntervalMs)
-      : `${behind.toLocaleString()} ${behind === 1 ? "block" : "blocks"}`;
+      : `${behind.toLocaleString("en-US")} ${behind === 1 ? "block" : "blocks"}`;
   // The wallet-list snapshot only refreshes on refetches; for the active
   // account the sync events carry the processed height live.
   const syncHeight =
@@ -95,7 +95,7 @@ function SyncStatusCell({
     label = "Not synced";
     detail = "This account has not synced yet.";
   } else {
-    const height = `block ${syncHeight.toLocaleString()}`;
+    const height = `block ${syncHeight.toLocaleString("en-US")}`;
     const behind = latestBlock - syncHeight;
     if (latestBlock <= 0) {
       // Latest chain height unknown (e.g. right after startup): state the
@@ -109,7 +109,7 @@ function SyncStatusCell({
       // synced one by a block or two, so only a clear gap is flagged.
       color = "var(--color-negative)";
       label = "Above newest block";
-      detail = `Synced to ${height}, above the newest block ${latestBlock.toLocaleString()}. Nothing is scanned until the chain gets there. Rescan from Settings with a lower start block.`;
+      detail = `Synced to ${height}, above the newest block ${latestBlock.toLocaleString("en-US")}. Nothing is scanned until the chain gets there. Rescan from Settings with a lower start block.`;
     } else if (behind <= 0) {
       color = "var(--color-positive)";
       label = "Synced";
@@ -120,12 +120,11 @@ function SyncStatusCell({
       if (behind <= 2) {
         color = "var(--color-positive)";
         label = "Syncing";
-        detail = `Synced to ${height} of ${latestBlock.toLocaleString()}. Catching up automatically.`;
+        detail = `Synced to ${height} of ${latestBlock.toLocaleString("en-US")}. Catching up automatically.`;
       } else {
-        // Rounded down, so it never runs ahead of the sidebar's percent.
         color = "var(--accent)";
-        label = `Syncing · ${Math.floor(syncStatus(syncHeight, latestBlock).percent)}%`;
-        detail = `${behind.toLocaleString()} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString()}, catching up automatically.`;
+        label = `Syncing · ${formatPercent(syncStatus(syncHeight, latestBlock).percent)}`;
+        detail = `${behind.toLocaleString("en-US")} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString("en-US")}, catching up automatically.`;
       }
     } else {
       // Nothing syncs an inactive account; its lag only grows until the user
@@ -133,7 +132,7 @@ function SyncStatusCell({
       // the cell answers; exact block counts live in the tooltip.
       color = "var(--warning)";
       label = `${lag(behind)} behind`;
-      detail = `${behind.toLocaleString()} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString()}.`;
+      detail = `${behind.toLocaleString("en-US")} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString("en-US")}.`;
     }
   }
 

@@ -3,10 +3,17 @@ import { ISSUES_URL, RELEASES_URL, SOURCE_URL } from "@/constant";
 import { queryAboutInfo } from "@/store/about/about-slice";
 import { useBuildInfo, useVersion } from "@/store/about/hooks";
 import { useAppDispatch } from "@/store/hooks";
+import { formatExact } from "@/utils/format";
 import { Anchor, Button, Flex, Loader, Text } from "@mantine/core";
 import { IconBrandGithub, IconBug } from "@tabler/icons-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect } from "react";
+
+/** The build's RFC 3339 time in the app's date format, or as given if unreadable. */
+function builtAt(time?: string) {
+  const date = time ? new Date(time) : null;
+  return date && !Number.isNaN(date.getTime()) ? formatExact(date) : time;
+}
 
 // Content-only view of the About info, rendered as the "About" tab inside
 // Settings. Kept free of a page header so it composes inside Settings' tabs.
@@ -80,7 +87,7 @@ export function AboutView() {
         </div>
         <div className="kv" style={{ borderTop: "1px solid var(--line-2)" }}>
           <Text c="var(--ink-2)">Build</Text>
-          <Text>{[buildInfo?.commit, buildInfo?.time].filter(Boolean).join(" · ")}</Text>
+          <Text>{[buildInfo?.commit, builtAt(buildInfo?.time)].filter(Boolean).join(" · ")}</Text>
         </div>
       </div>
       <Flex gap={10} mt={14}>

@@ -79,13 +79,14 @@ export function formatDuration(seconds: number): string {
   return plural(Math.floor(t / 86400), "day");
 }
 
-/** Compact age for tight spots: "just now", "4 min ago", "2 h ago", "3 d ago". */
+/** "just now", "4 minutes ago", "2 hours ago", "3 days ago". */
 export function formatAgo(seconds: number): string {
-  const t = Math.max(0, Math.floor(seconds));
-  if (t < 60) return "just now";
-  if (t < 3600) return `${Math.floor(t / 60)} min ago`;
-  if (t < 86400) return `${Math.floor(t / 3600)} h ago`;
-  return `${Math.floor(t / 86400)} d ago`;
+  return seconds < 60 ? "just now" : `${formatDuration(seconds)} ago`;
+}
+
+/** Sync progress to one decimal, rounded down so it never shows 100.0% early. */
+export function formatPercent(percent: number): string {
+  return `${(Math.floor(percent * 10) / 10).toFixed(1)}%`;
 }
 
 /** A running timer: "0:07", "12:40", "1:02:05". */

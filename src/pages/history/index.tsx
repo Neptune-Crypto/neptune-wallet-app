@@ -49,7 +49,9 @@ export default function HistoryPage() {
   ];
 
   const valueFormatter = (value: number) =>
-    new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(Number(value));
+    new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(
+      Number(value)
+    );
 
   return (
     <WithTitlePageHeader

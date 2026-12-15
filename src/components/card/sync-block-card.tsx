@@ -2,7 +2,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { queryLatestBlock } from "@/store/sync/sync-slice";
-import { formatAgo, formatDuration } from "@/utils/format";
+import { formatAgo, formatDuration, formatPercent } from "@/utils/format";
 import { SyncSample, secondsLeft, syncStatus } from "@/utils/sync-status";
 import { useNow } from "@/utils/use-now";
 import { Progress } from "@mantine/core";
@@ -65,7 +65,7 @@ export default function SyncBlockCard() {
         <span className={classes.dot} data-state={status.state} />
         <span className={classes.title}>{TITLES[status.state]}</span>
         {status.state === "syncing" && (
-          <span className={classes.percent}>{status.percent.toFixed(1)}%</span>
+          <span className={classes.percent}>{formatPercent(status.percent)}</span>
         )}
       </div>
       {status.state === "syncing" && (
@@ -87,11 +87,11 @@ export default function SyncBlockCard() {
       {status.state === "synced" && (
         <div className={classes.detail}>
           Block {blocks(syncedBlock)}
+          {/* Its own line: in words the age does not fit beside the block. */}
           {newestSeenAt !== null && (
-            <span title="When this wallet saw the newest block">
-              {" · "}
+            <div title="When this wallet saw the newest block">
               {formatAgo((now - newestSeenAt) / 1000)}
-            </span>
+            </div>
           )}
         </div>
       )}

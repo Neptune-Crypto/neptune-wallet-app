@@ -7,6 +7,7 @@ import {
   formatDayHeading,
   formatDuration,
   formatExact,
+  formatPercent,
   shorten,
   shortenParts,
 } from "@/utils/format";
@@ -110,13 +111,20 @@ test("A shortened id splits into a tight form and the characters around it", () 
   assert.strictEqual(shortenParts("short"), null);
 });
 
-test("Ages are compact and never negative", () => {
+test("Ages are in words and never negative", () => {
   assert.strictEqual(formatAgo(-5), "just now");
   assert.strictEqual(formatAgo(59), "just now");
-  assert.strictEqual(formatAgo(60), "1 min ago");
-  assert.strictEqual(formatAgo(3599), "59 min ago");
-  assert.strictEqual(formatAgo(2 * 3600 + 5), "2 h ago");
-  assert.strictEqual(formatAgo(3 * 86400), "3 d ago");
+  assert.strictEqual(formatAgo(60), "1 minute ago");
+  assert.strictEqual(formatAgo(3599), "59 minutes ago");
+  assert.strictEqual(formatAgo(2 * 3600 + 5), "2 hours ago");
+  assert.strictEqual(formatAgo(3 * 86400), "3 days ago");
+});
+
+test("Sync progress never rounds up", () => {
+  assert.strictEqual(formatPercent(0), "0.0%");
+  assert.strictEqual(formatPercent(45.36), "45.3%");
+  assert.strictEqual(formatPercent(99.96), "99.9%");
+  assert.strictEqual(formatPercent(100), "100.0%");
 });
 
 test("A running timer pads seconds, and minutes past the hour", () => {

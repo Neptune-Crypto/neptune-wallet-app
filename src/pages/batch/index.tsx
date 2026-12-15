@@ -62,9 +62,9 @@ import classes from "./component/send.module.css";
 
 const DEFAULT_FEE = "0.3";
 const FEE_PRESETS = [
-  { value: "0.1", label: "Low · 0.1" },
-  { value: DEFAULT_FEE, label: "Normal · 0.3" },
-  { value: "0.5", label: "High · 0.5" },
+  { value: "0.1", label: "Low · 0.1000" },
+  { value: DEFAULT_FEE, label: "Normal · 0.3000" },
+  { value: "0.5", label: "High · 0.5000" },
 ];
 const CUSTOM_FEE = "custom";
 
