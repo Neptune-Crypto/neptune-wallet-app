@@ -15,6 +15,7 @@ import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { forgetPendingTransaction } from "@/utils/api/apis";
 import { bigNumberPlusToString } from "@/utils/common";
+import { openConfirm } from "@/utils/confirm";
 import { describeRecipients } from "@/utils/contact-name";
 import { describeError } from "@/utils/error-text";
 import { formatDuration, formatExact } from "@/utils/format";
@@ -32,7 +33,6 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { modals } from "@mantine/modals";
 import { IconChevronDown, IconClock } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import classes from "./send.module.css";
@@ -61,7 +61,7 @@ export default function ExecutionCard() {
   // coins' pending-spent markers) — it does NOT recall the transaction from the
   // network. Spell that out before acting, since users will read it as "cancel".
   function confirmForget(txid: string) {
-    modals.openConfirmModal({
+    openConfirm({
       title: "Forget this pending transaction?",
       children: (
         <Stack gap={12}>

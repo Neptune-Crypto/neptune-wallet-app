@@ -1,5 +1,5 @@
+import { openConfirm } from "@/utils/confirm";
 import { Text } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import { useEffect, useRef } from "react";
 import { useUpdate } from "./update/update-context";
 
@@ -16,9 +16,8 @@ export const UpdateHandler = () => {
     if (promptedFor.current === version) return;
     promptedFor.current = version;
 
-    modals.openConfirmModal({
+    openConfirm({
       title: "Update available",
-      centered: true,
       children: (
         <Text size="sm">A new version ({version}) is available. Download and install it now?</Text>
       ),

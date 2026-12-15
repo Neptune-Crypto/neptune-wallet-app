@@ -19,9 +19,9 @@ import {
 } from "@/store/settings/settings-slice";
 import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
+import { openConfirm } from "@/utils/confirm";
 import { notify } from "@/utils/notify";
 import { Button, CopyButton, Select, Switch, Text } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import {
   IconCheck,
   IconClock,
@@ -135,7 +135,7 @@ export default function SettingList() {
   // deselects the active account), so require explicit confirmation.
   function changeNetwork(value: string | null) {
     if (!value || value === selectedNetwork) return;
-    modals.openConfirmModal({
+    openConfirm({
       title: "Switch network?",
       children: (
         <Text>

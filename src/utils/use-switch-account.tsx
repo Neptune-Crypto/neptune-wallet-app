@@ -6,10 +6,10 @@ import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { Wallet } from "@/store/types";
 import { useCurrentWalledId, useWallets } from "@/store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
+import { openConfirm } from "@/utils/confirm";
 import { describeError } from "@/utils/error-text";
 import { notify } from "@/utils/notify";
 import { Text } from "@mantine/core";
-import { modals } from "@mantine/modals";
 
 // The one way the active account changes. A send belongs to the account that
 // started it, so nothing changes the account until that send is out.
@@ -27,7 +27,7 @@ export function useSwitchAccount() {
   function heldBySend(then: string): boolean {
     if (!sending) return false;
     const sender = wallets.find((w) => w.id === sending.walletId)?.name;
-    modals.openConfirmModal({
+    openConfirm({
       title: "A transaction is being created",
       children: (
         <Text>

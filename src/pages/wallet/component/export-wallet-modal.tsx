@@ -63,7 +63,7 @@ export default function ExportWalletModal(props: Props) {
 
   if (!mnemonic) {
     return (
-      <Modal opened={opened} onClose={close} title="View seed phrase">
+      <Modal opened={opened} onClose={close} title="View seed phrase" size={560}>
         <form
           onSubmit={(event) => {
             event.preventDefault();

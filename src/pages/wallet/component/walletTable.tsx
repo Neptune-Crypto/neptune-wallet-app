@@ -1,6 +1,7 @@
 import { get_block_interval_ms } from "@/commands/config";
 import { removeWallet, renameWallet } from "@/commands/wallet";
 import Amount from "@/components/amount";
+import DialogFooter from "@/components/dialog-footer";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { useAppDispatch } from "@/store/hooks";
@@ -14,6 +15,7 @@ import {
   useWallets,
 } from "@/store/wallet/hooks";
 import { queryWallets } from "@/store/wallet/wallet-slice";
+import { openConfirm } from "@/utils/confirm";
 import { formatAmount } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
@@ -187,7 +189,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
         checked={acknowledged}
         onChange={(event) => setAcknowledged(event.currentTarget.checked)}
       />
-      <Group justify="flex-end">
+      <DialogFooter>
         <Button variant="default" onClick={() => modals.closeAll()}>
           Cancel
         </Button>
@@ -201,7 +203,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
         >
           Delete
         </Button>
-      </Group>
+      </DialogFooter>
     </Flex>
   );
 }
@@ -279,7 +281,7 @@ export default function WalletTable() {
 
   function onClickRemoveWallet(wallet: Wallet) {
     if (wallet.id === currentWalletID) {
-      modals.openConfirmModal({
+      openConfirm({
         title: "Switch accounts first",
         children: (
           <Text>
@@ -294,7 +296,6 @@ export default function WalletTable() {
     }
     modals.open({
       title: "Delete this account?",
-      centered: true,
       children: (
         <DeleteAccountConfirm wallet={wallet} onConfirm={() => confirmRemoveWallet(wallet)} />
       ),
@@ -313,7 +314,7 @@ export default function WalletTable() {
   // is offered a switch instead.
   function onClickImportRandomness(wallet: Wallet) {
     if (wallet.id !== currentWalletID) {
-      modals.openConfirmModal({
+      openConfirm({
         title: "Switch to this account first",
         children: (
           <Text>
@@ -326,7 +327,7 @@ export default function WalletTable() {
       });
       return;
     }
-    modals.openConfirmModal({
+    openConfirm({
       title: "Import a randomness file",
       children: (
         <Text>
@@ -434,14 +435,14 @@ export default function WalletTable() {
               if (event.key === "Enter") confirmRenameWallet();
             }}
           />
-          <Group mt="lg" justify="flex-end">
+          <DialogFooter>
             <Button onClick={stack.closeAll} variant="default">
               Cancel
             </Button>
             <Button onClick={() => confirmRenameWallet()} disabled={!renameValue.trim()}>
               Save
             </Button>
-          </Group>
+          </DialogFooter>
         </Modal>
       </Modal.Stack>
       <AddWalletModal opened={showAddWalletModal} onClose={() => setShowAddWalletModal(false)} />

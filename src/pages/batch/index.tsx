@@ -28,6 +28,7 @@ import {
 } from "@/store/wallet/hooks.ts";
 import { requiresLustrationRequest } from "@/utils/api/apis.ts";
 import { Output, SendInputItem, SendTransactionParam } from "@/utils/api/types.ts";
+import { openConfirm } from "@/utils/confirm";
 import { contactDisplayName } from "@/utils/contact-name";
 import {
   Box,
@@ -41,7 +42,6 @@ import {
   Text,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { modals } from "@mantine/modals";
 import { IconAlertTriangle, IconArrowUpRight, IconPlus } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -298,9 +298,8 @@ export default function BatchTranferPage() {
     );
     const grandTotal = bigNumberPlusToString(totalOut, fee.toString() || "0");
 
-    modals.openConfirmModal({
+    openConfirm({
       title: "Review transaction",
-      size: 480,
       children: (
         <Box>
           <Text fz={13} c="var(--ink-2)" mb={2}>
@@ -428,7 +427,7 @@ export default function BatchTranferPage() {
   }
 
   function promptLustration(pinnedInputs: number[]) {
-    modals.openConfirmModal({
+    openConfirm({
       title: "Reveal older coins to spend them?",
       children: (
         <Stack gap={12}>

@@ -7,6 +7,7 @@ import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts, useContactsLoaded, useLoadingContacts } from "@/store/contact/hooks";
 import { useAppDispatch } from "@/store/hooks";
+import { openConfirm } from "@/utils/confirm";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
 import { addressTypeLabel, useAddressTypes } from "@/utils/use-address-types";
@@ -22,7 +23,6 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { modals } from "@mantine/modals";
 import {
   IconArrowUpRight,
   IconDots,
@@ -65,7 +65,7 @@ export default function ContactTable() {
 
   // Deleting a saved payment address is destructive; require confirmation.
   function confirmDelete(contact: Contact) {
-    modals.openConfirmModal({
+    openConfirm({
       title: "Delete this contact?",
       children: (
         <Text>

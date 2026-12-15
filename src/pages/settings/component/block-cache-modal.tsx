@@ -1,4 +1,5 @@
 import { delete_cache } from "@/commands/config";
+import DialogFooter from "@/components/dialog-footer";
 import EmptyTable from "@/components/empty-table";
 import { NETWORKS } from "@/constant";
 import { useAppDispatch } from "@/store/hooks";
@@ -44,6 +45,11 @@ export default function BlockCacheModal({ opened, close }: { opened: boolean; cl
       ) : (
         <EmptyTable message="No cache files" />
       )}
+      <DialogFooter>
+        <Button variant="default" onClick={close}>
+          Close
+        </Button>
+      </DialogFooter>
     </Modal>
   );
 }

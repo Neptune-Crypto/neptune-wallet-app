@@ -11,6 +11,7 @@ import MonoText from "@/components/mono-text";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { WatchOnlyAddressRecord, WatchOnlyKeyType } from "@/utils/api/types";
+import { openConfirm } from "@/utils/confirm";
 import { formatExact } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
@@ -35,7 +36,6 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { modals } from "@mantine/modals";
 import {
   IconChevronRight,
   IconCircleCheck,
@@ -151,7 +151,7 @@ export default function WatchOnlyPage() {
   };
 
   function confirmRemove(item: WatchOnlyAddressRecord) {
-    modals.openConfirmModal({
+    openConfirm({
       title: "Stop watching this address?",
       children: (
         <Text>
@@ -166,7 +166,7 @@ export default function WatchOnlyPage() {
   }
 
   const addModal = (
-    <Modal opened={modalOpened} onClose={handleClose} title="Add a watch-only address" size={500}>
+    <Modal opened={modalOpened} onClose={handleClose} title="Add a watch-only address">
       <Flex direction="column" gap={14}>
         <Text c="var(--ink-2)">
           You will see what the address receives. You can never spend it from here.
