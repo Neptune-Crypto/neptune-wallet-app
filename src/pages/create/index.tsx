@@ -21,7 +21,7 @@ export default function CreatePage(props: Props) {
   const inWizard = active < STEPS.length;
 
   return (
-    <div className={classes.screen}>
+    <main className={classes.screen}>
       <div className={classes.formPane} data-wizard={inWizard || undefined}>
         <div className={classes.inner}>
           {inWizard && <WizardSteps steps={STEPS} active={active} />}
@@ -31,6 +31,6 @@ export default function CreatePage(props: Props) {
           {active === 3 && <CompletedContent />}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

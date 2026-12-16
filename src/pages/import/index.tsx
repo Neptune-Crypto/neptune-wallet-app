@@ -20,7 +20,7 @@ export default function ImportPage(props: Props) {
   const inWizard = active < STEPS.length;
 
   return (
-    <div className={classes.screen}>
+    <main className={classes.screen}>
       <div className={classes.formPane} data-wizard={inWizard || undefined}>
         <div className={classes.inner}>
           {inWizard && <WizardSteps steps={STEPS} active={active} />}
@@ -29,6 +29,6 @@ export default function ImportPage(props: Props) {
           {active === 2 && <CompletedContent />}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

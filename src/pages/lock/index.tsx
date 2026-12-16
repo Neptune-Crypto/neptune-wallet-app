@@ -73,7 +73,7 @@ function LockPage() {
     return <HomeScreen />;
   }
   return (
-    <div className={classes.screen}>
+    <main className={classes.screen}>
       <div className={classes.lockWrap}>
         <form
           className={classes.lockCard}
@@ -130,7 +130,7 @@ function LockPage() {
           </Flex>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

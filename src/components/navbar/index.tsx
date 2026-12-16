@@ -91,6 +91,7 @@ function Navbar() {
                 handler, and drag-region so this strip stays draggable. */}
             <Image
               src={"/neptune-logo.svg?v=3"}
+              alt=""
               data-tauri-drag-region
               w={44}
               h={44}

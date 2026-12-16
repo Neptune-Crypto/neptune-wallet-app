@@ -31,7 +31,7 @@ export default function HomeScreen() {
     return <ImportPage onBack={onBackFunction} />;
   }
   return (
-    <div className={classes.screen}>
+    <main className={classes.screen}>
       <div className={classes.brandPane} data-tauri-drag-region>
         <img src="/neptune-logo.svg" width={44} height={44} alt="" />
         <div>
@@ -81,6 +81,6 @@ export default function HomeScreen() {
           </Text>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
