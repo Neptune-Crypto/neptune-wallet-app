@@ -146,10 +146,7 @@ export default function ExecutionCard() {
   }
 
   const newest = executions.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
-  const summary =
-    executions.length === 1
-      ? `${describe(newest)}, awaiting confirmation`
-      : `Newest: ${describe(newest)}`;
+  const summary = executions.length === 1 ? describe(newest) : `Newest: ${describe(newest)}`;
 
   return (
     <div className="panel">
