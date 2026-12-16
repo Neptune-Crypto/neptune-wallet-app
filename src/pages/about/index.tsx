@@ -53,11 +53,18 @@ export function AboutView() {
             </Flex>
           )}
           {update.status === "upToDate" && <Text>You are on the latest version.</Text>}
-          {update.status === "available" && (
+          {update.status === "available" && update.queued && (
+            <Text ta="right">
+              Version {update.version} installs once your transaction has been broadcast.
+            </Text>
+          )}
+          {update.status === "available" && !update.queued && (
             <Flex align="center" justify="flex-end" gap={12} wrap="wrap">
-              <Text fw={620}>Version {update.version} is available.</Text>
+              <Text fw={620}>
+                Version {update.version} is {update.sending ? "ready" : "available"}.
+              </Text>
               <Button size="xs" onClick={() => update.install()}>
-                Install and restart
+                {update.sending ? "Install after the send" : "Install and restart"}
               </Button>
               {/* One-click install can't service every packaging (e.g. Linux
                   .deb/.rpm installs, which the updater cannot replace in
@@ -65,6 +72,12 @@ export function AboutView() {
               <Anchor component="button" fz={13} fw={560} onClick={() => openUrl(RELEASES_URL)}>
                 Download from the releases page
               </Anchor>
+              {update.sending && (
+                <Text fz={13} c="var(--ink-2)" ta="right" w="100%">
+                  A transaction is being created. Installing restarts the wallet, so it waits until
+                  the transaction has been broadcast.
+                </Text>
+              )}
             </Flex>
           )}
           {update.status === "installing" && (

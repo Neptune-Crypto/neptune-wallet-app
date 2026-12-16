@@ -66,6 +66,8 @@ impl super::WalletState {
         // its chosen inputs are invisible to input selection, so a second send
         // would happily pick them again.
         let _send_guard = self.send_lock.lock().await;
+        // Sleep would pause the proof, or cut the broadcast off.
+        let _awake = crate::os::keep_awake::KeepAwake::new("Sending a transaction");
         let tx_proving_capability = TxProvingCapability::ProofCollection;
 
         let (owned_utxo_notification_medium, unowned_utxo_notification_medium) =

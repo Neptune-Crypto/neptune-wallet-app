@@ -45,6 +45,7 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         command::commands::remove_wallet,
         command::commands::rename_wallet,
         command::commands::reset_to_height,
+        command::commands::send_in_progress,
         command::commands::set_auto_lock_minutes,
         command::commands::set_disk_cache,
         command::commands::set_network,

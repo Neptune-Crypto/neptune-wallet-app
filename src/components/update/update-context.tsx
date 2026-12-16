@@ -1,3 +1,5 @@
+import { sendInProgress } from "@/commands/wallet";
+import { useSending } from "@/store/execution/hooks";
 import { notify } from "@/utils/notify";
 import { isTauri } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
@@ -18,9 +20,20 @@ interface UpdateState {
   error?: string;
   /** Re-run the update check (e.g. the About page's "Retry"). */
   checkForUpdates: () => Promise<void>;
-  /** Download + install the pending update, then relaunch. */
+  /** Download + install the pending update, then relaunch. During a send it
+   *  waits instead (see `queued`). */
   install: () => Promise<void>;
+  /** A send started in this window is running, so installing would wait. */
+  sending: boolean;
+  /** Install was chosen during a send; it runs once the send is done. */
+  queued: boolean;
+  /** Whether a send is running, this window's or one the backend still has
+   *  from before the window was opened again. */
+  sendRunning: () => Promise<boolean>;
 }
+
+// How often a queued install asks whether the send is done.
+const QUEUED_POLL_MS = 2000;
 
 const UpdateContext = createContext<UpdateState | null>(null);
 
@@ -28,8 +41,21 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<UpdateStatus>("checking");
   const [version, setVersion] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
+  const [queued, setQueued] = useState(false);
   // The Tauri Update object carries downloadAndInstall(); it can't live in Redux.
   const updateRef = useRef<Update | null>(null);
+  const sending = useSending() != null;
+  const sendingRef = useRef(sending);
+  sendingRef.current = sending;
+
+  const sendRunning = useCallback(async () => {
+    if (sendingRef.current) return true;
+    try {
+      return await sendInProgress();
+    } catch {
+      return false;
+    }
+  }, []);
 
   const checkForUpdates = useCallback(async () => {
     // Not in Tauri (e.g. a plain browser / Playwright): nothing to check.
@@ -58,7 +84,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const install = useCallback(async () => {
+  const installNow = useCallback(async () => {
     const update = updateRef.current;
     if (!update) return;
     setStatus("installing");
@@ -73,12 +99,35 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Installing relaunches the app, which would end a proof or a broadcast.
+  const install = useCallback(async () => {
+    if (!(await sendRunning())) return installNow();
+    setQueued(true);
+    notify.info(
+      "It installs once your transaction has been broadcast, and the wallet restarts then.",
+      "Update waits for your send"
+    );
+  }, [sendRunning, installNow]);
+
+  useEffect(() => {
+    if (!queued) return;
+    const timer = setInterval(async () => {
+      if (await sendRunning()) return;
+      clearInterval(timer);
+      setQueued(false);
+      installNow();
+    }, QUEUED_POLL_MS);
+    return () => clearInterval(timer);
+  }, [queued, sendRunning, installNow]);
+
   useEffect(() => {
     checkForUpdates();
   }, [checkForUpdates]);
 
   return (
-    <UpdateContext.Provider value={{ status, version, error, checkForUpdates, install }}>
+    <UpdateContext.Provider
+      value={{ status, version, error, checkForUpdates, install, sending, queued, sendRunning }}
+    >
       {children}
     </UpdateContext.Provider>
   );

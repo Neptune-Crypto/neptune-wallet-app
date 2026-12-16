@@ -55,6 +55,11 @@ export async function ExportWallet(password: string, id: number): Promise<string
   return await invoke("export_wallet", { password, id });
 }
 
+/** Whether the backend is creating or broadcasting a transaction right now. */
+export async function sendInProgress(): Promise<boolean> {
+  return await invoke("send_in_progress");
+}
+
 export async function resetToHeight(height: number): Promise<string[]> {
   return await invoke("reset_to_height", { height });
 }

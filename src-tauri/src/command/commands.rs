@@ -401,6 +401,15 @@ pub(crate) async fn lock_wallet() -> Result<()> {
     Ok(())
 }
 
+/// Whether a transaction is being created or broadcast right now. A window
+/// opened again during a send has no other way to know.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) fn send_in_progress() -> bool {
+    crate::service::try_get_state::<Arc<SyncState>>()
+        .is_some_and(|sync_state| sync_state.wallet.is_sending())
+}
+
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
 pub(crate) async fn reset_to_height(height: u64) -> Result<()> {

@@ -74,6 +74,14 @@ tauri-plugin-process = "2"
 [dev-dependencies]
 tracing-test = "0.2"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Power",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+] }
+
 [target.'cfg(target_os = "android")'.dependencies]
 openssl-sys = { version = "0.9.106", features = ["vendored"] }
 

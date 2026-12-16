@@ -107,6 +107,11 @@ pub(crate) struct WalletState {
 }
 
 impl WalletState {
+    /// Whether a send is under way, proving included.
+    pub(crate) fn is_sending(&self) -> bool {
+        self.send_lock.try_lock().is_err()
+    }
+
     pub(crate) async fn new_from_config(config: &Config) -> Result<Self> {
         let wallet_config = config.get_current_wallet().await?;
         let database = Self::wallet_database_path(config, wallet_config.id).await?;
