@@ -1,24 +1,17 @@
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import { useActivityPerDay } from "@/store/history/hooks";
+import { formatAxisTick, niceAxis } from "@/utils/chart-axis";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { BarChart, ChartTooltip } from "@mantine/charts";
 import { Box, Button, Group, ScrollArea, SegmentedControl, Tabs, Text } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconChartBar } from "@tabler/icons-react";
 import { useState } from "react";
+import { Rectangle } from "recharts";
 import ActivityList from "./component/activity-list";
 import NewUtxoTable from "./component/new-utxo-table";
 
 const SENT_COLOR = "#9aa1bd";
-
-function formatYAxisTick(value: number) {
-  if (value >= 1000000) {
-    return `${(value / 1000000).toFixed(1)}m`;
-  } else if (value >= 1000) {
-    return `${(value / 1000).toFixed(1)}k`;
-  }
-  return value.toString();
-}
 
 function LegendKey({ color, label }: { color: string; label: string }) {
   return (
@@ -47,6 +40,27 @@ export default function HistoryPage() {
     ...(historyType !== "Received" ? [{ name: "Sent", color: SENT_COLOR }] : []),
     ...(historyType !== "Sent" ? [{ name: "Received", color: "var(--color-positive)" }] : []),
   ];
+
+  // The scale fits the tallest stack of the series shown.
+  const axis = niceAxis(
+    Math.max(
+      0,
+      ...perDay.map((day) =>
+        series.reduce((sum, item) => sum + day[item.name as "Sent" | "Received"], 0)
+      )
+    )
+  );
+
+  // Rounded top corners on whichever segment ends a day's stack.
+  const barShape = (name: string) => {
+    const above = series.slice(series.findIndex((item) => item.name === name) + 1);
+    return (props: any) => (
+      <Rectangle
+        {...props}
+        radius={above.every((item) => !props.payload[item.name]) ? [3, 3, 0, 0] : 0}
+      />
+    );
+  };
 
   const valueFormatter = (value: number) =>
     new Intl.NumberFormat("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(
@@ -121,10 +135,13 @@ export default function HistoryPage() {
                     // Exact dates for the hidden days remain available via the tooltip.
                     xAxisProps={{ interval: "preserveStartEnd" }}
                     yAxisProps={{
-                      domain: [0, "auto"],
-                      tickFormatter: formatYAxisTick,
+                      domain: [0, axis.max],
+                      ticks: axis.ticks,
+                      interval: 0,
+                      tickFormatter: formatAxisTick,
                       width: 56,
                     }}
+                    barProps={(item) => ({ shape: barShape(item.name) })}
                     dataKey="data"
                     valueFormatter={valueFormatter}
                     series={series}
