@@ -32,7 +32,7 @@ export default function BlockCacheModal({ opened, close }: { opened: boolean; cl
         Downloaded blocks kept on disk. A deleted file is downloaded again when a sync needs it.
       </Text>
       {cacheFiles && cacheFiles.length > 0 ? (
-        <Table horizontalSpacing={0} verticalSpacing={9} highlightOnHover={false}>
+        <Table horizontalSpacing={0} verticalSpacing={9}>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Network</Table.Th>

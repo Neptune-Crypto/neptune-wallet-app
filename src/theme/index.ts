@@ -151,7 +151,9 @@ const theme = createTheme({
       defaultProps: {
         verticalSpacing: 14,
         horizontalSpacing: 18,
-        highlightOnHover: true,
+        // Rows tint under the pointer only where a click does something; the
+        // accounts table turns it on.
+        highlightOnHover: false,
       },
     },
     SegmentedControl: {

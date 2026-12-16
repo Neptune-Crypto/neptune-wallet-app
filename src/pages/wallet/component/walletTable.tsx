@@ -488,7 +488,7 @@ export default function WalletTable() {
             zIndex={1000}
             overlayProps={{ radius: 14, blur: 2 }}
           />
-          <Table stickyHeader>
+          <Table stickyHeader highlightOnHover>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Account</Table.Th>

@@ -13,7 +13,7 @@ export default function HistoryUtxoCard({ datas }: { datas: HistoryUtxo[] }) {
   ));
 
   return (
-    <Table verticalSpacing={9} horizontalSpacing={0} highlightOnHover={false}>
+    <Table verticalSpacing={9} horizontalSpacing={0}>
       <Table.Thead>
         <Table.Tr>
           <Table.Th>ID</Table.Th>
