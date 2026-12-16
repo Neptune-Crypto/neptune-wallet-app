@@ -8,7 +8,7 @@ import { useLatestBlock } from "@/store/sync/hooks";
 import { checkSeedPhrase, normalizeMnemonic, SEED_WORDS } from "@/utils/mnemonic";
 import { Flex, MantineSize, NumberInput, Textarea, Tooltip } from "@mantine/core";
 import { IconInfoCircle } from "@tabler/icons-react";
-import { ReactNode } from "react";
+import { Dispatch, ReactNode, SetStateAction } from "react";
 
 export interface SeedPhraseInput {
   mnemonic: string;
@@ -60,7 +60,9 @@ export default function SeedPhraseFields({
   autoFocus,
 }: {
   value: SeedPhraseInput;
-  onChange: (value: SeedPhraseInput) => void;
+  // Each change applies to the fields as they are when it lands: the month
+  // lookup answers later, after other fields may have changed.
+  onChange: Dispatch<SetStateAction<SeedPhraseInput>>;
   size?: MantineSize;
   autoFocus?: boolean;
 }) {
@@ -86,7 +88,10 @@ export default function SeedPhraseFields({
         description={check.problem ? undefined : check.message}
         error={check.problem ? check.message : undefined}
         value={value.mnemonic}
-        onChange={(event) => onChange({ ...value, mnemonic: event.target.value })}
+        onChange={(event) => {
+          const mnemonic = event.target.value;
+          onChange((current) => ({ ...current, mnemonic }));
+        }}
         onPaste={(event) => {
           // Pasted backups arrive numbered and multi-line; clean them visibly
           // at paste time so the field shows the words as imported.
@@ -98,7 +103,7 @@ export default function SeedPhraseFields({
           const next = normalizeMnemonic(
             `${el.value.slice(0, start)} ${pasted} ${el.value.slice(end)}`
           );
-          onChange({ ...value, mnemonic: next });
+          onChange((current) => ({ ...current, mnemonic: next }));
         }}
       />
       <Disclosure
@@ -126,7 +131,7 @@ export default function SeedPhraseFields({
             allowNegative={false}
             error={noKeys ? "Enter at least 1." : undefined}
             value={value.numKeys}
-            onChange={(next) => onChange({ ...value, numKeys: Number(next) })}
+            onChange={(next) => onChange((current) => ({ ...current, numKeys: Number(next) }))}
           />
           <div style={{ width: "50%" }}>
             <StartBlockField
@@ -140,7 +145,9 @@ export default function SeedPhraseFields({
               from={value.startFrom}
               height={value.startHeight}
               latestBlock={latestBlock}
-              onChange={(startFrom, startHeight) => onChange({ ...value, startFrom, startHeight })}
+              onChange={(startFrom, startHeight) =>
+                onChange((current) => ({ ...current, startFrom, startHeight }))
+              }
             />
           </div>
         </Flex>
