@@ -102,6 +102,26 @@ strong {
   opacity: 0.42;
 }
 
+/* Tabs: the open one in full ink over the accent line, the others in grey.
+   The pointer changes the colour only. One thin line runs under the row. */
+:root[data-mantine-color-scheme] .mantine-Tabs-root[data-variant="default"] {
+  --tab-border-color: var(--line);
+  --tab-hover-color: transparent;
+}
+.mantine-Tabs-list::before {
+  border-bottom-width: 1px;
+}
+.mantine-Tabs-tab {
+  color: var(--ink-3);
+}
+.mantine-Tabs-tab:hover:not([data-active]) {
+  border-color: transparent;
+  color: var(--ink-2);
+}
+.mantine-Tabs-tab[data-active] {
+  color: var(--ink);
+}
+
 /* Toasts rise above a page's bottom bar when it has one. Padding rather than
    an offset, so Mantine's own gap from the window edge stays. */
 .mantine-Notifications-root[data-position="bottom-right"] {
