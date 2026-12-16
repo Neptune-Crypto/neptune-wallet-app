@@ -176,7 +176,7 @@ export default function HistoryPage() {
             style={{ flex: 1, minHeight: 0, marginRight: -24 }}
             styles={{ viewport: { paddingRight: 24 } }}
           >
-            <Text c="var(--ink-2)" mb="md">
+            <Text c="var(--ink-2)" mb="md" maw={640}>
               Your balance is made up of individual coins called UTXOs (unspent transaction
               outputs). Select any below to spend them in a specific transaction.
             </Text>

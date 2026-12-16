@@ -462,7 +462,7 @@ export default function AddressesPage() {
         </Tabs.List>
 
         <Tabs.Panel value={activeTab || generation_tab} className="page-tab-panel">
-          <Text c="var(--ink-2)" mb="md">
+          <Text c="var(--ink-2)" mb="md" maw={640}>
             {activeTab ? ADDRESS_DESCRIPTIONS[activeTab] : ""}
           </Text>
 
