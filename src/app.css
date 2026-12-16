@@ -67,6 +67,12 @@ body {
   overflow: hidden;
 }
 
+/* Running text breaks evenly, so a paragraph never ends on one short word. */
+p,
+.mantine-Text-root {
+  text-wrap: pretty;
+}
+
 /* Bold inside running text, on the theme's weight scale. */
 b,
 strong {

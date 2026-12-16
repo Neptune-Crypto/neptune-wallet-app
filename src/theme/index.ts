@@ -102,6 +102,10 @@ const theme = createTheme({
         error: { "--input-error-size": rem(13) },
         description: { "--input-description-size": rem(13) },
       }),
+      // Help that runs to two or three lines gets room to be read.
+      styles: {
+        description: { lineHeight: 1.45 },
+      },
     },
     // Small fields and their option lists, as small buttons below.
     Input: {
