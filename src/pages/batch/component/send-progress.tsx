@@ -51,17 +51,14 @@ export default function SendProgress({
 
   return (
     <div className="panel" style={{ padding: "18px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 22 }}>
-        <Loader size={22} />
-        <div>
-          <Text fz={17} fw={650}>
-            Sending <Amount value={amount} unit shown /> to {count}{" "}
-            {count === 1 ? "recipient" : "recipients"}
-          </Text>
-          <Text fz={13} c="var(--ink-2)">
-            Started {formatDuration((now - sending.startedAt) / 1000)} ago
-          </Text>
-        </div>
+      <div style={{ marginBottom: 22 }}>
+        <Text fz={17} fw={650}>
+          Sending <Amount value={amount} unit shown /> to {count}{" "}
+          {count === 1 ? "recipient" : "recipients"}
+        </Text>
+        <Text fz={13} c="var(--ink-2)">
+          Started {formatDuration((now - sending.startedAt) / 1000)} ago
+        </Text>
       </div>
       <div className={classes.steps}>
         {PHASES.map((phase, index) => {
@@ -69,9 +66,14 @@ export default function SendProgress({
           const description = index === 0 && rebuilding ? REBUILD_DESCRIPTION : phase.description;
           return (
             <div key={phase.label} className={classes.step} data-state={state}>
-              <div className={classes.bullet}>
-                {state === "done" ? <IconCheck size={15} stroke={3} /> : index + 1}
-              </div>
+              {/* The step being worked on spins in place of its number. */}
+              {state === "active" ? (
+                <Loader size={28} className={classes.spinner} />
+              ) : (
+                <div className={classes.bullet}>
+                  {state === "done" ? <IconCheck size={15} stroke={3} /> : index + 1}
+                </div>
+              )}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className={classes.stepTitle}>{phase.label}</div>
                 {state === "active" && description && (
@@ -79,7 +81,6 @@ export default function SendProgress({
                     {description}
                   </Text>
                 )}
-                {state === "active" && <div className={classes.activity} />}
               </div>
             </div>
           );

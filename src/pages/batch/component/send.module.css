@@ -127,10 +127,8 @@
   background: var(--color-positive);
   color: #fff;
 }
-.step[data-state="active"] .bullet {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
-  color: var(--accent);
+.spinner {
+  flex: none;
 }
 .stepTitle {
   font-weight: 560;
@@ -139,43 +137,6 @@
 .step[data-state="todo"] .stepTitle {
   color: var(--ink-3);
   font-weight: 500;
-}
-
-/* Shows that work is going on without claiming how far along it is. */
-.activity {
-  position: relative;
-  max-width: 420px;
-  height: 6px;
-  margin-top: 10px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: var(--accent-soft);
-}
-.activity::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 34%;
-  border-radius: 99px;
-  background: var(--accent);
-  animation: slide 1.6s ease-in-out infinite;
-}
-@keyframes slide {
-  from {
-    left: -34%;
-  }
-  to {
-    left: 100%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .activity::after {
-    left: 0;
-    width: 100%;
-    opacity: 0.5;
-    animation: none;
-  }
 }
 
 .pendingHeader {
