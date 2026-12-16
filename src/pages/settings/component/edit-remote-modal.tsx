@@ -52,7 +52,8 @@ export default function EditRemoteModal({
         <Button
           variant="subtle"
           mr="auto"
-          ml={-12}
+          // Its padding and border, so the text starts on the field's edge.
+          ml={-19}
           disabled={newValue === DEFAULT_NODE}
           onClick={() => setNewValue(DEFAULT_NODE)}
         >

@@ -28,9 +28,12 @@ export function WizardSteps({ steps, active }: { steps: string[]; active: number
 export function WizardFooter({ onBack, children }: { onBack: () => void; children: ReactNode }) {
   return (
     <div className={classes.footer}>
+      {/* Pulled left by its padding and border, so the arrow sits on the
+          column edge. */}
       <Button
         variant="subtle"
         color="gray"
+        ml={-13}
         leftSection={<IconArrowLeft size={16} />}
         onClick={onBack}
       >

@@ -122,7 +122,7 @@ export default function ExportWalletModal(props: Props) {
           <Button
             variant="subtle"
             mr="auto"
-            ml={-12}
+            ml={-13}
             leftSection={copyed ? <IconCheck size={16} /> : <IconCopy size={16} />}
             onClick={copy}
           >
