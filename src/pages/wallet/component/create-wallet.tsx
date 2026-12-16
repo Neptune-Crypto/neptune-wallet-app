@@ -1,5 +1,6 @@
 import { addWallet, setCurrentWallet } from "@/commands/wallet";
 import DialogFooter from "@/components/dialog-footer";
+import SeedCover from "@/components/seed-cover";
 import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock } from "@/store/sync/hooks";
@@ -7,7 +8,7 @@ import { queryLatestBlock } from "@/store/sync/sync-slice";
 import { notify } from "@/utils/notify";
 import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
 import { Button, Checkbox, Input, TextInput } from "@mantine/core";
-import { IconEye, IconReload } from "@tabler/icons-react";
+import { IconReload } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import onboarding from "../../home/onboarding.module.css";
 
@@ -80,12 +81,11 @@ export default function CreateWallet({
               ))}
           </div>
           {!visibleMnemonic && (
-            <button type="button" className={onboarding.cover} onClick={reveal}>
-              <IconEye size={22} />
+            <SeedCover onClick={reveal}>
               {revealedOnce
                 ? "Hidden again. Click to show the words."
                 : "Make sure nobody is looking"}
-            </button>
+            </SeedCover>
           )}
         </div>
       </Input.Wrapper>

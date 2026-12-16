@@ -1,3 +1,4 @@
+import SeedCover from "@/components/seed-cover";
 import { useAppDispatch } from "@/store/hooks";
 import { useMnemonic } from "@/store/wallet/hooks";
 import { setMnemonic } from "@/store/wallet/wallet-slice";
@@ -6,7 +7,7 @@ import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
 import { Button } from "@mantine/core";
 import * as bip39 from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
-import { IconCloudOff, IconEye, IconPencil, IconReload } from "@tabler/icons-react";
+import { IconCloudOff, IconPencil, IconReload } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { WizardFooter } from "../../home/component/wizard";
 import classes from "../../home/onboarding.module.css";
@@ -56,14 +57,11 @@ export default function SecureWallet(props: Props) {
             ))}
         </div>
         {!visibleMnemonic && (
-          <button type="button" className={classes.cover} onClick={reveal}>
-            <span className={classes.coverPill}>
-              <IconEye size={20} />
-              {revealedOnce
-                ? "Hidden again. Click to show the words."
-                : "Make sure nobody is looking"}
-            </span>
-          </button>
+          <SeedCover onClick={reveal}>
+            {revealedOnce
+              ? "Hidden again. Click to show the words."
+              : "Make sure nobody is looking"}
+          </SeedCover>
         )}
       </div>
       <div className={classes.rules}>

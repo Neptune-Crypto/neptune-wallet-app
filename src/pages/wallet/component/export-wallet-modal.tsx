@@ -1,5 +1,6 @@
 import { ExportWallet } from "@/commands/wallet";
 import DialogFooter from "@/components/dialog-footer";
+import SeedCover from "@/components/seed-cover";
 import { notify } from "@/utils/notify";
 import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
 import { Button, Modal, PasswordInput, Text } from "@mantine/core";
@@ -105,10 +106,7 @@ export default function ExportWalletModal(props: Props) {
           ))}
         </div>
         {!showMnemonic && (
-          <button type="button" className={onboarding.cover} onClick={clickShowMnemonic}>
-            <IconEye size={22} />
-            Make sure nobody is looking
-          </button>
+          <SeedCover onClick={clickShowMnemonic}>Make sure nobody is looking</SeedCover>
         )}
       </div>
       {showMnemonic && (
