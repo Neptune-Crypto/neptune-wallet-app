@@ -119,6 +119,11 @@ const theme = createTheme({
     // Three button levels: filled for the one main action of a view or dialog,
     // "default" (outlined) for the rest, "subtle" for minor text actions.
     Button: {
+      // Marks filled buttons, which carry no variant attribute when filled is
+      // the default, so app.css can fade them when disabled.
+      classNames: (_theme: any, props: any) => ({
+        root: !props.variant || props.variant === "filled" ? "btn-filled" : undefined,
+      }),
       vars: (_theme: any, props: any) => {
         const root: Record<string, string> = {};
         if (props.size === "xs" || props.size === "compact-xs") {

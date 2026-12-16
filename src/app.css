@@ -94,6 +94,14 @@ strong {
   border-color: var(--field-line);
 }
 
+/* A filled button that cannot be pressed yet keeps its own colour, faded, so
+   it still reads as the view's main action rather than Mantine's grey. */
+.mantine-Button-root.btn-filled:where(:disabled, [data-disabled]):not([data-loading]) {
+  background: var(--button-bg, var(--mantine-primary-color-filled));
+  color: var(--button-color, var(--mantine-color-white));
+  opacity: 0.42;
+}
+
 /* Toasts rise above a page's bottom bar when it has one. Padding rather than
    an offset, so Mantine's own gap from the window edge stays. */
 .mantine-Notifications-root[data-position="bottom-right"] {
