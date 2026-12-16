@@ -26,6 +26,9 @@
     ),
     linear-gradient(135deg, var(--balancebackground) 0%, var(--balancebackgrounddeep) 100%);
 }
+.total ::selection {
+  background: rgba(255, 255, 255, 0.28);
+}
 .totalLabel {
   display: flex;
   /* Clear of the eye button on both sides, so the label stays centred. */

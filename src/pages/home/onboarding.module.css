@@ -281,3 +281,6 @@ button.word[data-slot="filled"] {
 .syncLine {
   color: rgba(255, 255, 255, 0.78);
 }
+.syncLine::selection {
+  background: rgba(255, 255, 255, 0.28);
+}

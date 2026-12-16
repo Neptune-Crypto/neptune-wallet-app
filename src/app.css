@@ -73,6 +73,14 @@ strong {
   font-weight: 620;
 }
 
+/* Selected text in the accent's tint; on the navy sidebar, in white. */
+::selection {
+  background: rgba(62, 70, 202, 0.24);
+}
+.mantine-AppShell-navbar ::selection {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .main {
   background: var(--navbarbackground);
   height: 100vh;
