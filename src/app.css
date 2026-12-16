@@ -113,9 +113,12 @@ strong {
   font-family: var(--mantine-font-family);
 }
 
-/* A filled button that cannot be pressed yet keeps its own colour, faded, so
-   it still reads as the view's main action rather than Mantine's grey. */
-.mantine-Button-root.btn-filled:where(:disabled, [data-disabled]):not([data-loading]) {
+/* A filled or text button that cannot be pressed yet keeps its own colour,
+   faded, rather than Mantine's grey box: the main action still reads as one,
+   and a text button shows no box past the column it lines up with. */
+.mantine-Button-root:is(.btn-filled, [data-variant="subtle"]):where(:disabled, [data-disabled]):not(
+    [data-loading]
+  ) {
   background: var(--button-bg, var(--mantine-primary-color-filled));
   color: var(--button-color, var(--mantine-color-white));
   opacity: 0.42;
