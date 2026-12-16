@@ -57,10 +57,12 @@ export default function SecureWallet(props: Props) {
         </div>
         {!visibleMnemonic && (
           <button type="button" className={classes.cover} onClick={reveal}>
-            <IconEye size={22} />
-            {revealedOnce
-              ? "Hidden again. Click to show the words."
-              : "Make sure nobody is looking"}
+            <span className={classes.coverPill}>
+              <IconEye size={20} />
+              {revealedOnce
+                ? "Hidden again. Click to show the words."
+                : "Make sure nobody is looking"}
+            </span>
           </button>
         )}
       </div>

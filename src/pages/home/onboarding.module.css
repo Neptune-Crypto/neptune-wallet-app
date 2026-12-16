@@ -207,9 +207,10 @@ button.word[data-slot="filled"] {
   color: var(--ink-3);
 }
 
+/* Covers the grid edge to edge; the grid shows through only as a blur. */
 .cover {
   position: absolute;
-  inset: -4px;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -217,7 +218,8 @@ button.word[data-slot="filled"] {
   gap: 6px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(245, 247, 252, 0.94);
+  background: rgba(245, 247, 252, 0.6);
+  backdrop-filter: blur(6px);
   color: var(--ink-2);
   font: inherit;
   font-weight: 560;
@@ -225,6 +227,18 @@ button.word[data-slot="filled"] {
 }
 .cover:hover {
   color: var(--ink);
+}
+.coverPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgba(20, 22, 44, 0.06),
+    0 6px 18px rgba(20, 22, 44, 0.1);
 }
 
 .rules {
