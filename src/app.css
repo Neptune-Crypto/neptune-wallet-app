@@ -8,7 +8,7 @@
   /* Text: primary, secondary, labels. Lines: borders, row separators. */
   --ink: #14162c;
   --ink-2: #555b70;
-  --ink-3: #676d85;
+  --ink-3: #62687f;
   --line: #e3e6f0;
   --line-2: #eef0f6;
   /* Border of input fields. */
@@ -32,9 +32,9 @@
   --navbarcolor: #b5b6c9;
   --navbaractivecolor: #ffffff;
   --synccardbackground: #141432;
-  /* Balance card gradient. White text on the light end just clears 4.5:1;
-     the deep end is darker still. */
-  --balancebackground: #6672b0;
+  /* Balance card gradient. Dark enough at the light end that the label, the
+     decimals and the unit, which step back by opacity, still clear 4.5:1. */
+  --balancebackground: #5c68a8;
   --balancebackgrounddeep: #3a4373;
   --primaryhighlight: #6972ff;
   /* Green for money coming in and for what is done or valid; red for errors

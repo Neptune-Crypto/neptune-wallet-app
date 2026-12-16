@@ -33,7 +33,7 @@
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-  opacity: 0.8;
+  opacity: 0.9;
 }
 /* A long name gives way, so "balance" always shows. */
 .accountName {
@@ -52,7 +52,7 @@
 .figure :global(.amount-decimals) {
   font-size: 0.6em;
   color: inherit;
-  opacity: 0.75;
+  opacity: 0.85;
 }
 .figure :global(.amount-unit) {
   margin-left: 6px;
@@ -60,7 +60,7 @@
   font-weight: 500;
   letter-spacing: 0;
   color: inherit;
-  opacity: 0.65;
+  opacity: 0.85;
 }
 
 .parts {
