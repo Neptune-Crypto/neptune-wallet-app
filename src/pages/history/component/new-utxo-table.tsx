@@ -27,7 +27,7 @@ import { useNavigate } from "react-router-dom";
 
 function DayCell({ timestamp }: { timestamp: number }) {
   return (
-    <Tooltip label={formatExact(timestamp)} openDelay={300}>
+    <Tooltip label={formatExact(timestamp)}>
       <Text span>{formatDay(timestamp)}</Text>
     </Tooltip>
   );

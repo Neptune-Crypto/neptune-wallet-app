@@ -181,6 +181,8 @@ const theme = createTheme({
     Tooltip: {
       defaultProps: {
         withArrow: true,
+        // Long enough not to flash as the pointer crosses an icon.
+        openDelay: 300,
       },
     },
     Text: {

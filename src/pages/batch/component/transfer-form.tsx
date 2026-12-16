@@ -65,7 +65,7 @@ export default function TransferForm(props: Props) {
         }}
       />
       {settled ? (
-        <Tooltip label="Change the address" openDelay={500}>
+        <Tooltip label="Change the address">
           <UnstyledButton className={classes.resolved} onClick={() => setEditingAddress(true)}>
             <ContactAvatar name={recipientName} />
             <Box style={{ minWidth: 0 }}>

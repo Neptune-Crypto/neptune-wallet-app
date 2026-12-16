@@ -558,11 +558,7 @@ export default function AddressesPage() {
                         {item.last_received_height !== null && (
                           <>
                             {item.last_received_timestamp !== null && (
-                              <Tooltip
-                                label={formatExact(item.last_received_timestamp)}
-
-                                openDelay={300}
-                              >
+                              <Tooltip label={formatExact(item.last_received_timestamp)}>
                                 <Text style={{ whiteSpace: "nowrap" }}>
                                   {formatDay(item.last_received_timestamp)}
                                 </Text>
