@@ -48,12 +48,13 @@ function App() {
     // UpdateProvider owns the single update check; UpdateHandler (startup prompt),
     // the About view, and the sidebar badge all read from it.
     <UpdateProvider>
-      <WindowTitlebarCard />
       <UpdateHandler />
       <NotificationCard />
       <InitApp />
       <AutoLockWatcher />
       <ViewPort />
+      {/* After the page, so Tab reaches the window buttons last. */}
+      <WindowTitlebarCard />
     </UpdateProvider>
   );
 }

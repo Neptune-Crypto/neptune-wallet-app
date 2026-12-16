@@ -1,33 +1,55 @@
+/* Minimise, maximise and close, sized and coloured as Windows draws its own. */
 .titlebar {
-  height: 30px;
-  background: transparent;
-  user-select: none;
-  display: flex;
-  justify-content: flex-end;
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-}
-
-.titlebar-button {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  width: 30px;
-  height: 30px;
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+  height: 32px;
+  background: transparent;
   user-select: none;
-  -webkit-user-select: none;
+  --caption-ink: rgba(0, 0, 0, 0.9);
+  --caption-ink-off: rgba(0, 0, 0, 0.36);
+  --caption-hover: rgba(0, 0, 0, 0.06);
+  --caption-press: rgba(0, 0, 0, 0.04);
 }
-
-.titlebar-button:hover {
-  background: #cccccc;
+.titlebar-button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--caption-ink);
+  font:
+    10px/1 "Segoe Fluent Icons",
+    "Segoe MDL2 Assets";
+  cursor: default;
 }
-
+.titlebar[data-inactive] .titlebar-button {
+  color: var(--caption-ink-off);
+}
+.titlebar .titlebar-button:hover {
+  background: var(--caption-hover);
+  color: var(--caption-ink);
+}
+.titlebar .titlebar-button:active {
+  background: var(--caption-press);
+}
 #titlebar-close:hover {
-  background: #e5484d;
+  background: #c42b1c;
+  color: #fff;
 }
-
-#titlebar-close:hover img {
-  filter: brightness(0) invert(1);
+#titlebar-close:active {
+  background: rgba(196, 43, 28, 0.9);
+  color: rgba(255, 255, 255, 0.7);
+}
+.titlebar-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }

@@ -13,7 +13,7 @@ export default function WithTitlePageHeader({
   buttons?: React.ReactNode;
 }) {
   return (
-    // The header row starts clear of the fixed window controls (30px), level
+    // The header row starts clear of the fixed window controls (32px), level
     // with the sidebar logo.
     <Container
       fluid
