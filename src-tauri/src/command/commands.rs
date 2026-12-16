@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
+use neptune_primitives::block_selector::BlockSelector;
 use neptune_primitives::network::Network;
 use neptune_wallet::address::KeyType;
 use neptune_wallet::address::ReceivingAddress;
@@ -399,6 +400,36 @@ pub(crate) async fn lock_wallet() -> Result<()> {
         .context("failed to stop RPC server")
         .into_tauri_result()?;
     Ok(())
+}
+
+/// The first block mined at or after `millis` (Unix time in milliseconds), or
+/// the newest block when every block is older. Each block is mined later than
+/// its parent, so a binary search over the node's headers finds it.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn block_height_at(millis: u64) -> Result<u64> {
+    let client = rpc_client::node_rpc_client();
+    let tip: u64 = client
+        .get_tip_header()
+        .await
+        .into_tauri_result()?
+        .height
+        .into();
+    let (mut low, mut high) = (0, tip);
+    while low < high {
+        let middle = low + (high - low) / 2;
+        let header = client
+            .get_block_header(BlockSelector::Height(middle.into()))
+            .await
+            .into_tauri_result()?
+            .ok_or_else(|| format!("The node has no block {}.", block_number(middle)))?;
+        if header.timestamp.to_millis() < millis {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    Ok(low)
 }
 
 /// Whether a transaction is being created or broadcast right now. A window

@@ -28,6 +28,7 @@ const MAX_NUM_LINES_IN_LOG: usize = 5_000;
 fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
     let handler: fn(tauri::ipc::Invoke<R>) -> bool = tauri::generate_handler![
         command::commands::add_wallet,
+        command::commands::block_height_at,
         command::commands::delete_cache,
         command::commands::export_wallet,
         command::commands::generate_snapshot_file,

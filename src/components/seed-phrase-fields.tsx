@@ -1,4 +1,9 @@
 import Disclosure from "@/components/disclosure";
+import StartBlockField, {
+  describeScanFrom,
+  SCAN_FROM_START,
+  ScanFrom,
+} from "@/components/start-block-field";
 import { useLatestBlock } from "@/store/sync/hooks";
 import { checkSeedPhrase, normalizeMnemonic, SEED_WORDS } from "@/utils/mnemonic";
 import { Flex, MantineSize, NumberInput, Textarea, Tooltip } from "@mantine/core";
@@ -8,19 +13,22 @@ import { ReactNode } from "react";
 export interface SeedPhraseInput {
   mnemonic: string;
   numKeys: number;
-  startHeight: number;
+  startFrom: ScanFrom;
+  /** Null while the chosen month's block is being found, or could not be. */
+  startHeight: number | null;
 }
 
 export const EMPTY_SEED_PHRASE_INPUT: SeedPhraseInput = {
   mnemonic: "",
   numKeys: 25,
+  startFrom: SCAN_FROM_START,
   startHeight: 0,
 };
 
 // The backend rejects this too; checking here gives an inline error instead
 // of a failed import. Skipped while the newest block is unknown (0).
 function startsAboveTip(input: SeedPhraseInput, latestBlock: number) {
-  return latestBlock > 0 && input.startHeight > latestBlock;
+  return latestBlock > 0 && (input.startHeight ?? 0) > latestBlock;
 }
 
 /** Whether the fields hold an import the backend will accept. */
@@ -28,6 +36,7 @@ export function seedPhraseInputReady(input: SeedPhraseInput, latestBlock: number
   return (
     checkSeedPhrase(input.mnemonic).valid &&
     input.numKeys >= 1 &&
+    input.startHeight !== null &&
     !startsAboveTip(input, latestBlock)
   );
 }
@@ -96,11 +105,11 @@ export default function SeedPhraseFields({
         label="Advanced options"
         summary={`Scans ${value.numKeys.toLocaleString("en-US")} ${
           value.numKeys === 1 ? "address" : "addresses"
-        } from block ${value.startHeight.toLocaleString("en-US")}`}
+        } ${describeScanFrom(value.startFrom, value.startHeight)}`}
         // A folded field with an error would disable the button and show no reason.
         forceOpen={aboveTip || noKeys}
       >
-        <Flex direction="row" gap={16} pt={8}>
+        <Flex direction="row" gap={16} pt={8} align="flex-start">
           <NumberInput
             w="50%"
             size={size}
@@ -119,29 +128,21 @@ export default function SeedPhraseFields({
             value={value.numKeys}
             onChange={(next) => onChange({ ...value, numKeys: Number(next) })}
           />
-          <NumberInput
-            w="50%"
-            size={size}
-            label={
-              <HintedLabel
-                label="Start block"
-                hint="Scanning for this account's funds starts from this block. Earlier blocks are skipped, so use a block at or before the account's first transaction, or leave 0 to scan the whole chain."
-              />
-            }
-            min={0}
-            max={latestBlock > 0 ? latestBlock : undefined}
-            hideControls
-            thousandSeparator
-            allowDecimal={false}
-            allowNegative={false}
-            error={
-              aboveTip
-                ? `Above the newest block (${latestBlock.toLocaleString("en-US")}).`
-                : undefined
-            }
-            value={value.startHeight}
-            onChange={(next) => onChange({ ...value, startHeight: Number(next) })}
-          />
+          <div style={{ width: "50%" }}>
+            <StartBlockField
+              size={size}
+              label={
+                <HintedLabel
+                  label="Created around"
+                  hint="Scanning for this account's funds starts a little before this month; earlier blocks are skipped. Pick a month at or before the account's first transaction, or the start of the chain when unsure."
+                />
+              }
+              from={value.startFrom}
+              height={value.startHeight}
+              latestBlock={latestBlock}
+              onChange={(startFrom, startHeight) => onChange({ ...value, startFrom, startHeight })}
+            />
+          </div>
         </Flex>
       </Disclosure>
     </>
