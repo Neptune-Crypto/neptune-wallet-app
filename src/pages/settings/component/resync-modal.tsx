@@ -13,8 +13,8 @@ export default function ResyncModal({ opened, close }: { opened: boolean; close:
   const [height, setHeight] = useState<number | null>(0);
   const [loading, setLoading] = useState(false);
   const latestBlock = useLatestBlock();
-  // The backend rejects this too; checking here gives an inline error instead
-  // of a failed rescan. Skipped while the tip is unknown (0).
+  // The backend rejects this too; checking here keeps Rescan disabled while
+  // the field shows why. Skipped while the tip is unknown (0).
   const aboveTip = latestBlock > 0 && (height ?? 0) > latestBlock;
 
   useEffect(() => {

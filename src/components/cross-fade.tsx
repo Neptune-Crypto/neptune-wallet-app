@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 
 interface CrossFadeProps {
-  /** What the content shows, such as the amount. A new value fades in over the old. */
+  /** What the content shows, such as the amount; a change starts the fade. */
   value: string;
   children: ReactNode;
 }

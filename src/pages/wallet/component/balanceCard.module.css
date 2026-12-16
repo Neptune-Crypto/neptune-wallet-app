@@ -1,4 +1,3 @@
-/* The total and its parts: two cards of equal width. */
 .cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -111,7 +110,7 @@
 .part[data-lead] dd {
   font-weight: 620;
 }
-/* A part that is zero keeps its place, so the card never changes shape. */
+/* A zero part is greyed, not removed, so the card never changes shape. */
 .part[data-zero] dd {
   color: var(--ink-3);
 }

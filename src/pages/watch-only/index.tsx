@@ -253,9 +253,8 @@ export default function WatchOnlyPage() {
           <Loader />
         </Center>
       ) : isLoading && addresses.length === 0 ? (
-        // Switching accounts: hold a stable empty area (no message) until the
-        // new account's list arrives, so the empty state never flashes over an
-        // account that actually has entries.
+        // Switching accounts: a blank area until the new list arrives, so the
+        // empty state never flashes over an account that has entries.
         <Box style={{ flex: 1, minHeight: 0 }} />
       ) : addresses.length === 0 ? (
         <div className="panel">

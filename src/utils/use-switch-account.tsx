@@ -11,8 +11,8 @@ import { describeError } from "@/utils/error-text";
 import { notify } from "@/utils/notify";
 import { Text } from "@mantine/core";
 
-// The one way the active account changes. A send belongs to the account that
-// started it, so nothing changes the account until that send is out.
+// A send belongs to the account that started it, so the active account must
+// not change, by a switch or by adding an account, until that send is out.
 export function useSwitchAccount() {
   const dispatch = useAppDispatch();
   const { serverUrl } = useSettingActionData();

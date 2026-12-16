@@ -22,7 +22,7 @@ export function useHideAmounts() {
   });
 }
 
-/** The same switch, for code outside a component. */
+/** Whether amounts are hidden, for code outside a component. */
 export function amountsHidden(): boolean {
   return readLocalStorageValue({ key: STORAGE_KEY, defaultValue: false });
 }

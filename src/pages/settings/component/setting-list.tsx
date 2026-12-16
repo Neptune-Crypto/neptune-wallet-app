@@ -58,8 +58,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// The node's host is enough to recognise it; the full address is in the dialog.
-/** A path that wraps only after its separators, never inside a folder name. */
+/** Lets a path wrap after its separators rather than inside a folder name. */
 function WrappingPath({ path }: { path: string }) {
   return (
     <>
@@ -73,6 +72,7 @@ function WrappingPath({ path }: { path: string }) {
   );
 }
 
+// The node's host is enough to recognise it; the full address is in the dialog.
 function hostOf(url: string) {
   try {
     return new URL(url).host || url;

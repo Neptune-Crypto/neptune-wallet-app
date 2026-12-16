@@ -58,7 +58,7 @@ export interface HistoryState {
   perDay: DayHistory[];
   loadingAvailableUtxos: boolean;
   availableUtxos: UtxoItem[];
-  /** The account and sort order the UTXO list was loaded for. */
+  /** The account, sort order and locked-coin filter the UTXO list was loaded for. */
   utxosFor: string | null;
   inExecutionTx: Transaction | null;
 }
@@ -115,7 +115,7 @@ export interface MerageHistory {
   outputs: (OutputInfo | string)[];
   batchOutput?: SendInputItem[];
   utxos: HistoryUtxo[];
-  /** The own addresses coins in this block came in on. */
+  /** The wallet's own addresses that coins in this block came in on. */
   receivedOn?: ReceivedOn[];
 }
 
@@ -184,7 +184,7 @@ export interface AuthData {
   loading: boolean;
   hasAuth: boolean;
   hasPassword: boolean;
-  // False until the backend has answered whether a password is set.
+  // False until the password check has finished.
   checked: boolean;
 }
 

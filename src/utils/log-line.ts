@@ -3,7 +3,7 @@ import { format } from "date-fns";
 export type LogLevel = "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR";
 
 export interface LogLine {
-  /** Local time of day, or "" for a line that carries no timestamp. */
+  /** Time of day, converted to local time when stamped in UTC; "" when there is none. */
   time: string;
   level: LogLevel | "";
   module: string;

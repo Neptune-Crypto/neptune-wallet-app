@@ -34,7 +34,7 @@ export function addressTypeTitle(type: string): string {
 // An address never changes type, so each one is asked about once per run.
 const known = new Map<string, string>();
 
-/** Key type of each address ("Generation", "EcHybrid", ...), from the backend parser. */
+/** Key type of each address ("Generation", "EC hybrid", ...), from the backend parser. */
 export function useAddressTypes(addresses: string[]): Record<string, string> {
   const [, setVersion] = useState(0);
   const key = addresses.join("\n");

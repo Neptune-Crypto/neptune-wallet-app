@@ -43,7 +43,7 @@ pub(crate) struct AddressBalances {
     /// Non-symmetric keys with at least one UTXO, ordered by key type and
     /// index.
     pub by_key: Vec<AddressBalance>,
-    /// All symmetric keys: change and the wallet's own mining rewards.
+    /// All symmetric keys, which hold change.
     pub internal: AddressTotals,
     /// UTXOs that match no known or future key.
     pub unattributed: AddressTotals,
@@ -123,7 +123,7 @@ impl Sums {
 }
 
 impl super::WalletState {
-    /// The key of each receiver preimage, for every known and future key.
+    /// Each key's type and index by its receiver preimage, look-ahead keys included.
     pub(super) fn key_owners(&self) -> HashMap<Digest, (KeyType, u64)> {
         let mut owner = HashMap::new();
         for key_type in KeyType::iter() {

@@ -13,9 +13,9 @@ import App from "./App";
 import { store } from "./store";
 import theme from "./theme";
 
-// Mantine's own text colors are tuned for a white page. These match the app's
-// ink scale; the dimmed one clears WCAG AA on the tinted background. The greys
-// below are the ones Mantine draws controls, icons, tooltips and menus with.
+// Mantine's text colours, matched to the app's ink scale; the dimmed one clears
+// WCAG AA on the tinted background. The greys below are the ones Mantine draws
+// controls, icons, tooltips and menus with.
 const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {},
   light: {

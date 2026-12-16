@@ -138,7 +138,6 @@ impl super::WalletState {
         Ok(())
     }
 
-    /// The labels of all addresses, by key type and index.
     pub(crate) async fn address_labels(&self) -> Result<HashMap<(KeyType, u64), String>> {
         let rows: Vec<(String, i64, String)> =
             sqlx::query_as("SELECT key_type, key_index, label FROM address_labels")

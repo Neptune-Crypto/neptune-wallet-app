@@ -1,6 +1,5 @@
 // Errors reach the interface as strings from Tauri commands, as replies from
-// the wallet's local server, or as plain Error objects. This is the one place
-// that turns them into something to read.
+// the wallet's local server, or as plain Error objects.
 
 /** The text an error arrived with, whatever its shape. */
 export function rawErrorText(error: unknown): string {
@@ -14,7 +13,6 @@ export function rawErrorText(error: unknown): string {
   return "";
 }
 
-// Errors with a known cause, and the sentence shown for each.
 const KNOWN_CAUSES: [RegExp, string][] = [
   [/wrong password|password is wrong/i, "Incorrect password. Check Caps Lock and try again."],
   [/password (is )?not set/i, "No password has been set yet."],

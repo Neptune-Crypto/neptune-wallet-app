@@ -32,8 +32,6 @@ export default function SelecteContact({
     setQuery("");
   }, [opened]);
 
-  // Saved contacts and the wallet's own addresses (type "owner", for moving
-  // funds between accounts) are listed apart.
   const needle = query.trim().toLowerCase();
   const list = (contracts ?? []).filter(
     (element) =>
@@ -41,6 +39,8 @@ export default function SelecteContact({
       element.aliasName.toLowerCase().includes(needle) ||
       element.address.toLowerCase().includes(needle)
   );
+  // Saved contacts and the wallet's own addresses (type "owner", for moving
+  // funds between accounts) are listed apart.
   const contacts = list.filter((element) => element.type !== "owner");
   const myAccounts = list.filter((element) => element.type === "owner");
 

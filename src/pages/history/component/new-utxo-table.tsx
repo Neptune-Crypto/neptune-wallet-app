@@ -185,8 +185,8 @@ export default function NewUtxoTable() {
         </Flex>
       </Flex>
       <Box pos="relative" className="panel panel-clip" mih={120} style={{ overflowX: "auto" }}>
-        {/* A refresh of the same list keeps its rows; another account's or
-            order's rows stay hidden until the new list arrives. */}
+        {/* A refresh of the same list keeps its rows; another account's, order's
+            or filter's rows stay hidden until the new list arrives. */}
         <LoadingOverlay
           visible={
             loading &&
@@ -234,7 +234,6 @@ export default function NewUtxoTable() {
             <Table.Tbody>{rows}</Table.Tbody>
           </Table>
         ) : (
-          // "coins", not "transactions": this tab lists coins.
           !loading && <EmptyTable message="No coins yet" />
         )}
       </Box>

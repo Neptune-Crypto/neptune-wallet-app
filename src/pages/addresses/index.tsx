@@ -52,7 +52,6 @@ const viewing_tab = "viewing";
 const ec_hybrid_tab = "echybrid";
 const uri_scheme_prefix = "NPT";
 
-// Shown instead of an amount for an address that never received anything.
 const unused = (
   <Text span fz={13} c="var(--ink-3)">
     Unused
@@ -548,7 +547,7 @@ export default function AddressesPage() {
                           )}
                         </Flex>
                         {/* Abbreviated on every tab; the QR and copy actions
-                              carry the full address, hence copy={false}. */}
+                            carry the full address, hence copy={false}. */}
                         <MonoText value={item.address} copy={false} c="var(--ink-2)" />
                       </Table.Td>
                       <Table.Td ta="right">

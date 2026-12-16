@@ -12,9 +12,9 @@ export function addressNumber(keyType: NeptuneKeyType, keyIndex: number) {
 }
 
 /**
- * Title of an incoming entry: "Received on Donations", "Received on generation
- * address #6", "Received on Donations and generation address #6", "Received on Donations and 2 others".
- * Plain "Received" when no own address is known.
+ * Title of an incoming entry: "Received on Donations", "Received on Donations
+ * and generation address #6", "Received on Donations and 2 others", or plain
+ * "Received" when no own address is known.
  */
 export function receivedTitle(keys: ReceivedOn[] = []) {
   const names = keys.map((key) => key.label || addressNumber(key.key_type, key.key_index));

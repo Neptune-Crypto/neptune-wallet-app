@@ -32,7 +32,7 @@ const theme = createTheme({
     },
   },
   primaryColor: "myColor",
-  // Four corner radii: 8 for controls, 12 for notes and menus, 14 for panels
+  // Corner radii: 8 for controls, 12 for notes and menus, 14 for panels
   // and the content area, 16 for dialogs and the lock card.
   defaultRadius: "md",
   colors: {
@@ -50,8 +50,8 @@ const theme = createTheme({
       "#424e88",
       "#364379",
     ],
-    // Deeper than Mantine's red from shade 6 up, so white text on a filled
-    // button and red text on white both clear 4.5:1.
+    // Deeper than Mantine's red, so white text on a filled button and red
+    // text on white both clear 4.5:1.
     red: [
       "#fdecec",
       "#fbd9d9",
@@ -68,8 +68,8 @@ const theme = createTheme({
   components: {
     Notification: {
       styles: {
-        // Mantine dims the message to gray-6 under a title, which fails AA on
-        // the white toast.
+        // Mantine sets a message under a title in gray-6, the app's label grey
+        // (main.tsx); a message is secondary text, gray-7.
         description: {
           color: "var(--mantine-color-gray-7)",
         },
@@ -107,7 +107,6 @@ const theme = createTheme({
         description: { lineHeight: 1.45 },
       },
     },
-    // Small fields and their option lists, as small buttons below.
     Input: {
       vars: (_theme: any, props: any) => ({
         wrapper: props.size === "xs" ? { "--input-fz": rem(13) } : {},

@@ -491,7 +491,6 @@ export default function BatchTranferPage() {
     setCustomFee(false);
     setSelectedInputs([]);
     setSelectedAmount("");
-    // The backend's last status would otherwise linger: nothing else clears it.
     dispatch(updateSendState(""));
   }
 
@@ -599,7 +598,7 @@ export default function BatchTranferPage() {
     <WithTitlePageHeader
       title="Send"
       buttons={
-        // The send ceiling, the same figure as Available on the Wallet page.
+        // The same figure as Available on the Wallet page.
         <Box ta="right">
           <Text c="var(--ink-2)">
             Available{" "}

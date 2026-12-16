@@ -64,7 +64,7 @@ function pendingAsHistory(item: ExecutionHistory): MerageHistory {
   };
 }
 
-// One confirmed entry per block and direction.
+// One confirmed entry per block; an entry whose amount changes counts as new.
 function entryId(history: MerageHistory) {
   return `${history.height}:${history.changeAmount}`;
 }

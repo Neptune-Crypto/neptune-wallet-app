@@ -77,8 +77,8 @@ const InitApp = (): null => {
   useEffect(() => {
     dispatch(queryCurrentPlatform());
     dispatch(checkAuthPassword());
-    // Plain config values that need no RPC server, so they are read once here.
-    // Settings updates them when the user changes one.
+    // Plain config values that need no RPC server: read at start-up, so
+    // Settings shows them from its first frame.
     dispatch(queryAutoLockMinutes());
     dispatch(queryDiskCache());
     dispatch(queryDataDir());

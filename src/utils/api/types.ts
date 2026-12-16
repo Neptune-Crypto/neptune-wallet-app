@@ -53,7 +53,7 @@ export interface HistoryData {
   received_on?: ReceivedOn | null;
 }
 
-// Matches the Rust ReceivedOn struct
+// Matches the Rust ReceivedOn struct.
 export interface ReceivedOn {
   key_type: NeptuneKeyType;
   key_index: number;
@@ -99,7 +99,7 @@ export interface AddressBalance extends AddressTotals {
 // Matches the Rust AddressBalances struct
 export interface AddressBalances {
   by_key: AddressBalance[];
-  // Symmetric keys: change and the wallet's own mining rewards.
+  // Symmetric keys, which hold change.
   internal: AddressTotals;
   // UTXOs that match no known key.
   unattributed: AddressTotals;

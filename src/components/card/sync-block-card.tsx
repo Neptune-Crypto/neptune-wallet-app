@@ -30,8 +30,8 @@ export default function SyncBlockCard() {
     }
   }, [syncedBlock, latestBlock]);
 
-  // When a new block was last seen arriving. Null for the tip found at start
-  // up, whose age is unknown.
+  // When a new block was last seen arriving. Null for the tip found at
+  // start-up, whose age is unknown.
   const [newestSeenAt, setNewestSeenAt] = useState<number | null>(null);
   const lastTip = useRef(latestBlock);
   useEffect(() => {
@@ -87,7 +87,7 @@ export default function SyncBlockCard() {
       {status.state === "synced" && (
         <div className={classes.detail}>
           Block {blocks(syncedBlock)}
-          {/* Its own line: in words the age does not fit beside the block. */}
+          {/* Its own line: an age in words does not fit beside the block number. */}
           {newestSeenAt !== null && (
             <div title="When this wallet saw the newest block">
               {formatAgo((now - newestSeenAt) / 1000)}

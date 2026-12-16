@@ -15,7 +15,8 @@ const LEVEL_FILTERS: Record<string, string | null> = {
   Errors: "ERROR",
 };
 
-// Memoized so the lines already on screen are left alone when new ones arrive.
+// Memoized so appended lines leave the rows above alone. Rows are keyed by
+// index, so lines rolling off the front of a full log re-render them all.
 const LogRow = memo(function LogRow({ line }: { line: LogLine }) {
   return (
     <div className={classes.line} data-level={line.level || undefined}>
@@ -74,7 +75,8 @@ export function LogView() {
     return () => observer.disconnect();
   }, []);
 
-  // A line already parsed keeps its object, so its row is not rendered again.
+  // A line already parsed keeps its object, so it is not parsed again and its
+  // row can skip rendering.
   const parsed = useRef(new Map<string, LogLine>());
   const lines = useMemo(() => {
     const next = new Map<string, LogLine>();

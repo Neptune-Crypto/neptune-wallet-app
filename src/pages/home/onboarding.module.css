@@ -207,7 +207,6 @@ button.word[data-slot="filled"] {
   color: var(--ink-3);
 }
 
-/* Covers the grid edge to edge; the grid shows through only as a blur. */
 .cover {
   position: absolute;
   inset: 0;
@@ -256,7 +255,7 @@ button.word[data-slot="filled"] {
 }
 
 /* The lock screen, and the blank screen before it, on the sidebar navy with
-   the balance card arcs. */
+   arcs like the balance card's. */
 .lockScreen {
   background:
     repeating-radial-gradient(
@@ -285,7 +284,7 @@ button.word[data-slot="filled"] {
   box-shadow: 0 24px 60px rgba(4, 6, 30, 0.45);
   text-align: center;
 }
-/* The sidebar status colours, on the same navy. */
+/* The sidebar's synced green, on the same navy. */
 .dot {
   width: 8px;
   height: 8px;

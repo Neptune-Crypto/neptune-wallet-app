@@ -202,7 +202,7 @@ fn create_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
             .min_inner_size(860.0, 630.0)
             .resizable(true)
             .visible(false)
-            // The lock screen navy, so the window opens in the colour it starts on.
+            // The navy of the lock screen the app starts on, so no white shows first.
             .background_color(tauri::window::Color(20, 20, 50, 255))
             .decorations(true)
             .shadow(true);

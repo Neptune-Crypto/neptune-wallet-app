@@ -21,11 +21,9 @@ export default function CreatePassword(props: Props) {
       let name = "Account 1";
       dispatch(setOneTimePassword(password));
       dispatch(setOneTimeWalletName(name));
-      // Only generate when no seed exists yet: Back returns through this step,
-      // and regenerating here would silently invalidate a seed the user already
-      // revealed and wrote down at the next step. Fresh seeds come only from
-      // the explicit "Change seed phrase" button (which announces itself), or
-      // after the previous seed was consumed by a completed creation.
+      // Only generate when there is no seed yet: Back returns through this
+      // step, and a new seed would silently replace one the user may have
+      // written down. Otherwise only "Change seed phrase" replaces it.
       if (!mnemonic) {
         dispatch(setMnemonic(bip39.generateMnemonic(wordlist, 192)));
       }

@@ -1,5 +1,5 @@
-/* Form on the left, summary on the right. A window too narrow for both gets
-   one column, with the total and the button pinned in a bar at the bottom. */
+/* A window too narrow for two columns gets one, with the total and the
+   button pinned in a bar at the bottom. */
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -44,7 +44,7 @@
   .summary:not([data-sending]) {
     display: none;
   }
-  /* Out to the window's edges, through the page's side and bottom padding. */
+  /* Out to the content panel's edges, through the page's side and bottom padding. */
   .bar {
     display: flex;
     align-items: center;

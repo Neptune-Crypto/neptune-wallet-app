@@ -73,9 +73,8 @@ function LockPage() {
     setChecking(false);
   }
 
-  // Before the backend answers, neither the welcome screen nor the password
-  // form is known to be the right one. The bare background has nothing that
-  // would then move.
+  // Until the backend answers, either the welcome screen or the password form
+  // may be due, so only the bare background shows: nothing on it can jump.
   if (!checked) {
     return <div className={`${classes.screen} ${classes.lockScreen}`} data-tauri-drag-region />;
   }

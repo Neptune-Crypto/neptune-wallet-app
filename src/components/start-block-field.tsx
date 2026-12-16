@@ -9,7 +9,7 @@ export type ScanFrom = string;
 export const SCAN_FROM_START: ScanFrom = "start";
 const SCAN_FROM_BLOCK: ScanFrom = "block";
 
-// The first block's date on every network: 5 August 2025.
+// The month of the first block on every network (5 August 2025).
 const FIRST_MONTH = Date.UTC(2025, 7, 1);
 
 // A creation month is remembered roughly, so the scan starts this much earlier.
@@ -55,9 +55,9 @@ export function describeScanFrom(from: ScanFrom, height: number | null) {
 }
 
 /**
- * Picks where a scan starts: a month, which the node turns into the block
- * mined a little before it, the start of the chain, or a block number. The
- * height is null while the month's block is being found or could not be.
+ * Picks where a scan starts: a month (from the first block mined two weeks
+ * before it), the start of the chain, or a block number. The height is null
+ * while the month's block is being found or could not be.
  */
 export default function StartBlockField({
   label,

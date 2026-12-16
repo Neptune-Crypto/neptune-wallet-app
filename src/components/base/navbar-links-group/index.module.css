@@ -25,7 +25,7 @@
   }
 }
 
-/* At the smallest window height the rows close up, so the footer under them
+/* In short windows the rows close up, so the footer under them
    (sync status and Lock wallet) stays in view even at its tallest. */
 @media (max-height: 690px) {
   .control {

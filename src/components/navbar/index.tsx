@@ -107,7 +107,6 @@ function Navbar() {
           <div className={classes.links}>{bottomLinks}</div>
           <div className={classes.footer}>
             <SyncBlockCard />
-            {/* An action, not a page: a button, apart from the navigation above. */}
             {hasPassword && (
               <div className={classes.lockWrap}>
                 <UnstyledButton className={classes.lockButton} onClick={handleLock}>

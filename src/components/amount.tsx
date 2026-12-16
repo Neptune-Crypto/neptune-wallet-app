@@ -18,8 +18,8 @@ interface AmountProps {
   style?: CSSProperties;
 }
 
-// Every NPT figure on screen goes through this component. formatAmount gives
-// the same format as plain text.
+// Every standalone NPT figure goes through this component; inside a sentence
+// or a label, formatAmount gives the same format as plain text.
 export default function Amount({ value, signed, unit, incoming, shown, fw, style }: AmountProps) {
   const { sign, whole, decimals } = amountParts(value, signed);
   const [hidden] = useHideAmounts();

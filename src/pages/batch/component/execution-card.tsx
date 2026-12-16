@@ -37,8 +37,7 @@ import { IconChevronDown, IconClock } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import classes from "./send.module.css";
 
-// Sends that have left this wallet and wait for a block. One line while
-// closed; each transaction's detail and its Forget action when opened.
+// Sends that have left this wallet and wait for a block.
 export default function ExecutionCard() {
   const [opened, { toggle }] = useDisclosure(false);
   const executions = useExecutionDatas();
