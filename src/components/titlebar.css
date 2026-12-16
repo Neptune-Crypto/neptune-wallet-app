@@ -15,6 +15,14 @@
   --caption-hover: rgba(0, 0, 0, 0.06);
   --caption-press: rgba(0, 0, 0, 0.04);
 }
+/* Over a dark screen, such as the lock screen. */
+:root[data-ground="dark"] .titlebar {
+  --caption-ink: rgba(255, 255, 255, 0.92);
+  --caption-ink-off: rgba(255, 255, 255, 0.42);
+  --caption-hover: rgba(255, 255, 255, 0.09);
+  --caption-press: rgba(255, 255, 255, 0.06);
+}
+
 .titlebar-button {
   display: grid;
   place-items: center;

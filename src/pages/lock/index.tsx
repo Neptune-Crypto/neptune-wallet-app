@@ -8,7 +8,7 @@ import { useSyncedBlock } from "@/store/sync/hooks";
 import { Button, Flex, List, PasswordInput, Text } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconLockOpen } from "@tabler/icons-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import HomeScreen from "../home";
 import classes from "../home/onboarding.module.css";
 
@@ -47,6 +47,16 @@ function LockPage() {
   const dispatch = useAppDispatch();
   const { hasPassword, checked } = useAuth();
   const syncedBlock = useSyncedBlock();
+  // The password form and the blank screen before it are dark; the window
+  // buttons read this to draw in white.
+  const dark = !checked || hasPassword;
+  useEffect(() => {
+    if (!dark) return;
+    document.documentElement.dataset.ground = "dark";
+    return () => {
+      delete document.documentElement.dataset.ground;
+    };
+  }, [dark]);
 
   async function handleUnlock() {
     if (!password || checking) return;
@@ -67,13 +77,13 @@ function LockPage() {
   // form is known to be the right one. The bare background has nothing that
   // would then move.
   if (!checked) {
-    return <div className={classes.screen} data-tauri-drag-region />;
+    return <div className={`${classes.screen} ${classes.lockScreen}`} data-tauri-drag-region />;
   }
   if (!hasPassword) {
     return <HomeScreen />;
   }
   return (
-    <main className={classes.screen}>
+    <main className={`${classes.screen} ${classes.lockScreen}`}>
       <div className={classes.lockWrap}>
         <form
           className={classes.lockCard}
@@ -124,7 +134,7 @@ function LockPage() {
         {syncedBlock > 0 && (
           <Flex align="center" gap={7}>
             <span className={classes.dot} />
-            <Text fz={13} c="var(--ink-2)">
+            <Text fz={13} className={classes.syncLine}>
               Sync continues while locked · block {syncedBlock.toLocaleString("en-US")}
             </Text>
           </Flex>
