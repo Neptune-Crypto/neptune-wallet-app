@@ -282,7 +282,7 @@ export default function SettingList() {
           <BaseItem
             icon={<IconClock size={17} />}
             label="Auto-lock"
-            description="Locks the wallet after it sits idle. Syncing goes on, and a transaction in progress finishes first."
+            description="Locks the wallet when idle. Syncing and sends carry on."
           >
             <Select
               aria-label="Auto-lock"
