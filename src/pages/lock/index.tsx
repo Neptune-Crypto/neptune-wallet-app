@@ -45,7 +45,7 @@ function LockPage() {
   const [checking, setChecking] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const dispatch = useAppDispatch();
-  const { hasPassword } = useAuth();
+  const { hasPassword, checked } = useAuth();
   const syncedBlock = useSyncedBlock();
 
   async function handleUnlock() {
@@ -63,6 +63,12 @@ function LockPage() {
     setChecking(false);
   }
 
+  // Before the backend answers, neither the welcome screen nor the password
+  // form is known to be the right one. The bare background has nothing that
+  // would then move.
+  if (!checked) {
+    return <div className={classes.screen} data-tauri-drag-region />;
+  }
   if (!hasPassword) {
     return <HomeScreen />;
   }

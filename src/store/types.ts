@@ -184,6 +184,8 @@ export interface AuthData {
   loading: boolean;
   hasAuth: boolean;
   hasPassword: boolean;
+  // False until the backend has answered whether a password is set.
+  checked: boolean;
 }
 
 export interface LogState {
