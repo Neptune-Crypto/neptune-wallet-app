@@ -135,6 +135,12 @@ const theme = createTheme({
         root: { fontWeight: 560 },
       },
     },
+    // Small corners, so a checkbox never reads as a round radio button.
+    Checkbox: {
+      defaultProps: {
+        radius: 4,
+      },
+    },
     ActionIcon: {
       defaultProps: {
         variant: "subtle",
