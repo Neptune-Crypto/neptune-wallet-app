@@ -1,5 +1,5 @@
 import { useUpdate } from "@/components/update/update-context";
-import { ISSUES_URL, RELEASES_URL, SOURCE_URL } from "@/constant";
+import { ISSUES_URL, releaseNotesUrl, RELEASES_URL, SOURCE_URL } from "@/constant";
 import { queryAboutInfo } from "@/store/about/about-slice";
 import { useBuildInfo, useVersion } from "@/store/about/hooks";
 import { useAppDispatch } from "@/store/hooks";
@@ -21,6 +21,7 @@ export function AboutView() {
   const buildInfo = useBuildInfo();
   const version = useVersion();
   const update = useUpdate();
+  const newVersion = update.version;
   const dispatch = useAppDispatch();
   useEffect(() => {
     dispatch(queryAboutInfo());
@@ -37,7 +38,7 @@ export function AboutView() {
                 component="button"
                 fz={13}
                 fw={560}
-                onClick={() => openUrl(`${SOURCE_URL}/releases/tag/v${version}`)}
+                onClick={() => openUrl(releaseNotesUrl(version))}
               >
                 Release notes
               </Anchor>
@@ -63,6 +64,16 @@ export function AboutView() {
               <Text fw={620}>
                 Version {update.version} is {update.sending ? "ready" : "available"}.
               </Text>
+              {newVersion && (
+                <Anchor
+                  component="button"
+                  fz={13}
+                  fw={560}
+                  onClick={() => openUrl(releaseNotesUrl(newVersion))}
+                >
+                  Release notes
+                </Anchor>
+              )}
               <Button size="xs" onClick={() => update.install()}>
                 {update.sending ? "Install after the send" : "Install and restart"}
               </Button>

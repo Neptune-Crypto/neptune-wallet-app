@@ -1,5 +1,7 @@
+import { releaseNotesUrl } from "@/constant";
 import { openConfirm } from "@/utils/confirm";
-import { Text } from "@mantine/core";
+import { Anchor, Text } from "@mantine/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef } from "react";
 import { useUpdate } from "./update/update-context";
 
@@ -22,7 +24,20 @@ export const UpdateHandler = () => {
       promptedFor.current = version;
       openConfirm({
         title: "Update available",
-        children: <Text>A new version ({version}) is available. Download and install it now?</Text>,
+        children: (
+          <>
+            <Text>A new version ({version}) is available. Download and install it now?</Text>
+            <Anchor
+              component="button"
+              fz={14}
+              fw={560}
+              mt={8}
+              onClick={() => openUrl(releaseNotesUrl(version))}
+            >
+              Release notes
+            </Anchor>
+          </>
+        ),
         labels: { confirm: "Install and restart", cancel: "Later" },
         onConfirm: () => install(),
       });
