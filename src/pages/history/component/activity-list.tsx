@@ -1,7 +1,5 @@
 import Amount from "@/components/amount";
 import EmptyTable from "@/components/empty-table";
-import Tag from "@/components/tag";
-import { ExecutionHistory } from "@/database/types/localhistory";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts } from "@/store/contact/hooks";
 import { queryExecutionHistorys } from "@/store/execution/execution-slice";
@@ -18,51 +16,21 @@ import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { MerageHistory } from "@/store/types";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { receivedTitle } from "@/utils/address-name";
-import { bigNumberPlusToString } from "@/utils/common";
 import { describeRecipients } from "@/utils/contact-name";
-import { formatDayHeading, formatDuration, formatTime } from "@/utils/format";
+import { formatDayHeading, formatTime } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { useNow } from "@/utils/use-now";
 import { Box, LoadingOverlay, Text } from "@mantine/core";
-import {
-  IconArrowDownLeft,
-  IconArrowUpRight,
-  IconChevronRight,
-  IconClock,
-} from "@tabler/icons-react";
+import { IconArrowDownLeft, IconArrowUpRight, IconChevronRight } from "@tabler/icons-react";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DetailModal, { ActivityDetail } from "./datail-modal";
+import PendingRow from "./pending-row";
 
 const EMPTY_MESSAGE: Record<string, string> = {
   All: "No transactions yet",
   Received: "Nothing received yet",
   Sent: "Nothing sent yet",
 };
-
-// A pending send in the shape of a confirmed entry, so both open the same detail.
-function pendingAsHistory(item: ExecutionHistory): MerageHistory {
-  let total = (item.batchOutput ?? []).reduce(
-    (sum, output) => bigNumberPlusToString(sum, output.amount || "0"),
-    "0"
-  );
-  total = bigNumberPlusToString(total, item.fee || "0");
-  total = bigNumberPlusToString(total, item.priorityFee || "0");
-  return {
-    txid: item.txid,
-    form: item.address,
-    message: "",
-    changeAmount: "- " + total,
-    fee: item.fee,
-    priorityFee: item.priorityFee,
-    timestamp: item.timestamp,
-    index: 0,
-    height: 0,
-    release_date: null,
-    outputs: item.outputs,
-    batchOutput: item.batchOutput,
-    utxos: [],
-  };
-}
 
 // One confirmed entry per block; an entry whose amount changes counts as new.
 function entryId(history: MerageHistory) {
@@ -138,39 +106,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
       </div>
     );
     pending.forEach((item) => {
-      const history = pendingAsHistory(item);
-      const recipients = recipientsOf(history);
-      const title = recipients ? `Sending to ${recipients}` : "Sending";
-      const known = (item.batchOutput ?? []).length > 0;
-      const facts = [
-        item.timestamp ? `Sent ${formatDuration((now - item.timestamp) / 1000)} ago` : "",
-        item.fee ? `fee ${amountText(item.fee)}` : "",
-      ].filter(Boolean);
-      rows.push(
-        <button
-          type="button"
-          key={`pending-${item.txid}`}
-          className="list-row"
-          onClick={() => open({ history, title, pending: true })}
-        >
-          <div className="icon-disc" data-tone="pending">
-            <IconClock size={17} />
-          </div>
-          <Box style={{ flex: 1, minWidth: 0 }}>
-            <Text fw={560} truncate>
-              {title}
-            </Text>
-            {facts.length > 0 && (
-              <Text fz={13} c="var(--ink-2)">
-                {facts.join(" · ")}
-              </Text>
-            )}
-          </Box>
-          <Tag tone="warning">Awaiting confirmation</Tag>
-          {known && <Amount value={history.changeAmount} signed fw={620} />}
-          <IconChevronRight size={16} color="var(--ink-3)" />
-        </button>
-      );
+      rows.push(<PendingRow key={`pending-${item.txid}`} item={item} showStatus onOpen={open} />);
     });
   }
 

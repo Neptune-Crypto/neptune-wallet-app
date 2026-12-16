@@ -151,7 +151,3 @@
 .pendingHeader:hover {
   background: #f7f8fd;
 }
-.pendingItem {
-  padding: 14px 18px;
-  border-top: 1px solid var(--line-2);
-}

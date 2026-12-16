@@ -1,131 +1,41 @@
-import Amount from "@/components/amount";
 import Tag from "@/components/tag";
-import TxOutputs from "@/components/tx-outputs";
 import { ExecutionHistory } from "@/database/types/localhistory";
+import DetailModal, { ActivityDetail } from "@/pages/history/component/datail-modal";
+import PendingRow from "@/pages/history/component/pending-row";
 import { useAllContacts } from "@/store/contact/hooks";
-import { removeExecutionTransactionHistory } from "@/store/execution/execution-slice";
 import {
   useExecutionAddressId,
   useExecutionDatas,
   useRequesetSendTransactionResponse,
 } from "@/store/execution/hooks";
-import { useAppDispatch } from "@/store/hooks";
-import { useSettingActionData } from "@/store/settings/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
-import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
-import { forgetPendingTransaction } from "@/utils/api/apis";
-import { bigNumberPlusToString } from "@/utils/common";
-import { openConfirm } from "@/utils/confirm";
 import { describeRecipients } from "@/utils/contact-name";
-import { describeError } from "@/utils/error-text";
-import { formatDuration, formatExact } from "@/utils/format";
-import { notify } from "@/utils/notify";
+import { formatDuration } from "@/utils/format";
 import { useNow } from "@/utils/use-now";
-import {
-  Box,
-  Button,
-  Collapse,
-  Flex,
-  List,
-  Stack,
-  Text,
-  Tooltip,
-  UnstyledButton,
-} from "@mantine/core";
+import { Collapse, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconChevronDown, IconClock } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import classes from "./send.module.css";
 
-// Sends that have left this wallet and wait for a block.
+// Sends that have left this wallet and wait for a block, one row each; a row
+// opens the same details as on History, where Forget is.
 export default function ExecutionCard() {
   const [opened, { toggle }] = useDisclosure(false);
   const executions = useExecutionDatas();
   const executionAddressId = useExecutionAddressId();
-  const { serverUrl } = useSettingActionData();
   const walletId = useCurrentWalledId();
   const contacts = useAllContacts();
-  const dispatch = useAppDispatch();
-  const [loadingForget, setLoadingForget] = useState(false);
   const requesTransactionResponse = useRequesetSendTransactionResponse();
   const now = useNow(15_000);
+  const [detail, setDetail] = useState<ActivityDetail | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
 
   useEffect(() => {
     if (requesTransactionResponse.transaction && executions && executions.length > 0 && !opened) {
       toggle();
     }
   }, [requesTransactionResponse]);
-
-  // "Forget" only deletes this app's local records (the pending entry and the
-  // coins' pending-spent markers) — it does NOT recall the transaction from the
-  // network. Spell that out before acting, since users will read it as "cancel".
-  function confirmForget(txid: string) {
-    openConfirm({
-      title: "Forget this pending transaction?",
-      children: (
-        <Stack gap={12}>
-          <Text>
-            Forgetting removes the transaction from this app's pending list. It does not cancel it:
-            if it already reached the network, it can still confirm.
-          </Text>
-          <List size="sm" spacing={8}>
-            <List.Item>
-              <b>Coins are freed:</b> the coins it uses become available to spend again in this app.
-            </List.Item>
-            <List.Item>
-              <b>If it still confirms:</b> those coins are spent after all, and any new transaction
-              that reused them will fail.
-            </List.Item>
-          </List>
-          <Text>
-            Only forget a transaction you believe is permanently stuck or was never broadcast.
-          </Text>
-        </Stack>
-      ),
-      labels: { confirm: "Forget", cancel: "Cancel" },
-      confirmProps: { color: "red" },
-      onConfirm: () => forgetTx(txid),
-    });
-  }
-
-  async function forgetTx(txid: string) {
-    const id = notify.loading("Forgetting transaction", "Releasing its coins…");
-    try {
-      setLoadingForget(true);
-      await forgetPendingTransaction({ serverUrl, txid });
-      dispatch(
-        removeExecutionTransactionHistory({
-          txid,
-          addressId: walletId,
-          serverUrl,
-        })
-      );
-      // Forgetting frees the pending coins, so refetch what shows them.
-      dispatch(queryWalletBalance({ serverUrl }));
-      dispatch(queryWallets());
-      notify.done(id, "Transaction forgotten", "Its coins are available again.");
-    } catch (error: any) {
-      // Title = the action, body = the reason.
-      notify.failed(id, "Couldn't forget transaction", describeError(error, "Please try again."));
-    }
-    setLoadingForget(false);
-  }
-
-  function amountOf(item: ExecutionHistory) {
-    return (item.batchOutput ?? []).reduce(
-      (sum, output) => bigNumberPlusToString(sum, output.amount || "0"),
-      "0"
-    );
-  }
-
-  // Total value spent: outputs + fee (+ priority fee, when present).
-  function totalOf(item: ExecutionHistory) {
-    let total = bigNumberPlusToString(amountOf(item), item.fee || "0");
-    if (item.priorityFee) {
-      total = bigNumberPlusToString(total, item.priorityFee);
-    }
-    return total;
-  }
 
   // A transaction the node reports but this app did not send has no local
   // record: no recipients and a timestamp of 0.
@@ -148,15 +58,17 @@ export default function ExecutionCard() {
   const summary = executions.length === 1 ? describe(newest) : `Newest: ${describe(newest)}`;
 
   return (
-    <div className="panel">
+    <div className="panel panel-clip">
+      <DetailModal detail={detail} opened={showDetail} onClose={() => setShowDetail(false)} />
       {/* The whole header is the disclosure trigger (a real button, so it is
           keyboard-focusable); the chevron is just the state indicator. */}
       <UnstyledButton className={classes.pendingHeader} onClick={toggle} aria-expanded={opened}>
         <Tag tone="warning" icon={<IconClock size={13} />}>
           {executions.length} pending
         </Tag>
+        {/* Open, the rows below say the same. */}
         <Text c="var(--ink-2)" truncate style={{ flex: 1 }}>
-          {summary}
+          {opened ? null : summary}
         </Text>
         <IconChevronDown
           size={16}
@@ -169,46 +81,14 @@ export default function ExecutionCard() {
       </UnstyledButton>
       <Collapse in={opened}>
         {executions.map((item) => (
-          <div key={item.txid} className={classes.pendingItem}>
-            <Flex direction="row" justify="space-between" align="center" gap={12}>
-              <Tooltip label={formatExact(item.timestamp)} disabled={!item.timestamp}>
-                <Text fw={560}>{describe(item)}</Text>
-              </Tooltip>
-              <Button
-                variant="subtle"
-                color="red"
-                size="xs"
-                disabled={loadingForget}
-                onClick={() => confirmForget(item.txid)}
-              >
-                Forget
-              </Button>
-            </Flex>
-            <Box maw={420}>
-              <div className="kv">
-                <Text c="var(--ink-2)">Amount</Text>
-                <Amount value={amountOf(item)} />
-              </div>
-              <div className="kv">
-                <Text c="var(--ink-2)">Network fee</Text>
-                <Amount value={item.fee} />
-              </div>
-              {item.priorityFee && (
-                <div className="kv">
-                  <Text c="var(--ink-2)">Priority fee</Text>
-                  <Amount value={item.priorityFee} />
-                </div>
-              )}
-              <div className="kv">
-                <Text fw={620}>Total</Text>
-                <Amount value={totalOf(item)} unit fw={650} />
-              </div>
-            </Box>
-            <Text fw={620} mt={10} mb={6}>
-              Outputs
-            </Text>
-            <TxOutputs outputs={item.outputs} batchOutput={item.batchOutput} />
-          </div>
+          <PendingRow
+            key={item.txid}
+            item={item}
+            onOpen={(next) => {
+              setDetail(next);
+              setShowDetail(true);
+            }}
+          />
         ))}
       </Collapse>
     </div>

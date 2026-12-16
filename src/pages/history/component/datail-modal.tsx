@@ -11,6 +11,7 @@ import { bigNumberPlusToString } from "@/utils/common";
 import { contactDisplayName } from "@/utils/contact-name";
 import { formatExact } from "@/utils/format";
 import { buildOutputGroups } from "@/utils/tx-output";
+import { useForgetPending } from "@/utils/use-forget-pending";
 import { Box, Button, Flex, FocusTrap, Modal, ScrollArea, Text } from "@mantine/core";
 import { IconCheck, IconClock } from "@tabler/icons-react";
 import HistoryUtxoCard from "./history-utxo";
@@ -58,6 +59,7 @@ function counted(count: number, one: string, many: string) {
 
 export default function DetailModal({ detail, opened, onClose }: Props) {
   const contacts = useAllContacts();
+  const { confirmForget, forgetting } = useForgetPending();
   const history = detail?.history;
   const incoming = !!history && !history.changeAmount.startsWith("-");
   const outputCount = history
@@ -175,6 +177,19 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
             </Box>
           )}
           <DialogFooter>
+            {detail.pending && (
+              <Button
+                variant="subtle"
+                color="red"
+                mr="auto"
+                // Minus its padding and border, so its text lines up with the content.
+                ml={-19}
+                disabled={forgetting}
+                onClick={() => confirmForget(history.txid, onClose)}
+              >
+                Forget
+              </Button>
+            )}
             <Button onClick={onClose}>OK</Button>
           </DialogFooter>
         </>
