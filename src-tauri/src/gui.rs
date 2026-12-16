@@ -34,6 +34,8 @@ const MENU_ITEM_QUIT: &str = "Quit";
 const MENUITEM_COPY_ADDR: &str = "Copy local API address";
 #[cfg(desktop)]
 const MENUITEM_SHOW: &str = "Show window";
+#[cfg(desktop)]
+const APP_NAME: &str = "Neptune Wallet";
 
 #[cfg(desktop)]
 #[derive(Clone, serde::Serialize)]
@@ -165,34 +167,46 @@ async fn async_before_exit() {
 
 #[cfg(desktop)]
 fn toggle_window_visibility<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    if let Some(window) = app.get_webview_window("main") {
-        if window.is_visible().unwrap_or_default() {
+    match app.get_webview_window("main") {
+        Some(window) if window.is_visible().unwrap_or_default() => {
             let _ = window.hide();
             #[cfg(target_os = "macos")]
             let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-        } else {
-            let _ = window.show();
-            let _ = window.set_focus();
-            #[cfg(target_os = "macos")]
-            let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
         }
-    } else {
-        create_main_window(app);
+        _ => show_main_window(app),
     }
+}
+
+/// Brings the main window to the front, creating it again if it was closed.
+#[cfg(desktop)]
+fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    let Some(window) = app.get_webview_window("main") else {
+        create_main_window(app);
+        return;
+    };
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
 }
 
 #[cfg(desktop)]
 fn create_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    let window =
+    let builder =
         tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-            .title("")
+            .title(APP_NAME)
             .inner_size(1160.0, 700.0)
             .min_inner_size(860.0, 630.0)
             .resizable(true)
             .visible(false)
             .decorations(true)
-            .shadow(true)
-            .build();
+            .shadow(true);
+    // The taskbar, the window switcher and screen readers use the title; the
+    // macOS overlay title bar would also draw it over the page.
+    #[cfg(target_os = "macos")]
+    let builder = builder.hidden_title(true);
+    let window = builder.build();
 
     #[cfg(target_os = "macos")]
     let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
@@ -243,10 +257,11 @@ fn build_tray_menu(app: &mut App) -> anyhow::Result<()> {
     let _tray = TrayIconBuilder::with_id("main")
         .menu(&menu)
         .icon(Image::from_bytes(include_bytes!("../icons/tray.png")).unwrap())
+        .tooltip(APP_NAME)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             MENUITEM_SHOW => {
-                toggle_window_visibility(app);
+                show_main_window(app);
             }
             MENU_ITEM_QUIT => {
                 before_exit();
