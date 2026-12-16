@@ -1,4 +1,5 @@
 import Amount from "@/components/amount";
+import CrossFade from "@/components/cross-fade";
 import {
   useBalanceData,
   useBalanceWalletId,
@@ -40,7 +41,9 @@ function Part({ label, value, hint, lead }: PartProps) {
         )}
       </dt>
       <dd>
-        <Amount value={value} />
+        <CrossFade value={value}>
+          <Amount value={value} />
+        </CrossFade>
       </dd>
     </div>
   );
@@ -85,7 +88,9 @@ export default function BalanceCard() {
           )}
         </span>
         <span className={classes.figure}>
-          <Amount value={total} unit />
+          <CrossFade value={total}>
+            <Amount value={total} unit />
+          </CrossFade>
         </span>
       </div>
       <dl className={`panel ${classes.parts}`}>

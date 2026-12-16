@@ -313,9 +313,50 @@ button.list-row:focus-visible {
 .row-fresh {
   animation: row-fresh 1.8s ease-out;
 }
+
+/* A page fades in where it stands as it opens. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+}
+.main-content > * {
+  animation: page-enter 140ms ease-out;
+}
+
+/* A changing figure: the old value fades out as the new one fades in. */
+.cross-fade {
+  display: inline-grid;
+  justify-items: end;
+}
+.cross-fade > * {
+  grid-area: 1 / 1;
+}
+@keyframes cross-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes cross-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.cross-fade-out {
+  animation: cross-fade-out 240ms ease forwards;
+}
+.cross-fade-in {
+  animation: cross-fade-in 240ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .row-fresh {
+  .row-fresh,
+  .main-content > *,
+  .cross-fade-in {
     animation: none;
+  }
+  .cross-fade-out {
+    display: none;
   }
 }
 

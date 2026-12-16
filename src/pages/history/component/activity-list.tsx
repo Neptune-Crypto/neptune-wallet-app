@@ -30,7 +30,7 @@ import {
   IconChevronRight,
   IconClock,
 } from "@tabler/icons-react";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DetailModal, { ActivityDetail } from "./datail-modal";
 
 const EMPTY_MESSAGE: Record<string, string> = {
@@ -64,6 +64,11 @@ function pendingAsHistory(item: ExecutionHistory): MerageHistory {
   };
 }
 
+// One confirmed entry per block and direction.
+function entryId(history: MerageHistory) {
+  return `${history.height}:${history.changeAmount}`;
+}
+
 export default function ActivityList({ historyType }: { historyType: string }) {
   const loading = useLoadingActivityTx();
   const activityFor = useActivityFor();
@@ -80,6 +85,21 @@ export default function ActivityList({ historyType }: { historyType: string }) {
   const amountText = useAmountText();
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const [showDetail, setShowDetail] = useState(false);
+
+  // Entries that arrive while the list is open are tinted for a moment. The
+  // first list for an account and filter only sets what counts as seen.
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
+  const seen = useRef<{ key: string; ids: Set<string> } | null>(null);
+  const listKey = activityKey({ addressId, historyType });
+  // Before paint, so a new row is tinted from its first frame.
+  useLayoutEffect(() => {
+    if (activityFor !== listKey || !historyList) return;
+    const ids = new Set(historyList.map(entryId));
+    const before = seen.current?.key === listKey ? seen.current.ids : null;
+    seen.current = { key: listKey, ids };
+    const arrived = before ? [...ids].filter((id) => !before.has(id)) : [];
+    setFresh((last) => (arrived.length === 0 && last.size === 0 ? last : new Set(arrived)));
+  }, [historyList, activityFor, listKey]);
 
   useEffect(() => {
     if (latestBlock && syncedBlock && latestBlock <= syncedBlock) {
@@ -182,7 +202,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
       <button
         type="button"
         key={`${history.height}-${index}`}
-        className="list-row"
+        className={fresh.has(entryId(history)) ? "list-row row-fresh" : "list-row"}
         onClick={() => open({ history, title, pending: false })}
       >
         <div className="icon-disc" data-tone={incoming ? "incoming" : undefined}>
@@ -209,10 +229,7 @@ export default function ActivityList({ historyType }: { historyType: string }) {
         {/* A refresh of the same list keeps its rows; another account's or
             filter's rows stay hidden until the new list arrives. */}
         <LoadingOverlay
-          visible={
-            loading &&
-            (rows.length === 0 || activityFor !== activityKey({ addressId, historyType }))
-          }
+          visible={loading && (rows.length === 0 || activityFor !== listKey)}
           zIndex={10}
           overlayProps={{ radius: 14, blur: 2 }}
         />
