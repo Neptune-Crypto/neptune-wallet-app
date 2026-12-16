@@ -97,9 +97,10 @@ strong {
   height: 100vh;
 }
 
-/* Field borders dark enough to see on a white panel. Focus and error colours
-   are set on the input itself, so they still win. */
-:root[data-mantine-color-scheme="light"] .mantine-Input-wrapper[data-variant="default"] {
+/* Field borders dark enough to see on a white panel. A field in error keeps
+   Mantine's red, and focus has its own colour. */
+:root[data-mantine-color-scheme="light"]
+  .mantine-Input-wrapper[data-variant="default"]:not([data-error]) {
   --input-bd: var(--field-line);
 }
 :root[data-mantine-color-scheme="light"]
