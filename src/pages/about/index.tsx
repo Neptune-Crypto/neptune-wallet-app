@@ -1,3 +1,4 @@
+import { AppMark } from "@/components/loading-card";
 import { useUpdate } from "@/components/update/update-context";
 import { ISSUES_URL, releaseNotesUrl, RELEASES_URL, SOURCE_URL } from "@/constant";
 import { queryAboutInfo } from "@/store/about/about-slice";
@@ -29,7 +30,13 @@ export function AboutView() {
   return (
     <div style={{ maxWidth: 640 }}>
       <div className="panel" style={{ padding: "6px 18px" }}>
-        <div className="kv">
+        <Flex align="center" gap={12} py={12}>
+          <AppMark size={34} />
+          <Text component="h2" fz={17} fw={650} style={{ letterSpacing: "-0.01em" }}>
+            Neptune Wallet
+          </Text>
+        </Flex>
+        <div className="kv" style={{ borderTop: "1px solid var(--line-2)" }}>
           <Text c="var(--ink-2)">Version</Text>
           <Flex align="center" gap={12}>
             <Text fw={560}>{version}</Text>
