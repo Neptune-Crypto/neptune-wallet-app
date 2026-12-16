@@ -3,6 +3,7 @@ import DialogFooter from "@/components/dialog-footer";
 import StartBlockField, { SCAN_FROM_START, ScanFrom } from "@/components/start-block-field";
 import { useLatestBlock } from "@/store/sync/hooks";
 import { notify } from "@/utils/notify";
+import { steadyDialog } from "@/utils/steady-dialog";
 import { Button, FocusTrap, Modal, Text } from "@mantine/core";
 import { IconInfoCircle } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
@@ -39,7 +40,7 @@ export default function ResyncModal({ opened, close }: { opened: boolean; close:
     setLoading(false);
   }
   return (
-    <Modal opened={opened} onClose={close} title="Rescan the blockchain">
+    <Modal opened={opened} onClose={close} title="Rescan the blockchain" {...steadyDialog(510)}>
       <FocusTrap.InitialFocus />
       <Text mb={10}>
         Use this when the active account's balance or history looks wrong or incomplete: after

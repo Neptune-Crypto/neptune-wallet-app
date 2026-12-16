@@ -17,6 +17,7 @@ import { openConfirm } from "@/utils/confirm";
 import { formatExact } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
+import { steadyDialog } from "@/utils/steady-dialog";
 import { addressTypeName, addressTypeTitle } from "@/utils/use-address-types";
 import { useAddressValidation } from "@/utils/use-address-validation";
 import {
@@ -163,7 +164,12 @@ export default function WatchOnlyPage() {
   }
 
   const addModal = (
-    <Modal opened={modalOpened} onClose={handleClose} title="Add watch-only address">
+    <Modal
+      opened={modalOpened}
+      onClose={handleClose}
+      title="Add watch-only address"
+      {...steadyDialog(610)}
+    >
       <Flex direction="column" gap={14}>
         <Text c="var(--ink-2)">
           You will see what the address receives. You can never spend it from here.

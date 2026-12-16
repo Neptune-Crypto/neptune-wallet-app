@@ -3,6 +3,7 @@ import { useSettingActionData } from "@/store/settings/hooks";
 import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { notify } from "@/utils/notify";
+import { steadyDialog } from "@/utils/steady-dialog";
 import { Modal, SegmentedControl } from "@mantine/core";
 import * as bip39 from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
@@ -38,7 +39,7 @@ export default function AddWalletModal({
     }
   }, [section, opened]);
   return (
-    <Modal opened={opened} size={"lg"} yOffset="2dvh" onClose={onClose} title="Add account">
+    <Modal opened={opened} size={"lg"} {...steadyDialog(570)} onClose={onClose} title="Add account">
       <SegmentedControl
         value={section}
         onChange={(value: any) => setSection(value)}

@@ -493,8 +493,14 @@ export default function WalletTable() {
               <Table.Tr>
                 <Table.Th>Account</Table.Th>
                 <Table.Th className="wide-only">Address</Table.Th>
-                <Table.Th ta="right">Balance (NPT)</Table.Th>
-                <Table.Th style={{ paddingLeft: 32 }}>Sync status</Table.Th>
+                {/* Fixed widths, so a status change ("Synced" to "Syncing · 62.0%")
+                    never moves the figures. */}
+                <Table.Th ta="right" w={150}>
+                  Balance (NPT)
+                </Table.Th>
+                <Table.Th w={190} style={{ paddingLeft: 32 }}>
+                  Sync status
+                </Table.Th>
                 <Table.Th w={60} />
               </Table.Tr>
             </Table.Thead>

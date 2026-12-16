@@ -113,14 +113,20 @@ function LockPage() {
               setWrong(false);
             }}
             error={wrong ? "Incorrect password. Check Caps Lock and try again." : undefined}
-            styles={{ error: { textAlign: "left" } }}
+            // Room for the error line from the start, so the card does not
+            // grow and move when it appears.
+            styles={{
+              // The md field (42) plus the error line (5 + 16).
+              root: { minHeight: 63 },
+              error: { textAlign: "left", lineHeight: "16px" },
+            }}
             autoFocus
           />
           <Button
             type="submit"
             size="md"
             fullWidth
-            mt={16}
+            mt={8}
             disabled={!password}
             loading={checking}
             leftSection={<IconLockOpen size={18} />}
