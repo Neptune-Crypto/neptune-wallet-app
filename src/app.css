@@ -101,6 +101,11 @@ strong {
   .mantine-Checkbox-input:not(:checked, :indeterminate, :disabled, [data-error]) {
   border-color: var(--field-line);
 }
+/* Instructions in an empty field read as text, even where what is typed
+   there (an address) is set in Geist Mono. */
+.mantine-Input-input::placeholder {
+  font-family: var(--mantine-font-family);
+}
 
 /* A filled button that cannot be pressed yet keeps its own colour, faded, so
    it still reads as the view's main action rather than Mantine's grey. */
