@@ -2,6 +2,7 @@ import Amount from "@/components/amount";
 import {
   useBalanceData,
   useBalanceWalletId,
+  useCurrentWalledId,
   useLoadingBalance,
   useWallets,
 } from "@/store/wallet/hooks";
@@ -52,9 +53,11 @@ export default function BalanceCard() {
   const { total, available, awaiting, locked } = balanceParts(useBalanceData());
   const [hidden, setHidden] = useHideAmounts();
   // The account the figure was read from: right after a switch, still the
-  // previous one.
+  // previous one. Before the first figure, the active account.
   const balanceWalletId = useBalanceWalletId();
-  const name = useWallets()?.find((w) => w.id === balanceWalletId)?.name;
+  const currentWalletId = useCurrentWalledId();
+  const nameId = balanceWalletId >= 0 ? balanceWalletId : currentWalletId;
+  const name = useWallets()?.find((w) => w.id === nameId)?.name;
   const label = name ? `${name} balance` : "Balance";
 
   return (
