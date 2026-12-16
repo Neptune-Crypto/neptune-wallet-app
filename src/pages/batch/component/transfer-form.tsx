@@ -111,6 +111,9 @@ export default function TransferForm(props: Props) {
         aria-label="Amount"
         placeholder="Amount"
         allowNegative={false}
+        // Four decimals, as the app shows every amount, so the review shows
+        // exactly what is sent.
+        decimalScale={4}
         value={data.amount}
         onChange={(value) => onChangeAmount(value.toString())}
         hideControls

@@ -740,6 +740,7 @@ export default function BatchTranferPage() {
                       value={fee}
                       onChange={(value) => setFee(value.toString())}
                       allowNegative={false}
+                      decimalScale={4}
                       placeholder="0.3, for example"
                       hideControls
                       error={feeInvalid ? "Enter a fee." : undefined}
