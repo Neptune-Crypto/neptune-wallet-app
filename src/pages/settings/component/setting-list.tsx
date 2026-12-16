@@ -37,7 +37,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { ReactNode, useEffect, useState } from "react";
+import { Fragment, ReactNode, useEffect, useState } from "react";
 import classes from "../settings.module.css";
 import BaseItem from "./base-item";
 import BlockCacheModal from "./block-cache-modal";
@@ -59,6 +59,20 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 // The node's host is enough to recognise it; the full address is in the dialog.
+/** A path that wraps only after its separators, never inside a folder name. */
+function WrappingPath({ path }: { path: string }) {
+  return (
+    <>
+      {path.split(/([\\/])/).map((part, index) => (
+        <Fragment key={index}>
+          {part}
+          {index % 2 === 1 && <wbr />}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 function hostOf(url: string) {
   try {
     return new URL(url).host || url;
@@ -323,7 +337,7 @@ export default function SettingList() {
             label="Data folder"
             description={
               <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
-                {dataDir}
+                <WrappingPath path={dataDir} />
               </span>
             }
           >
