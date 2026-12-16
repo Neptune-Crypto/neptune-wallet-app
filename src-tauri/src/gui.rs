@@ -68,6 +68,8 @@ pub(crate) fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             println!("{}, {argv:?}, {cwd}", app.package_info().name);
 
+            // Starting the app again while it runs in the tray lands here.
+            show_main_window(app);
             app.emit("single-instance", Payload { args: argv, cwd })
                 .unwrap();
         }))
