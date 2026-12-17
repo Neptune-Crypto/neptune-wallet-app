@@ -1,6 +1,8 @@
 import Amount from "@/components/amount";
+import { useAllContacts } from "@/store/contact/hooks";
 import { SendInFlight } from "@/store/types";
 import { bigNumberPlusToString } from "@/utils/common";
+import { describeRecipients } from "@/utils/contact-name";
 import { formatDuration } from "@/utils/format";
 import { useNow } from "@/utils/use-now";
 import { Loader, Text } from "@mantine/core";
@@ -41,20 +43,23 @@ export default function SendProgress({
   sending: SendInFlight;
 }) {
   const now = useNow();
+  const contacts = useAllContacts();
   const current = phaseFromStatus(status);
   const rebuilding = status.includes("rebuild");
   const amount = sending.recipients.reduce(
     (sum, item) => bigNumberPlusToString(sum, item.amount || "0"),
     "0"
   );
-  const count = sending.recipients.length;
+  const to = describeRecipients(
+    contacts,
+    sending.recipients.map((item) => item.toAddress)
+  );
 
   return (
     <div className="panel" style={{ padding: "18px" }}>
       <div style={{ marginBottom: 22 }}>
         <Text fz={17} fw={650}>
-          Sending <Amount value={amount} unit shown /> to {count}{" "}
-          {count === 1 ? "recipient" : "recipients"}
+          Sending <Amount value={amount} unit shown /> to {to}
         </Text>
         <Text fz={13} c="var(--ink-2)">
           Started {formatDuration((now - sending.startedAt) / 1000)} ago
