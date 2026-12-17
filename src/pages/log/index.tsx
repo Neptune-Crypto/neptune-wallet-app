@@ -1,10 +1,23 @@
-import { clear_logs } from "@/commands/log";
+import { clear_logs, set_log_level } from "@/commands/log";
 import EmptyTable from "@/components/empty-table";
+import { LOG_LEVELS } from "@/constant";
 import { useAppDispatch } from "@/store/hooks";
 import { useLogs } from "@/store/log/hooks";
 import { queryLogMessages } from "@/store/log/log-slice";
+import { useSettingActionData } from "@/store/settings/hooks";
+import { querySettingActionData } from "@/store/settings/settings-slice";
 import { LogLine, parseLogLine } from "@/utils/log-line";
-import { Button, CopyButton, Flex, ScrollArea, SegmentedControl, TextInput } from "@mantine/core";
+import { notify } from "@/utils/notify";
+import {
+  Button,
+  CopyButton,
+  Flex,
+  ScrollArea,
+  SegmentedControl,
+  Select,
+  Text,
+  TextInput,
+} from "@mantine/core";
 import { IconCheck, IconCopy, IconSearch } from "@tabler/icons-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import classes from "./log.module.css";
@@ -40,6 +53,17 @@ export function LogView() {
   const [followTail, setFollowTail] = useState(true);
   const [levelFilter, setLevelFilter] = useState("All");
   const [query, setQuery] = useState("");
+  const { logLevel } = useSettingActionData();
+
+  async function changeLogLevel(value: string | null) {
+    if (!value) return;
+    try {
+      await set_log_level(value);
+      dispatch(querySettingActionData());
+    } catch (error: any) {
+      notify.error(error, "Please try again.", "Couldn't change log level");
+    }
+  }
   // Ref mirror so the ResizeObserver callback below always sees the current value.
   const followTailRef = useRef(true);
   followTailRef.current = followTail;
@@ -132,6 +156,17 @@ export function LogView() {
           />
         </Flex>
         <Flex direction="row" align="center" gap={10}>
+          <Flex direction="row" align="center" gap={8} mr={6}>
+            <Text c="var(--ink-2)">Record</Text>
+            <Select
+              aria-label="Log level to record"
+              w={120}
+              allowDeselect={false}
+              data={LOG_LEVELS}
+              value={logLevel || null}
+              onChange={changeLogLevel}
+            />
+          </Flex>
           <CopyButton value={shown.map((line) => line.text).join("\n")} timeout={2000}>
             {({ copied, copy }) => (
               <Button

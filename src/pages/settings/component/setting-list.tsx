@@ -1,6 +1,5 @@
 import { set_auto_lock_minutes, set_disk_cache, set_network } from "@/commands/config";
-import { set_log_level } from "@/commands/log";
-import { AUTO_LOCK_NEVER, AUTO_LOCK_OPTIONS, LOG_LEVELS, NETWORKS } from "@/constant";
+import { AUTO_LOCK_NEVER, AUTO_LOCK_OPTIONS, NETWORKS } from "@/constant";
 import ExportWalletModal from "@/pages/wallet/component/export-wallet-modal";
 import { useAppDispatch } from "@/store/hooks";
 import {
@@ -30,7 +29,6 @@ import {
   IconCopy,
   IconDatabase,
   IconExternalLink,
-  IconFileText,
   IconFolder,
   IconKey,
   IconPassword,
@@ -86,12 +84,11 @@ function hostOf(url: string) {
 
 export default function SettingList() {
   const dispatch = useAppDispatch();
-  const { serverUrl, network, logLevel, remoteUrl } = useSettingActionData();
+  const { serverUrl, network, remoteUrl } = useSettingActionData();
   const autoLockMinutes = useAutoLockMinutes();
   const cacheFiles = useCacheFiles();
   const diskCache = useDiskCache();
   const dataDir = useDataDir();
-  const [selectedLogLevel, setSelectedLogLevel] = useState<string | null>(logLevel);
   const [selectedNetwork, setSelectedNetwork] = useState<string | null>(network);
   const walletId = useCurrentWalledId();
   const account = useWallets().find((wallet) => wallet.id === walletId);
@@ -99,9 +96,6 @@ export default function SettingList() {
     null
   );
   const closeDialog = () => setDialog(null);
-  useEffect(() => {
-    setSelectedLogLevel(logLevel);
-  }, [logLevel]);
   useEffect(() => {
     setSelectedNetwork(network);
   }, [network]);
@@ -138,17 +132,6 @@ export default function SettingList() {
       );
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't change auto-lock");
-    }
-  }
-
-  async function changeLogLevel(value: string | null) {
-    if (value) {
-      try {
-        await set_log_level(value);
-        setSelectedLogLevel(value);
-      } catch (error: any) {
-        notify.error(error, "Please try again.", "Couldn't change log level");
-      }
     }
   }
 
@@ -255,23 +238,6 @@ export default function SettingList() {
                 </Button>
               )}
             </CopyButton>
-          </BaseItem>
-        </Group>
-        <Group title="Diagnostics">
-          <BaseItem
-            icon={<IconFileText size={17} />}
-            label="Log level"
-            description="How much detail the logs record."
-          >
-            <Select
-              aria-label="Log level"
-              w={SELECT_WIDTH}
-              size="xs"
-              allowDeselect={false}
-              data={LOG_LEVELS}
-              value={selectedLogLevel}
-              onChange={changeLogLevel}
-            />
           </BaseItem>
         </Group>
       </div>
