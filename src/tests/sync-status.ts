@@ -16,11 +16,19 @@ test("At or past the tip counts as synced", () => {
   assert.strictEqual(syncStatus(66_841, 66_840).state, "synced");
 });
 
-test("One block short of the tip is not shown as 100%", () => {
-  const status = syncStatus(46_083, 46_084);
+test("One block behind counts as synced", () => {
+  assert.deepStrictEqual(syncStatus(46_083, 46_084), {
+    state: "synced",
+    percent: 100,
+    blocksLeft: 1,
+  });
+});
+
+test("Two blocks short of the tip is not shown as 100%", () => {
+  const status = syncStatus(46_082, 46_084);
   assert.strictEqual(status.state, "syncing");
   assert.strictEqual(status.percent, 99.9);
-  assert.strictEqual(status.blocksLeft, 1);
+  assert.strictEqual(status.blocksLeft, 2);
 });
 
 test("Progress is the share of the chain already scanned", () => {

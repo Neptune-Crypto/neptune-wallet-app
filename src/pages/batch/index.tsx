@@ -507,7 +507,9 @@ export default function BatchTranferPage() {
   // The limit is a balance, so the sentence leaves it out while amounts are hidden.
   const limit = (value: string) => (amountsHidden ? "" : ` (${formatAmount(value)} NPT)`);
   const sendDisabledReason = syncing
-    ? "Sending resumes when the wallet has caught up with the network."
+    ? latestBlock - syncedBlock === 1
+      ? "Sending resumes once the newest block is scanned."
+      : "Sending resumes when the wallet has caught up with the network."
     : overBalance
       ? selectionKnown
         ? `Amounts plus fee exceed the value of the selected coins${limit(spendCeiling)}.`

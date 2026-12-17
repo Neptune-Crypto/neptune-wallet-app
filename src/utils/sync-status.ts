@@ -9,12 +9,14 @@ export function syncStatus(syncedBlock: number, latestBlock: number): SyncStatus
   if (latestBlock <= 0) {
     return { state: "waiting", percent: 0, blocksLeft: 0 };
   }
-  // The synced height can briefly exceed a stale chain height during an
-  // account switch; that counts as synced, not as more than 100%.
-  if (syncedBlock >= latestBlock) {
-    return { state: "synced", percent: 100, blocksLeft: 0 };
+  // One block behind is the normal gap between a new block arriving and its
+  // scan, which waits while a send is proven, so it counts as synced. The
+  // synced height can also briefly exceed a stale chain height during an
+  // account switch; that is synced too, not more than 100%.
+  if (latestBlock - syncedBlock <= 1) {
+    return { state: "synced", percent: 100, blocksLeft: Math.max(0, latestBlock - syncedBlock) };
   }
-  // 100% is reserved for the tip: one block short of 46,084 is 99.998%, which
+  // 100% is reserved for the tip: two blocks short of 46,084 is 99.996%, which
   // one decimal would round up.
   const percent = Math.min(99.9, (syncedBlock / latestBlock) * 100);
   return { state: "syncing", percent, blocksLeft: latestBlock - syncedBlock };

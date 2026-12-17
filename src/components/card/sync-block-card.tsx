@@ -6,7 +6,7 @@ import { formatAgo, formatDuration, formatPercent } from "@/utils/format";
 import { SyncSample, secondsLeft, syncStatus } from "@/utils/sync-status";
 import { useNow } from "@/utils/use-now";
 import { Progress } from "@mantine/core";
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import classes from "./sync.module.css";
 
 const TITLES = {
@@ -59,6 +59,26 @@ export default function SyncBlockCard() {
     setTimeLeft(secondsLeft(catchUp.current, sample, latestBlock));
   }, [syncedBlock, latestBlock, status.state]);
 
+  // Every state has the same shape: a title, a row for the bar and two lines,
+  // so the links above the card stay where they are.
+  let first: ReactNode = null;
+  let second: ReactNode = null;
+  if (status.state === "syncing") {
+    first = `${blocks(syncedBlock)} of ${blocks(latestBlock)} blocks`;
+    if (timeLeft !== null) second = `About ${formatDuration(Math.max(60, timeLeft))} left`;
+  } else if (status.state === "synced") {
+    first = `Block ${blocks(syncedBlock)}`;
+    if (newestSeenAt !== null) {
+      second = (
+        <span title="When this wallet saw the newest block">
+          New block {formatAgo((now - newestSeenAt) / 1000)}
+        </span>
+      );
+    }
+  } else if (syncedBlock > 0) {
+    first = `Synced to block ${blocks(syncedBlock)}`;
+  }
+
   return (
     <div className={classes.card} role="status">
       <div className={classes.head}>
@@ -68,36 +88,21 @@ export default function SyncBlockCard() {
           <span className={classes.percent}>{formatPercent(status.percent)}</span>
         )}
       </div>
-      {status.state === "syncing" && (
-        <Progress
-          value={status.percent}
-          size={4}
-          radius="xl"
-          animated
-          mt={8}
-          classNames={{ root: classes.progressTrack, section: classes.progressSection }}
-        />
-      )}
-      {status.state === "syncing" && (
-        <div className={classes.detail}>
-          {blocks(syncedBlock)} of {blocks(latestBlock)} blocks
-          {timeLeft !== null && <div>About {formatDuration(Math.max(60, timeLeft))} left</div>}
-        </div>
-      )}
-      {status.state === "synced" && (
-        <div className={classes.detail}>
-          Block {blocks(syncedBlock)}
-          {/* Its own line: an age in words does not fit beside the block number. */}
-          {newestSeenAt !== null && (
-            <div title="When this wallet saw the newest block">
-              {formatAgo((now - newestSeenAt) / 1000)}
-            </div>
-          )}
-        </div>
-      )}
-      {status.state === "waiting" && syncedBlock > 0 && (
-        <div className={classes.detail}>Synced to block {blocks(syncedBlock)}</div>
-      )}
+      <div className={classes.bar}>
+        {status.state === "syncing" && (
+          <Progress
+            value={status.percent}
+            size={4}
+            radius="xl"
+            animated
+            classNames={{ root: classes.progressTrack, section: classes.progressSection }}
+          />
+        )}
+      </div>
+      <div className={classes.detail}>
+        <div>{first}</div>
+        <div>{second}</div>
+      </div>
     </div>
   );
 }

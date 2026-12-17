@@ -110,13 +110,18 @@ function SyncStatusCell({
       color = "var(--color-negative)";
       label = "Above newest block";
       detail = `Synced to ${height}, above the newest block ${latestBlock.toLocaleString("en-US")}. Nothing is scanned until the chain gets there. Rescan from Settings with a lower start block.`;
-    } else if (behind <= 0) {
+    } else if (behind <= 0 || (isActive && behind === 1)) {
+      // One block behind is the gap before the newest block is scanned; the
+      // sidebar calls it synced too.
       color = "var(--color-positive)";
       label = "Synced";
-      detail = `Synced to ${height}.`;
+      detail =
+        behind <= 0
+          ? `Synced to ${height}.`
+          : `Synced to ${height}; block ${latestBlock.toLocaleString("en-US")} is next.`;
     } else if (isActive) {
       // The sync loop follows the active account, so its lag is being fixed:
-      // 1-2 blocks is the normal rhythm between polls, more is a catch-up.
+      // 2 blocks is still the normal rhythm between polls, more is a catch-up.
       if (behind <= 2) {
         color = "var(--color-positive)";
         label = "Syncing";
