@@ -306,6 +306,10 @@ button.list-row:focus-visible {
   gap: 12px;
   padding: 7px 0;
 }
+/* A figure on its own takes its label's size; a total sets its own. */
+.kv > .amount {
+  font-size: 14px;
+}
 
 .note {
   display: flex;
