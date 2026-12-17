@@ -68,29 +68,7 @@ export default function HistoryPage() {
     );
 
   return (
-    <WithTitlePageHeader
-      title="History"
-      buttons={
-        section === "activity" && (
-          <>
-            <SegmentedControl
-              aria-label="Show"
-              data={["All", "Received", "Sent"]}
-              value={historyType}
-              onChange={setHistoryType}
-            />
-            <Button
-              variant={showChart ? "light" : "default"}
-              leftSection={<IconChartBar size={16} />}
-              aria-pressed={showChart}
-              onClick={() => setShowChart(!showChart)}
-            >
-              Chart
-            </Button>
-          </>
-        )
-      }
-    >
+    <WithTitlePageHeader title="History">
       <Tabs
         value={section}
         onChange={(value) => setSection(value ?? "activity")}
@@ -108,65 +86,86 @@ export default function HistoryPage() {
             style={{ flex: 1, minHeight: 0, marginRight: -24 }}
             styles={{ viewport: { paddingRight: 24 } }}
           >
-            {showChart && (
-              <div className="panel" style={{ padding: "14px 18px 10px", marginBottom: 16 }}>
-                <Group justify="space-between" mb={10}>
-                  <Text fw={620}>Last 30 days</Text>
-                  <Group gap="lg">
-                    {historyType !== "Sent" && (
-                      <LegendKey color="var(--color-positive)" label="Received" />
-                    )}
-                    {historyType !== "Received" && <LegendKey color={SENT_COLOR} label="Sent" />}
-                  </Group>
-                </Group>
-                {amountsHidden ? (
-                  <Text c="var(--ink-2)" py={14}>
-                    The chart is not shown while amounts are hidden.
-                  </Text>
-                ) : perDay && perDay.length > 0 ? (
-                  <BarChart
-                    h={200}
-                    data={perDay}
-                    type="stacked"
-                    yAxisLabel="NPT"
-                    styles={{ axisLabel: { fill: "var(--ink-2)" } }}
-                    // 30 day labels don't all fit: drop overlapping middle ticks but
-                    // always keep both ends (the oldest day and "Today") anchored.
-                    // Exact dates for the hidden days remain available via the tooltip.
-                    xAxisProps={{ interval: "preserveStartEnd" }}
-                    yAxisProps={{
-                      domain: [0, axis.max],
-                      ticks: axis.ticks,
-                      interval: 0,
-                      tickFormatter: formatAxisTick,
-                      width: 56,
-                    }}
-                    barProps={(item) => ({ shape: barShape(item.name) })}
-                    dataKey="data"
-                    valueFormatter={valueFormatter}
-                    series={series}
-                    tooltipProps={{
-                      // Recharts lists tooltip rows in series order (bottom-to-top). Reverse
-                      // them so the tooltip reads top-to-bottom, matching the stacked column.
-                      content: ({ label, payload }: any) =>
-                        payload && payload.length ? (
-                          <ChartTooltip
-                            label={label}
-                            payload={[...payload].reverse()}
-                            series={series}
-                            valueFormatter={valueFormatter}
-                          />
-                        ) : null,
-                    }}
+            <ActivityList
+              historyType={historyType}
+              controls={
+                <>
+                  <SegmentedControl
+                    aria-label="Show"
+                    data={["All", "Received", "Sent"]}
+                    value={historyType}
+                    onChange={setHistoryType}
                   />
-                ) : (
-                  <Text c="var(--ink-2)" py={14}>
-                    No activity in the last 30 days.
-                  </Text>
-                )}
-              </div>
-            )}
-            <ActivityList historyType={historyType} />
+                  <Button
+                    variant={showChart ? "light" : "default"}
+                    leftSection={<IconChartBar size={16} />}
+                    aria-pressed={showChart}
+                    onClick={() => setShowChart(!showChart)}
+                  >
+                    Chart
+                  </Button>
+                </>
+              }
+            >
+              {showChart && (
+                <div className="panel" style={{ padding: "14px 18px 10px" }}>
+                  <Group justify="space-between" mb={10}>
+                    <Text fw={620}>Last 30 days</Text>
+                    <Group gap="lg">
+                      {historyType !== "Sent" && (
+                        <LegendKey color="var(--color-positive)" label="Received" />
+                      )}
+                      {historyType !== "Received" && <LegendKey color={SENT_COLOR} label="Sent" />}
+                    </Group>
+                  </Group>
+                  {amountsHidden ? (
+                    <Text c="var(--ink-2)" py={14}>
+                      The chart is not shown while amounts are hidden.
+                    </Text>
+                  ) : perDay && perDay.length > 0 ? (
+                    <BarChart
+                      h={200}
+                      data={perDay}
+                      type="stacked"
+                      yAxisLabel="NPT"
+                      styles={{ axisLabel: { fill: "var(--ink-2)" } }}
+                      // 30 day labels don't all fit: drop overlapping middle ticks but
+                      // always keep both ends (the oldest day and "Today") anchored.
+                      // Exact dates for the hidden days remain available via the tooltip.
+                      xAxisProps={{ interval: "preserveStartEnd" }}
+                      yAxisProps={{
+                        domain: [0, axis.max],
+                        ticks: axis.ticks,
+                        interval: 0,
+                        tickFormatter: formatAxisTick,
+                        width: 56,
+                      }}
+                      barProps={(item) => ({ shape: barShape(item.name) })}
+                      dataKey="data"
+                      valueFormatter={valueFormatter}
+                      series={series}
+                      tooltipProps={{
+                        // Recharts lists tooltip rows in series order (bottom-to-top). Reverse
+                        // them so the tooltip reads top-to-bottom, matching the stacked column.
+                        content: ({ label, payload }: any) =>
+                          payload && payload.length ? (
+                            <ChartTooltip
+                              label={label}
+                              payload={[...payload].reverse()}
+                              series={series}
+                              valueFormatter={valueFormatter}
+                            />
+                          ) : null,
+                      }}
+                    />
+                  ) : (
+                    <Text c="var(--ink-2)" py={14}>
+                      No activity in the last 30 days.
+                    </Text>
+                  )}
+                </div>
+              )}
+            </ActivityList>
           </ScrollArea>
         </Tabs.Panel>
         <Tabs.Panel value="utxos" className="page-tab-panel">

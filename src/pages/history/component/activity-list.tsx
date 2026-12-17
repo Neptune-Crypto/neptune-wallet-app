@@ -20,7 +20,7 @@ import { describeRecipients } from "@/utils/contact-name";
 import { formatDayHeading, formatTime } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { useNow } from "@/utils/use-now";
-import { Box, LoadingOverlay, Text } from "@mantine/core";
+import { Box, Flex, LoadingOverlay, Text } from "@mantine/core";
 import { IconArrowDownLeft, IconArrowUpRight, IconChevronRight } from "@tabler/icons-react";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DetailModal, { ActivityDetail } from "./datail-modal";
@@ -37,7 +37,19 @@ function entryId(history: MerageHistory) {
   return `${history.height}:${history.changeAmount}`;
 }
 
-export default function ActivityList({ historyType }: { historyType: string }) {
+/**
+ * The Activity tab: a toolbar with the entry count and `controls`, then
+ * `children` (the chart), then the list.
+ */
+export default function ActivityList({
+  historyType,
+  controls,
+  children,
+}: {
+  historyType: string;
+  controls: ReactNode;
+  children?: ReactNode;
+}) {
   const loading = useLoadingActivityTx();
   const activityFor = useActivityFor();
   const historyList = useActivityTransactions();
@@ -158,9 +170,22 @@ export default function ActivityList({ historyType }: { historyType: string }) {
     );
   });
 
+  // Counted only once the list shown is the one asked for.
+  const count = activityFor === listKey ? pending.length + confirmed.length : 0;
+
   return (
-    <>
+    <Flex direction="column" gap={12}>
       <DetailModal detail={detail} opened={showDetail} onClose={() => setShowDetail(false)} />
+      <Flex justify="space-between" align="center" mih={36} gap={16}>
+        <Text c="var(--ink-2)">
+          {count > 0 &&
+            `${count.toLocaleString("en-US")} ${count === 1 ? "transaction" : "transactions"}`}
+        </Text>
+        <Flex align="center" gap={12}>
+          {controls}
+        </Flex>
+      </Flex>
+      {children}
       <Box pos="relative" className="panel panel-clip" mih={120}>
         {/* A refresh of the same list keeps its rows; another account's or
             filter's rows stay hidden until the new list arrives. */}
@@ -173,6 +198,6 @@ export default function ActivityList({ historyType }: { historyType: string }) {
           ? rows
           : !loading && <EmptyTable message={EMPTY_MESSAGE[historyType] ?? EMPTY_MESSAGE.All} />}
       </Box>
-    </>
+    </Flex>
   );
 }
