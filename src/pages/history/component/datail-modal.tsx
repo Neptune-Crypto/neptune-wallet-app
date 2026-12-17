@@ -69,9 +69,7 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
   const technical = history
     ? [
         outputCount > 0 ? counted(outputCount, "output", "outputs") : "",
-        history.utxos.length > 0
-          ? counted(history.utxos.length, "UTXO change", "UTXO changes")
-          : "",
+        history.utxos.length > 0 ? counted(history.utxos.length, "coin", "coins") : "",
       ].filter(Boolean)
     : [];
 
@@ -168,9 +166,9 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
                 {history.utxos.length > 0 && (
                   <>
                     <Text fw={620} mt={16} mb={4}>
-                      UTXO changes
+                      Coins
                     </Text>
-                    <HistoryUtxoCard datas={history.utxos} />
+                    <HistoryUtxoCard datas={history.utxos} incoming={incoming} />
                   </>
                 )}
               </Disclosure>

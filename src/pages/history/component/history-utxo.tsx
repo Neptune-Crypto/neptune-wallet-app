@@ -1,26 +1,31 @@
 import Amount from "@/components/amount";
 import { HistoryUtxo } from "@/store/types";
-import { Table } from "@mantine/core";
+import { Box, Text } from "@mantine/core";
 
-export default function HistoryUtxoCard({ datas }: { datas: HistoryUtxo[] }) {
-  const rows = datas.map((item, index) => (
-    <Table.Tr key={index}>
-      <Table.Td>{Number(item.id).toLocaleString("en-US")}</Table.Td>
-      <Table.Td ta="right">
-        <Amount value={item.amount} signed incoming={Number(item.amount) > 0} fw={620} />
-      </Table.Td>
-    </Table.Tr>
-  ));
-
+/**
+ * The wallet's coins this transaction moved: those it spent, and those it
+ * received or got back as change.
+ */
+export default function HistoryUtxoCard({
+  datas,
+  incoming,
+}: {
+  datas: HistoryUtxo[];
+  incoming: boolean;
+}) {
   return (
-    <Table verticalSpacing={9} horizontalSpacing={0}>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>ID</Table.Th>
-          <Table.Th ta="right">Amount (NPT)</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>{rows}</Table.Tbody>
-    </Table>
+    <Box>
+      {datas.map((item, index) => {
+        const added = Number(item.amount) > 0;
+        return (
+          <div className="kv" key={index}>
+            <Text c="var(--ink-2)">
+              {added ? (incoming ? "Received" : "Back as change") : "Spent"}
+            </Text>
+            <Amount value={item.amount} signed unit incoming={added} />
+          </div>
+        );
+      })}
+    </Box>
   );
 }
