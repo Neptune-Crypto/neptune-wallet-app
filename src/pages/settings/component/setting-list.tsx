@@ -1,6 +1,7 @@
 import { set_auto_lock_minutes, set_disk_cache, set_network } from "@/commands/config";
 import { set_log_level } from "@/commands/log";
 import { AUTO_LOCK_NEVER, AUTO_LOCK_OPTIONS, LOG_LEVELS, NETWORKS } from "@/constant";
+import ExportWalletModal from "@/pages/wallet/component/export-wallet-modal";
 import { useAppDispatch } from "@/store/hooks";
 import {
   useAutoLockMinutes,
@@ -18,6 +19,7 @@ import {
   updateDiskCache,
 } from "@/store/settings/settings-slice";
 import { querySyncBlockStatus } from "@/store/sync/sync-slice";
+import { useCurrentWalledId, useWallets } from "@/store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { openConfirm } from "@/utils/confirm";
 import { notify } from "@/utils/notify";
@@ -31,6 +33,7 @@ import {
   IconFileText,
   IconFolder,
   IconKey,
+  IconPassword,
   IconPlugConnected,
   IconRefresh,
   IconTerminal2,
@@ -90,7 +93,11 @@ export default function SettingList() {
   const dataDir = useDataDir();
   const [selectedLogLevel, setSelectedLogLevel] = useState<string | null>(logLevel);
   const [selectedNetwork, setSelectedNetwork] = useState<string | null>(network);
-  const [dialog, setDialog] = useState<"node" | "password" | "rescan" | "cache" | null>(null);
+  const walletId = useCurrentWalledId();
+  const account = useWallets().find((wallet) => wallet.id === walletId);
+  const [dialog, setDialog] = useState<"node" | "password" | "rescan" | "cache" | "seed" | null>(
+    null
+  );
   const closeDialog = () => setDialog(null);
   useEffect(() => {
     setSelectedLogLevel(logLevel);
@@ -187,6 +194,7 @@ export default function SettingList() {
       <ResetPasswordModal opened={dialog === "password"} close={closeDialog} />
       <ResyncModal opened={dialog === "rescan"} close={closeDialog} />
       <BlockCacheModal opened={dialog === "cache"} close={closeDialog} />
+      <ExportWalletModal id={walletId} opened={dialog === "seed"} closeModal={closeDialog} />
 
       <div className={classes.column}>
         <Group title="Connection">
@@ -270,8 +278,19 @@ export default function SettingList() {
 
       <div className={classes.column}>
         <Group title="Security">
+          {account && (
+            <BaseItem
+              icon={<IconKey size={17} />}
+              label="Seed phrase"
+              description={`The 18 words that restore ${account.name}.`}
+            >
+              <Button variant="default" size="xs" onClick={() => setDialog("seed")}>
+                View
+              </Button>
+            </BaseItem>
+          )}
           <BaseItem
-            icon={<IconKey size={17} />}
+            icon={<IconPassword size={17} />}
             label="Password"
             description="Unlocks the wallet on this computer."
           >
