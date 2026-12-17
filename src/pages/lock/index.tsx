@@ -43,6 +43,7 @@ function LockPage() {
   const [password, setPassword] = useState("");
   const [wrong, setWrong] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const dispatch = useAppDispatch();
   const { hasPassword, checked } = useAuth();
@@ -57,6 +58,21 @@ function LockPage() {
       delete document.documentElement.dataset.ground;
     };
   }, [dark]);
+
+  // Keys and the pointer both carry the Caps Lock state; the window has no
+  // other way to read it.
+  useEffect(() => {
+    const read = (event: KeyboardEvent | MouseEvent) =>
+      setCapsLock(event.getModifierState?.("CapsLock") ?? false);
+    window.addEventListener("keydown", read);
+    window.addEventListener("keyup", read);
+    window.addEventListener("mousemove", read);
+    return () => {
+      window.removeEventListener("keydown", read);
+      window.removeEventListener("keyup", read);
+      window.removeEventListener("mousemove", read);
+    };
+  }, []);
 
   async function handleUnlock() {
     if (!password || checking) return;
@@ -111,13 +127,22 @@ function LockPage() {
               setPassword(event.currentTarget.value);
               setWrong(false);
             }}
-            error={wrong ? "Incorrect password. Check Caps Lock and try again." : undefined}
+            error={
+              wrong
+                ? capsLock
+                  ? "Incorrect password. Caps Lock is on."
+                  : "Incorrect password."
+                : undefined
+            }
+            description={!wrong && capsLock ? "Caps Lock is on." : undefined}
+            inputWrapperOrder={["input", "description", "error"]}
             // Room for the error line from the start, so the card does not
             // grow and move when it appears.
             styles={{
               // The md field (42) plus the error line (5 + 16).
               root: { minHeight: 63 },
               error: { textAlign: "left", lineHeight: "16px" },
+              description: { textAlign: "left", lineHeight: "16px", marginTop: 5 },
             }}
             autoFocus
           />
