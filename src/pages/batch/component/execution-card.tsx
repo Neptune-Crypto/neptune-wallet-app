@@ -41,9 +41,10 @@ export default function ExecutionCard() {
   // record: no recipients and a timestamp of 0.
   function describe(item: ExecutionHistory) {
     const addresses = (item.batchOutput ?? []).map((output) => output.toAddress);
-    const to = addresses.length > 0 ? `Sent to ${describeRecipients(contacts, addresses)}` : "Sent";
+    const to =
+      addresses.length > 0 ? `Sending to ${describeRecipients(contacts, addresses)}` : "Sending";
     if (!item.timestamp) return to;
-    return `${to} ${formatDuration((now - item.timestamp) / 1000)} ago`;
+    return `${to}, started ${formatDuration((now - item.timestamp) / 1000)} ago`;
   }
 
   // Only show the section when there is something in progress — and only when

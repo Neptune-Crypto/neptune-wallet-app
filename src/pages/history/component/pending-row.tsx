@@ -60,7 +60,7 @@ export default function PendingRow({
   const known = addresses.length > 0;
   const title = known ? `Sending to ${describeRecipients(contacts, addresses)}` : "Sending";
   const facts = [
-    item.timestamp ? `Sent ${formatDuration((now - item.timestamp) / 1000)} ago` : "",
+    item.timestamp ? `Started ${formatDuration((now - item.timestamp) / 1000)} ago` : "",
     item.fee ? `fee ${amountText(item.fee)}` : "",
   ].filter(Boolean);
 

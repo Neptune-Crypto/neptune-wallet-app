@@ -102,7 +102,7 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
             <Text c="var(--ink-2)">
               {[
                 history.timestamp
-                  ? `${detail.pending ? "Sent " : ""}${formatExact(history.timestamp)}`
+                  ? `${detail.pending ? "Started " : ""}${formatExact(history.timestamp)}`
                   : "",
                 history.height ? `block ${history.height.toLocaleString("en-US")}` : "",
               ]
