@@ -13,8 +13,9 @@ export const UpdateHandler = () => {
   const promptedFor = useRef<string | null>(null);
 
   useEffect(() => {
-    // A send in progress holds the prompt back until it is done; an install
-    // already queued during one needs no prompt.
+    // A send from this window holds the prompt back until it ends. While a send
+    // from before the window reopened runs, the prompt is skipped. An install
+    // already queued needs no prompt.
     if (status !== "available" || !version || sending || queued) return;
     // Only prompt once per version, so dismissing with "Later" doesn't re-nag.
     if (promptedFor.current === version) return;

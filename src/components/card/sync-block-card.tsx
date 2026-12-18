@@ -30,8 +30,8 @@ export default function SyncBlockCard() {
     }
   }, [syncedBlock, latestBlock]);
 
-  // When a new block was last seen arriving. Null for the tip found at
-  // start-up, whose age is unknown.
+  // When a new block was last seen arriving. Null while the tip's age is
+  // unknown: the tip found at start-up, or one lower than the last.
   const [newestSeenAt, setNewestSeenAt] = useState<number | null>(null);
   const lastTip = useRef(latestBlock);
   useEffect(() => {

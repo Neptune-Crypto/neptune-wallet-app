@@ -109,7 +109,6 @@ export default function SendProgress({
           const description = index === 0 && rebuilding ? REBUILD_DESCRIPTION : phase.description;
           return (
             <div key={phase.label} className={classes.step} data-state={state}>
-              {/* The step being worked on spins in place of its number. */}
               {state === "active" ? (
                 <Loader size={28} className={classes.spinner} />
               ) : (

@@ -411,7 +411,7 @@ button.list-row:focus-visible {
   min-height: 0;
 }
 
-/* A table row that was just added: tinted, then fading to plain. */
+/* A row that was just added: tinted, then fading to plain. */
 @keyframes row-fresh {
   from {
     background-color: var(--accent-soft);
@@ -467,9 +467,9 @@ button.list-row:focus-visible {
   }
 }
 
-/* Narrow windows: tables tighten so they fit the smallest window width
-   without scrolling sideways. Addresses shorten further in tables only, so a
-   dialog that asks to check one keeps the longer form. */
+/* Narrow windows: tables tighten so they fit without scrolling sideways, and
+   .wide-only parts hide. Addresses shorten further in tables only, so a dialog
+   that asks to check one keeps the longer form. */
 @media (max-width: 1079px) {
   .mantine-Table-table .mantine-Table-th,
   .mantine-Table-table .mantine-Table-td {

@@ -553,7 +553,7 @@ export default function AddressesPage() {
               >
                 <Table.Thead>
                   <Table.Tr>
-                    {/* Narrower where the table's padding is (app.css), leaving the labels room. */}
+                    {/* Narrower in small windows, leaving the labels room. */}
                     <Table.Th w={{ base: 36, md: 52 }}>#</Table.Th>
                     <Table.Th>Address</Table.Th>
                     <Table.Th w={{ base: 124, md: 140 }} ta="right">

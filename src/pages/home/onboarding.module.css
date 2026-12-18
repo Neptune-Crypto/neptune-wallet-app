@@ -1,5 +1,6 @@
-/* Full-window screens shown before the wallet is open: welcome, the create and
-   restore wizards, and the lock screen. */
+/* Full-window screens shown before the wallet is open (welcome, the create and
+   restore wizards, the lock screen), and the seed word grid and cover that the
+   account dialogs reuse. */
 .screen {
   display: flex;
   width: 100%;

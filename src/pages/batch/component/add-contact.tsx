@@ -66,7 +66,7 @@ export default function AddContact({ opened, close }: { opened: boolean; close: 
           onChange={(event) => setContact({ ...contact, aliasName: event.target.value })}
           placeholder="Alice, for example"
         />
-        {/* One height from the start: every address fills it, and a paste moves nothing. */}
+        {/* One fixed height from the start, so a paste moves nothing. */}
         <Textarea
           label="Address"
           placeholder="Paste an address"

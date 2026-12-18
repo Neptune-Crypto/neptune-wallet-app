@@ -112,7 +112,7 @@ export default function SeedPhraseFields({
         summary={`Scans ${value.numKeys.toLocaleString("en-US")} ${
           value.numKeys === 1 ? "address" : "addresses"
         } ${describeScanFrom(value.startFrom, value.startHeight)}`}
-        // A folded field with an error would disable the button and show no reason.
+        // Opened on an error: folded, it would block the import with no visible reason.
         forceOpen={aboveTip || noKeys}
       >
         <Flex direction="row" gap={16} pt={8} align="flex-start">

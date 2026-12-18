@@ -186,8 +186,8 @@ export default function NewUtxoTable() {
         </Flex>
       </Flex>
       <Box pos="relative" className="panel panel-clip" mih={120} style={{ overflowX: "auto" }}>
-        {/* A refresh of the same list keeps its rows; another account's, order's
-            or filter's rows stay hidden until the new list arrives. */}
+        {/* A refresh of the same list keeps its rows in view. For another account,
+            order or filter, the old rows stay covered until the new list arrives. */}
         <LoadingOverlay
           visible={
             loading &&
@@ -214,7 +214,7 @@ export default function NewUtxoTable() {
                 <Table.Th ta="right">Amount (NPT)</Table.Th>
                 <Table.Th>Hash</Table.Th>
                 {containLocked && (
-                  // Named without the hint button, read out with every cell.
+                  // Without the hint button's name, which a screen reader would repeat for every cell.
                   <Table.Th aria-label="Locked until">
                     <Flex align="center" gap={4}>
                       Locked until

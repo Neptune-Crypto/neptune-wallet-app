@@ -6,11 +6,10 @@ export const SEED_WORDS = 18;
 
 const LISTED = new Set(wordlist);
 
-// Normalizes seed-phrase input: strips "1." style numbering from pasted backup
-// lists and collapses all whitespace (newlines, runs of spaces) to single
-// spaces. Run this on paste and at submit — never per keystroke: in a
-// controlled field, trimming on change writes the value back without the
-// just-typed trailing space, making it impossible to type a phrase by hand.
+// Strips "1." style numbering from pasted backup lists and collapses all
+// whitespace to single spaces. Never write the result back into the field as
+// it is typed: the trim drops the space just typed, so a phrase could not be
+// typed by hand.
 export function normalizeMnemonic(text: string): string {
   return text
     .split("\n")

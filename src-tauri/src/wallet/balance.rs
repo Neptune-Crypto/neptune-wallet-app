@@ -142,7 +142,7 @@ pub(crate) struct WalletHistory {
     pub(crate) release_date: Option<Timestamp>,
     pub(crate) txid: Option<String>,
     /// For an incoming entry, the address it came in on. None for a spend, for
-    /// a symmetric key (change), and for a UTXO that matches no known key.
+    /// a symmetric key (such as change), and for a UTXO that matches no known key.
     pub(crate) received_on: Option<ReceivedOn>,
 }
 

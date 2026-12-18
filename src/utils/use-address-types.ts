@@ -2,8 +2,8 @@ import { validateAddress } from "@/commands/wallet";
 import { useEffect, useState } from "react";
 
 /**
- * Each address type's name in tags and tabs. The keys cover both spellings
- * the backend uses: the parser's ("EC hybrid") and the key type's ("EcHybrid").
+ * Each address type's display name. The keys cover both spellings the
+ * backend uses: the parser's ("EC hybrid") and the key type's ("EcHybrid").
  */
 const TYPE_NAMES: Record<string, string> = {
   Generation: "Generation",

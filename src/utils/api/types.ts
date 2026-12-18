@@ -99,7 +99,7 @@ export interface AddressBalance extends AddressTotals {
 // Matches the Rust AddressBalances struct
 export interface AddressBalances {
   by_key: AddressBalance[];
-  // Symmetric keys, which hold change.
+  // Symmetric keys: change, and anything else paid to one.
   internal: AddressTotals;
   // UTXOs that match no known key.
   unattributed: AddressTotals;

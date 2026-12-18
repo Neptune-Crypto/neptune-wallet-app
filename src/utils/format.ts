@@ -100,8 +100,9 @@ export function formatClock(seconds: number): string {
 
 /**
  * The one shortening rule for addresses, transaction ids and hashes: both ends
- * stay visible, since the start names the type and the end is what people
- * compare. Do not add CSS truncation on top, which would cut the end again.
+ * stay visible, since an address's start names its type and the end is what
+ * people compare. Do not add CSS truncation on top, which would cut the end
+ * again.
  */
 export function shorten(value?: string, chars = 12): string {
   if (!value) return "";

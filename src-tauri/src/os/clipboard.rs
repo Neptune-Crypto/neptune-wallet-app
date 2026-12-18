@@ -1,6 +1,6 @@
-//! Copies secrets, such as a seed phrase, marked so that clipboard history and
-//! sync keep no copy: on Windows its history and cloud clipboard, elsewhere the
-//! clipboard managers that honour the common hint.
+//! Copies secrets, such as a seed phrase, marked to stay out of clipboard
+//! history: on Windows its history and cloud clipboard, elsewhere the clipboard
+//! managers that honour the common hint.
 
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg(feature = "gui")]

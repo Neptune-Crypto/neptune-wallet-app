@@ -433,7 +433,9 @@ pub(crate) async fn block_height_at(millis: u64) -> Result<u64> {
 }
 
 /// Whether a transaction is being created or broadcast right now. A window
-/// opened again during a send has no other way to know.
+/// opened again during a send has no other way to know. Only the account state
+/// made at the last unlock or switch is asked, so a send begun before one is
+/// not seen.
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
 pub(crate) fn send_in_progress() -> bool {

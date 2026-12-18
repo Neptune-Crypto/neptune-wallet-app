@@ -95,8 +95,7 @@ const theme = createTheme({
         },
       },
     },
-    // 13px is the smallest size for text that is read or operated, so the
-    // lines under a field and the small controls are set to it.
+    // Help, error and small-control text is never under 13px.
     InputWrapper: {
       vars: () => ({
         error: { "--input-error-size": rem(13) },

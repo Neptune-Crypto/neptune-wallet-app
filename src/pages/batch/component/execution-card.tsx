@@ -18,8 +18,8 @@ import { IconChevronDown, IconClock } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import classes from "./send.module.css";
 
-// Sends that have left this wallet and wait for a block, one row each; a row
-// opens the same details as on History, where Forget is.
+// Sends that have left this wallet and wait for a block, one row each. A row
+// opens the same details dialog as on History, which holds Forget.
 export default function ExecutionCard() {
   const [opened, { toggle }] = useDisclosure(false);
   const executions = useExecutionDatas();
@@ -67,7 +67,7 @@ export default function ExecutionCard() {
         <Tag tone="warning" icon={<IconClock size={13} />}>
           {executions.length} pending
         </Tag>
-        {/* Open, the rows below say the same. */}
+        {/* Hidden while open: the rows below say the same. */}
         <Text c="var(--ink-2)" truncate style={{ flex: 1 }}>
           {opened ? null : summary}
         </Text>

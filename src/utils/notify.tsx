@@ -8,7 +8,7 @@ import { describeError } from "./error-text";
 // backend reason. Failures of long-running/unattended operations don't auto-close
 // at all (sticky) — the user has likely tabbed away, and an outcome they must see
 // cannot expire on a timer (pass { sticky: true } / use failed()).
-// Bottom right, away from the top right where each page has its main button.
+// Bottom right, clear of the buttons some page headers carry at the top right.
 const POSITION = "bottom-right" as const;
 const SUCCESS_AUTO_CLOSE = 2500;
 const ERROR_AUTO_CLOSE = 8000;

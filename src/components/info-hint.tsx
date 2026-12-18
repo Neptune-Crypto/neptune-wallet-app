@@ -22,8 +22,6 @@ export default function InfoHint({ topic, hint }: InfoHintProps) {
       position="top"
       events={{ hover: true, focus: true, touch: false }}
     >
-      {/* The tooltip sets aria-describedby on its own target, blank while
-          closed, so the button and its description sit inside it. */}
       <span className="info-hint">
         <UnstyledButton aria-label={`About ${topic}`} aria-describedby={id}>
           <IconInfoCircle size={14} />

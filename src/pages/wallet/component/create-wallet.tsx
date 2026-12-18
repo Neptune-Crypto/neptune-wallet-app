@@ -90,7 +90,7 @@ export default function CreateWallet({
           )}
         </div>
       </Input.Wrapper>
-      {/* Their room is kept before the reveal, so the reveal moves nothing. */}
+      {/* These controls keep their room before the reveal, so the reveal moves nothing. */}
       <div style={revealedOnce ? undefined : { visibility: "hidden" }}>
         <Group gap={4} ml={-10} mt={8}>
           <Button

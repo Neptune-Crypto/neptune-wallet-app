@@ -208,7 +208,7 @@ export interface SyncingData {
 }
 
 export interface SendInFlight {
-  // The request carrying this send; a stopped one ends later, unwatched.
+  // Matches a result to this send: a stopped send's result arrives later and is ignored.
   requestId: string;
   startedAt: number;
   walletId: number;

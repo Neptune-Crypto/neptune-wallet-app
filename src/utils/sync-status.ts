@@ -16,8 +16,8 @@ export function syncStatus(syncedBlock: number, latestBlock: number): SyncStatus
   if (latestBlock - syncedBlock <= 1) {
     return { state: "synced", percent: 100, blocksLeft: Math.max(0, latestBlock - syncedBlock) };
   }
-  // 100% is reserved for the tip: two blocks short of 46,084 is 99.996%, which
-  // one decimal would round up.
+  // 100% is reserved for the tip, whatever rounding a display applies: two
+  // blocks short of 46,084 is 99.996%.
   const percent = Math.min(99.9, (syncedBlock / latestBlock) * 100);
   return { state: "syncing", percent, blocksLeft: latestBlock - syncedBlock };
 }

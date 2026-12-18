@@ -36,7 +36,7 @@ function OutputLine({ commitment, amount }: { commitment: string; amount?: strin
   );
 }
 
-/** Where an output went on the left, its amount on the right, its outputs below. */
+/** A destination (recipient or change) on the left, its total on the right, its outputs below. */
 function OutputRow({
   first,
   icon,

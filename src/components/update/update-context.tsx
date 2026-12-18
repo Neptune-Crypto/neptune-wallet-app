@@ -32,7 +32,6 @@ interface UpdateState {
   sendRunning: () => Promise<boolean>;
 }
 
-// How often a queued install asks whether the send is done.
 const QUEUED_POLL_MS = 2000;
 
 const UpdateContext = createContext<UpdateState | null>(null);

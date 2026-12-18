@@ -448,7 +448,7 @@ export default function BatchTranferPage() {
     }
     if (outcome === "stopped") {
       dispatch(sendStopped());
-      // As it was sent, also when the page was left and opened again meanwhile.
+      // Refilled from the send's own record, as leaving the page clears the form.
       setSendInputs(stopping.recipients);
       setFee(stopping.fee);
       setCustomFee(!FEE_PRESETS.some((preset) => preset.value === stopping.fee));
@@ -523,7 +523,7 @@ export default function BatchTranferPage() {
   }
 
   const behind = syncedBlock != 0 ? latestBlock - syncedBlock : 0;
-  // Once caught up but for a block or so: a long scan may still find coins.
+  // Only within a block of the tip: before that, the scan may still find coins.
   const emptyAccount =
     syncedBlock != 0 &&
     behind <= 1 &&
@@ -704,7 +704,6 @@ export default function BatchTranferPage() {
                       )}
                       .
                     </span>
-                    {/* Drop the input constraint without going back to History. */}
                     <Button
                       size="compact-xs"
                       variant="subtle"

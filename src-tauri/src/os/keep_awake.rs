@@ -1,6 +1,7 @@
 //! Keeps the computer from sleeping on its idle timer for as long as a
-//! [`KeepAwake`] lives. The screen may still turn off. Where the system offers
-//! no way to do this, the guard does nothing.
+//! [`KeepAwake`] lives; on Linux it also blocks a sleep chosen from the system
+//! menu. The screen may still turn off. Where the system offers no way to do
+//! this, the guard does nothing.
 
 pub(crate) struct KeepAwake(#[allow(dead_code)] Option<imp::Request>);
 
@@ -174,8 +175,8 @@ mod imp {
 
 #[cfg(test)]
 mod tests {
-    // Windows and macOS grant this to any user; Linux needs a logind session,
-    // which a build machine may not have.
+    // Windows and macOS grant this to any user; on Linux it needs
+    // systemd-inhibit, which a build machine may not have.
     #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn the_system_grants_the_request() {

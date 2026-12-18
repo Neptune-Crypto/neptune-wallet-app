@@ -43,7 +43,7 @@ pub(crate) struct AddressBalances {
     /// Non-symmetric keys with at least one UTXO, ordered by key type and
     /// index.
     pub by_key: Vec<AddressBalance>,
-    /// All symmetric keys, which hold change.
+    /// All symmetric keys: change, and anything else paid to one.
     pub internal: AddressTotals,
     /// UTXOs that match no known or future key.
     pub unattributed: AddressTotals,

@@ -1,7 +1,7 @@
 //! Lets the user stop a send until its broadcast begins.
 //!
-//! A proof cannot be interrupted, so a stopped send runs on until its proof is
-//! made and then ends without broadcasting it.
+//! A proof cannot be interrupted, so a send stopped while proving runs on until
+//! the proof is made, then ends without broadcasting it.
 
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -10,8 +10,8 @@ use std::sync::MutexGuard;
 use serde::Serialize;
 use thiserror::Error;
 
-/// Every send in this process, so a stop reaches one started from an account
-/// that is no longer active.
+/// One for the whole process, not per account, so a stop reaches a send started
+/// from an account that is no longer active.
 pub(crate) static SENDS: SendStops = SendStops::new();
 
 /// What a stop request found.
@@ -64,8 +64,8 @@ impl SendStops {
         self.newest.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Makes a starting send the one [`Self::stop`] reaches, until the guard
-    /// is dropped.
+    /// Makes a starting send the one [`Self::stop`] reaches, until it ends or a
+    /// later send begins.
     pub(crate) fn begin(&self) -> SendGuard<'_> {
         let ticket = Arc::new(Ticket {
             phase: Mutex::new(Phase::Running),
@@ -119,8 +119,8 @@ impl SendGuard<'_> {
         }
     }
 
-    /// The node refused the transaction, so nothing left: the proof made again
-    /// can still be stopped.
+    /// The node refused the transaction, so nothing was sent: while the proof is
+    /// made again, the send can still be stopped.
     pub(crate) fn broadcast_refused(&self) {
         *self.ticket.phase() = Phase::Running;
     }
