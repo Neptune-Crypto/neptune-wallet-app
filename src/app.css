@@ -69,7 +69,7 @@ body {
 /* Running text breaks evenly, so a paragraph avoids ending on one short word. */
 p,
 .mantine-Text-root {
-  text-wrap: pretty;
+  text-wrap-style: pretty;
 }
 
 /* Bold inside running text, on the theme's weight scale. */
