@@ -164,7 +164,7 @@ export default function ActivityList({
             {facts.join(" · ")}
           </Text>
         </Box>
-        <Amount value={history.changeAmount} signed incoming={incoming} fw={620} />
+        <Amount value={history.changeAmount} signed unit incoming={incoming} fw={620} />
         <IconChevronRight size={16} color="var(--ink-3)" />
       </button>
     );

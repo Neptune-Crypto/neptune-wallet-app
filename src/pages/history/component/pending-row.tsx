@@ -83,8 +83,13 @@ export default function PendingRow({
           </Text>
         )}
       </Box>
-      {showStatus && <Tag tone="warning">Awaiting confirmation</Tag>}
-      {known && <Amount value={history.changeAmount} signed fw={620} />}
+      {/* In narrow windows the Pending heading above says it alone. */}
+      {showStatus && (
+        <span className="wide-only">
+          <Tag tone="warning">Awaiting confirmation</Tag>
+        </span>
+      )}
+      {known && <Amount value={history.changeAmount} signed unit fw={620} />}
       <IconChevronRight size={16} color="var(--ink-3)" />
     </button>
   );
