@@ -39,7 +39,7 @@ export default function AddWalletModal({
     }
   }, [section, opened]);
   return (
-    <Modal opened={opened} size={"lg"} {...steadyDialog(570)} onClose={onClose} title="Add account">
+    <Modal opened={opened} size={"lg"} {...steadyDialog(640)} onClose={onClose} title="Add account">
       <SegmentedControl
         value={section}
         onChange={(value: any) => setSection(value)}
