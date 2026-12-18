@@ -17,7 +17,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { IconAddressBook, IconX } from "@tabler/icons-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import SelecteContact from "./selecte-contact";
 import classes from "./send.module.css";
 
@@ -48,6 +48,8 @@ export default function TransferForm(props: Props) {
   } = props;
   const [showSelectContactModal, setShowSelectContactModal] = useState(false);
   const [editingAddress, setEditingAddress] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const contactChosen = useRef(false);
   // A name is far easier to verify than a fragment of an address, so a settled
   // address leads with the contact or account it belongs to.
   const contacts = useAllContacts();
@@ -59,7 +61,15 @@ export default function TransferForm(props: Props) {
       <SelecteContact
         opened={showSelectContactModal}
         close={() => setShowSelectContactModal(false)}
+        // The field becomes a card once a contact is chosen, which removes the
+        // button focus would return to, so focus goes on to the amount.
+        closed={() => {
+          if (!contactChosen.current) return;
+          contactChosen.current = false;
+          amountRef.current?.focus();
+        }}
         selectedContact={(contact) => {
+          contactChosen.current = true;
           onChangeToAddress(contact);
           setShowSelectContactModal(false);
         }}
@@ -95,6 +105,9 @@ export default function TransferForm(props: Props) {
             <Tooltip label="Choose a contact">
               <ActionIcon
                 aria-label="Choose a contact"
+                // Only an empty field needs it, so Tab after an address goes
+                // straight to the amount.
+                tabIndex={data.toAddress ? -1 : undefined}
                 // Keeps the field from losing focus first, which would swap it
                 // for the settled view under the pointer.
                 onMouseDown={(event) => event.preventDefault()}
@@ -107,6 +120,7 @@ export default function TransferForm(props: Props) {
         />
       )}
       <NumberInput
+        ref={amountRef}
         w={200}
         aria-label="Amount"
         placeholder="Amount"

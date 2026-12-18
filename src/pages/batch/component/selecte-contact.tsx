@@ -12,10 +12,13 @@ import { useEffect, useState } from "react";
 export default function SelecteContact({
   opened,
   close,
+  closed,
   selectedContact,
 }: {
   opened: boolean;
   close: () => void;
+  /** Runs once the dialog has fully closed. */
+  closed?: () => void;
   selectedContact: (contact: string) => void;
 }) {
   const dispatch = useAppDispatch();
@@ -69,7 +72,13 @@ export default function SelecteContact({
     );
 
   return (
-    <Modal size={"md"} opened={opened} onClose={close} title="Choose a contact">
+    <Modal
+      size={"md"}
+      opened={opened}
+      onClose={close}
+      onExitTransitionEnd={closed}
+      title="Choose a contact"
+    >
       <Box pos="relative">
         <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ radius: 8, blur: 2 }} />
         <TextInput
