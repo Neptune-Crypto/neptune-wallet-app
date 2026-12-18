@@ -7,7 +7,6 @@ import { IconArrowBackUp, IconArrowUpRight, IconExternalLink } from "@tabler/ico
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ReactNode } from "react";
 import Amount from "./amount";
-import CopyedIcon from "./copyed-icon";
 import MonoText from "./mono-text";
 
 function OutputLine({ commitment, amount }: { commitment: string; amount?: string }) {
@@ -16,7 +15,7 @@ function OutputLine({ commitment, amount }: { commitment: string; amount?: strin
       <Text fz={13} c="var(--ink-2)">
         Output
       </Text>
-      <MonoText value={commitment} copy={false} c="var(--ink-2)" chars={8} />
+      <MonoText value={commitment} copyLabel="Copy output commitment" c="var(--ink-2)" chars={8} />
       <Tooltip label="View on explorer">
         <ActionIcon
           size={22}
@@ -26,7 +25,6 @@ function OutputLine({ commitment, amount }: { commitment: string; amount?: strin
           <IconExternalLink size={16} />
         </ActionIcon>
       </Tooltip>
-      <CopyedIcon size={16} value={commitment} tooltipLable="Copy output commitment" />
       {amount && (
         <Text fz={13} c="var(--ink-2)" ml="auto">
           <Amount value={amount} unit />
