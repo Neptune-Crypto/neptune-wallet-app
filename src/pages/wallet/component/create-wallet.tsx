@@ -1,4 +1,5 @@
 import { addWallet, setCurrentWallet } from "@/commands/wallet";
+import CopySeedButton from "@/components/copy-seed-button";
 import DialogFooter from "@/components/dialog-footer";
 import SeedCover from "@/components/seed-cover";
 import { useAppDispatch } from "@/store/hooks";
@@ -7,7 +8,7 @@ import { useLatestBlock } from "@/store/sync/hooks";
 import { queryLatestBlock } from "@/store/sync/sync-slice";
 import { notify } from "@/utils/notify";
 import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
-import { Button, Checkbox, Input, TextInput } from "@mantine/core";
+import { Button, Checkbox, Group, Input, TextInput } from "@mantine/core";
 import { IconReload } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import onboarding from "../../home/onboarding.module.css";
@@ -89,13 +90,12 @@ export default function CreateWallet({
           )}
         </div>
       </Input.Wrapper>
-      {revealedOnce && (
-        <>
+      {/* Their room is kept before the reveal, so the reveal moves nothing. */}
+      <div style={revealedOnce ? undefined : { visibility: "hidden" }}>
+        <Group gap={4} ml={-10} mt={8}>
           <Button
             variant="subtle"
             size="xs"
-            ml={-10}
-            mt={8}
             leftSection={<IconReload size={15} />}
             onClick={() => {
               refreshMnemonic();
@@ -105,14 +105,16 @@ export default function CreateWallet({
           >
             Change seed phrase
           </Button>
-          <Checkbox
-            mt={8}
-            label="I have written down my seed phrase"
-            checked={acknowledged}
-            onChange={(event) => setAcknowledged(event.currentTarget.checked)}
-          />
-        </>
-      )}
+          {/* Last in the row, so it goes with the words and moves nothing. */}
+          {visibleMnemonic && mnemonic && <CopySeedButton mnemonic={mnemonic} />}
+        </Group>
+        <Checkbox
+          mt={8}
+          label="I have written down my seed phrase"
+          checked={acknowledged}
+          onChange={(event) => setAcknowledged(event.currentTarget.checked)}
+        />
+      </div>
       <DialogFooter>
         <Button variant="default" onClick={onCancel}>
           Cancel
