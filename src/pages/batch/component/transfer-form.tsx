@@ -81,7 +81,7 @@ export default function TransferForm(props: Props) {
         </Tooltip>
       ) : (
         <TextInput
-          style={{ flex: 1, minWidth: 240 }}
+          className={classes.addressField}
           aria-label="Recipient address"
           placeholder="Paste an address, or choose a contact"
           autoFocus={editingAddress}

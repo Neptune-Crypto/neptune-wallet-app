@@ -14,6 +14,7 @@ import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { WatchOnlyAddressRecord, WatchOnlyKeyType } from "@/utils/api/types";
 import { openConfirm } from "@/utils/confirm";
+import { fieldCheck } from "@/utils/field-check";
 import { formatExact } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
@@ -182,31 +183,30 @@ export default function WatchOnlyPage() {
           placeholder="Exchange deposit, for example"
         />
         <Box>
+          {/* One height from the start, so a paste moves nothing. */}
           <Textarea
             label="Viewing key or address"
-            autosize
-            minRows={2}
-            maxRows={5}
+            rows={5}
             value={addressInput}
             onChange={(event) => setAddressInput(event.currentTarget.value)}
             placeholder="Paste an nview… viewing address or an nechvk… viewing key"
-            error={keyError}
+            {...fieldCheck(
+              keyType && (
+                <>
+                  <Tag tone="positive">
+                    {keyType === "EcHybrid" ? "EC hybrid viewing key" : "Viewing address"}
+                  </Tag>
+                  {keyType === "EcHybrid" && "It is checked when you add it."}
+                </>
+              ),
+              keyError,
+              // Room for the longest error, which runs to two lines.
+              2
+            )}
             styles={{
               input: { fontFamily: "var(--mantine-font-family-monospace)", fontSize: 14 },
             }}
           />
-          {keyType && (
-            <Flex align="center" gap={8} mt={6}>
-              <Tag tone="positive">
-                {keyType === "EcHybrid" ? "EC hybrid viewing key" : "Viewing address"}
-              </Tag>
-              {keyType === "EcHybrid" && (
-                <Text fz={13} c="var(--ink-2)">
-                  It is checked when you add it.
-                </Text>
-              )}
-            </Flex>
-          )}
         </Box>
         <Disclosure label="Also track spending (optional)">
           <TextInput

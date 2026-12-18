@@ -222,6 +222,22 @@ strong {
   background: var(--line-2);
   color: var(--ink-2);
 }
+/* The line under a checked field (fieldCheck): kept while empty, so a result
+   moves nothing. */
+.field-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 22px;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+.field-check[data-lines="2"] {
+  align-items: flex-start;
+  min-height: 38px;
+}
+
 .tag[data-tone="accent"] {
   background: var(--accent-soft);
   color: var(--accent-deep);

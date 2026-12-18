@@ -4,6 +4,7 @@ import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts } from "@/store/contact/hooks";
 import { useAppDispatch } from "@/store/hooks";
+import { fieldCheck } from "@/utils/field-check";
 import { notify } from "@/utils/notify";
 import { updateContactAddress } from "@/utils/storage";
 import { addressTypeTitle } from "@/utils/use-address-types";
@@ -74,32 +75,27 @@ export default function EditContact({
           onChange={(event) => setAliasName(event.target.value)}
           placeholder="Alice, for example"
         />
-        <Flex direction={"column"} gap={6}>
-          <Textarea
-            label="Address"
-            placeholder="Paste an address"
-            autosize
-            minRows={4}
-            maxRows={8}
-            styles={{
-              input: { fontFamily: "var(--mantine-font-family-monospace)", fontSize: 14 },
-            }}
-            value={address}
-            error={
-              isDuplicate
-                ? "A contact with this address already exists"
-                : isInvalidAddress
-                  ? "Not a valid address for this network."
-                  : undefined
-            }
-            onChange={(event) => setAddress(event.target.value)}
-          />
-          {addressKeyType && !isDuplicate && (
-            <div>
+        {/* One height from the start: every address fills it, and a paste moves nothing. */}
+        <Textarea
+          label="Address"
+          placeholder="Paste an address"
+          rows={8}
+          styles={{
+            input: { fontFamily: "var(--mantine-font-family-monospace)", fontSize: 14 },
+          }}
+          value={address}
+          {...fieldCheck(
+            addressKeyType && !isDuplicate && (
               <Tag tone="positive">{addressTypeTitle(addressKeyType)}</Tag>
-            </div>
+            ),
+            isDuplicate
+              ? "A contact with this address already exists"
+              : isInvalidAddress
+                ? "Not a valid address for this network."
+                : undefined
           )}
-        </Flex>
+          onChange={(event) => setAddress(event.target.value)}
+        />
       </Flex>
       <DialogFooter>
         <Button variant="default" onClick={close}>

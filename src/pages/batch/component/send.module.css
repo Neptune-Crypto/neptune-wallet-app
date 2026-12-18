@@ -77,11 +77,18 @@
   align-items: center;
   gap: 12px;
   min-width: 240px;
-  min-height: 36px;
+  min-height: 44px;
   border-radius: 8px;
   text-align: left;
   cursor: text;
 }
+/* As tall as a settled recipient, so settling moves nothing below. */
+.addressField {
+  flex: 1;
+  min-width: 240px;
+  min-height: 44px;
+}
+
 .resolved:hover {
   background: #f7f8fd;
 }
