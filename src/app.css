@@ -208,6 +208,22 @@ strong {
   letter-spacing: 0.08em;
 }
 
+/* A label that edits on click, with a pencil that darkens on hover and focus. */
+.label-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.label-edit > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.label-edit:hover > svg,
+.label-edit:focus-visible > svg {
+  color: var(--ink);
+}
+
 /* Info hints: a 24 px target round the 14 px icon, taking no extra room. */
 .info-hint {
   display: inline-flex;

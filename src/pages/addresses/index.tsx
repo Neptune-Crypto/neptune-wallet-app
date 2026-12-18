@@ -43,7 +43,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconCheck, IconCopy, IconPlus, IconQrcode } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconPencil, IconPlus, IconQrcode } from "@tabler/icons-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -494,9 +494,10 @@ export default function AddressesPage() {
               >
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th w={52}>#</Table.Th>
+                    {/* Narrower where the table's padding is (app.css), leaving the labels room. */}
+                    <Table.Th w={{ base: 36, md: 52 }}>#</Table.Th>
                     <Table.Th>Address</Table.Th>
-                    <Table.Th w={140} ta="right">
+                    <Table.Th w={{ base: 124, md: 140 }} ta="right">
                       Received (NPT)
                     </Table.Th>
                     <Table.Th w={138} ta="right">
@@ -518,17 +519,18 @@ export default function AddressesPage() {
                       <Table.Td>{item.key_index}</Table.Td>
                       <Table.Td>
                         <Flex align="center" gap={8}>
-                          {/* The label edits on click; "Add label" when there is none. */}
+                          {/* The label edits on click, its pencil saying so; "Add label"
+                              when there is none. */}
                           <Tooltip
-                            label={item.label}
+                            label={`Edit "${item.label}"`}
                             disabled={!item.label}
 
                             position="top-start"
                           >
                             <UnstyledButton
+                              className="label-edit"
+                              aria-label={item.label ? `${item.label}, edit label` : undefined}
                               onClick={() => editLabel(item)}
-                              display="block"
-                              style={{ minWidth: 0 }}
                             >
                               <Text
                                 fw={560}
@@ -538,6 +540,7 @@ export default function AddressesPage() {
                               >
                                 {item.label || "Add label"}
                               </Text>
+                              {item.label && <IconPencil size={14} aria-hidden />}
                             </UnstyledButton>
                           </Tooltip>
                           {item.key_index === 0 && rows.length > 1 && (
