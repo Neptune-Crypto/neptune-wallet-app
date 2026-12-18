@@ -1,5 +1,6 @@
 import Amount from "@/components/amount";
 import CrossFade from "@/components/cross-fade";
+import InfoHint from "@/components/info-hint";
 import {
   useBalanceData,
   useBalanceWalletId,
@@ -10,7 +11,7 @@ import {
 import { balanceParts } from "@/utils/balance";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { Tooltip } from "@mantine/core";
-import { IconEye, IconEyeOff, IconInfoCircle } from "@tabler/icons-react";
+import { IconEye, IconEyeOff } from "@tabler/icons-react";
 import BigNumber from "bignumber.js";
 import classes from "./balanceCard.module.css";
 
@@ -34,11 +35,7 @@ function Part({ label, value, hint, lead }: PartProps) {
     >
       <dt>
         <span className={classes.label}>{label}</span>
-        {hint && (
-          <Tooltip label={hint} multiline w={280} position="top">
-            <IconInfoCircle size={14} color="var(--ink-3)" style={{ cursor: "help" }} />
-          </Tooltip>
-        )}
+        {hint && <InfoHint topic={label} hint={hint} />}
       </dt>
       <dd>
         <CrossFade value={value}>

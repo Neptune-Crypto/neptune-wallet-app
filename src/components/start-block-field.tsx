@@ -61,6 +61,7 @@ export function describeScanFrom(from: ScanFrom, height: number | null) {
  */
 export default function StartBlockField({
   label,
+  "aria-label": ariaLabel,
   from,
   height,
   latestBlock,
@@ -68,6 +69,8 @@ export default function StartBlockField({
   size,
 }: {
   label: ReactNode;
+  /** The field's name, when the label holds more than text. */
+  "aria-label"?: string;
   from: ScanFrom;
   height: number | null;
   /** The newest block, or 0 while unknown. */
@@ -118,6 +121,7 @@ export default function StartBlockField({
       <Select
         size={size}
         label={label}
+        aria-label={ariaLabel}
         data={[
           { value: SCAN_FROM_START, label: "The start of the chain" },
           ...monthOptions(),

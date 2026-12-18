@@ -1,5 +1,6 @@
 import Amount from "@/components/amount";
 import EmptyTable from "@/components/empty-table";
+import InfoHint from "@/components/info-hint";
 import MonoText from "@/components/mono-text";
 import { queryAvailableUtxosList, utxosKey } from "@/store/history/history-slice";
 import { useAvailableUtxos, useLoadingAvailableUtxos, useUtxosFor } from "@/store/history/hooks";
@@ -21,7 +22,7 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
-import { IconArrowUpRight, IconInfoCircle } from "@tabler/icons-react";
+import { IconArrowUpRight } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -213,18 +214,14 @@ export default function NewUtxoTable() {
                 <Table.Th ta="right">Amount (NPT)</Table.Th>
                 <Table.Th>Hash</Table.Th>
                 {containLocked && (
-                  <Table.Th>
+                  // Named without the hint button, read out with every cell.
+                  <Table.Th aria-label="Locked until">
                     <Flex align="center" gap={4}>
                       Locked until
-                      <Tooltip
-                        label="Time-locked coins cannot be spent or selected until this date has passed."
-                        multiline
-                        w={280}
-
-                        position="top"
-                      >
-                        <IconInfoCircle size={14} color="var(--ink-3)" style={{ cursor: "help" }} />
-                      </Tooltip>
+                      <InfoHint
+                        topic="Locked until"
+                        hint="Time-locked coins cannot be spent or selected until this date has passed."
+                      />
                     </Flex>
                   </Table.Th>
                 )}

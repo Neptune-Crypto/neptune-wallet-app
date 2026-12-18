@@ -1,4 +1,5 @@
 import Disclosure from "@/components/disclosure";
+import InfoHint from "@/components/info-hint";
 import StartBlockField, {
   describeScanFrom,
   SCAN_FROM_START,
@@ -6,9 +7,8 @@ import StartBlockField, {
 } from "@/components/start-block-field";
 import { useLatestBlock } from "@/store/sync/hooks";
 import { checkSeedPhrase, normalizeMnemonic, SEED_WORDS } from "@/utils/mnemonic";
-import { Flex, MantineSize, NumberInput, Textarea, Tooltip } from "@mantine/core";
-import { IconInfoCircle } from "@tabler/icons-react";
-import { Dispatch, ReactNode, SetStateAction } from "react";
+import { Flex, MantineSize, NumberInput, Textarea } from "@mantine/core";
+import { Dispatch, SetStateAction } from "react";
 
 export interface SeedPhraseInput {
   mnemonic: string;
@@ -41,15 +41,17 @@ export function seedPhraseInputReady(input: SeedPhraseInput, latestBlock: number
   );
 }
 
-function HintedLabel({ label, hint }: { label: string; hint: ReactNode }) {
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-      {label}
-      <Tooltip label={hint} multiline w={280} position="top">
-        <IconInfoCircle size={14} color="var(--ink-3)" style={{ cursor: "help" }} />
-      </Tooltip>
-    </span>
-  );
+/** A field label with an info hint. The field keeps the plain label as its name. */
+function hintedLabel(label: string, hint: string) {
+  return {
+    label: (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+        {label}
+        <InfoHint topic={label} hint={hint} />
+      </span>
+    ),
+    "aria-label": label,
+  };
 }
 
 /** The seed phrase and the scan options, for restoring a wallet or importing an account. */
@@ -118,12 +120,10 @@ export default function SeedPhraseFields({
           <NumberInput
             w="50%"
             size={size}
-            label={
-              <HintedLabel
-                label="Number of keys"
-                hint="How many derived addresses are scanned for funds. Set this to at least the number of addresses this account has ever created: too few silently misses funds. The default of 25 suits accounts with few addresses."
-              />
-            }
+            {...hintedLabel(
+              "Number of keys",
+              "How many derived addresses are scanned for funds. Set this to at least the number of addresses this account has ever created: too few silently misses funds. The default of 25 suits accounts with few addresses."
+            )}
             min={1}
             hideControls
             thousandSeparator
@@ -136,12 +136,10 @@ export default function SeedPhraseFields({
           <div style={{ width: "50%" }}>
             <StartBlockField
               size={size}
-              label={
-                <HintedLabel
-                  label="Created around"
-                  hint="Scanning for this account's funds starts a little before this month; earlier blocks are skipped. Pick a month at or before the account's first transaction, or the start of the chain when unsure."
-                />
-              }
+              {...hintedLabel(
+                "Created around",
+                "Scanning for this account's funds starts a little before this month; earlier blocks are skipped. Pick a month at or before the account's first transaction, or the start of the chain when unsure."
+              )}
               from={value.startFrom}
               height={value.startHeight}
               latestBlock={latestBlock}

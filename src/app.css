@@ -208,6 +208,24 @@ strong {
   letter-spacing: 0.08em;
 }
 
+/* Info hints: a 24 px target round the 14 px icon, taking no extra room. */
+.info-hint {
+  display: inline-flex;
+  flex: none;
+}
+.info-hint > button {
+  display: inline-flex;
+  margin: -5px;
+  padding: 5px;
+  border-radius: 50%;
+  color: var(--ink-3);
+  cursor: help;
+}
+/* The ring hugs the icon, clear of the label beside it. */
+.info-hint > button:focus-visible {
+  outline-offset: -4px;
+}
+
 .tag {
   display: inline-flex;
   align-items: center;
