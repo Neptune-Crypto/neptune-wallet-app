@@ -97,6 +97,11 @@
 .part dt svg {
   flex: none;
 }
+.disc {
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+}
 .part dd {
   flex: none;
   margin: 0;
@@ -111,7 +116,8 @@
   font-weight: 620;
 }
 /* A zero part is greyed, not removed, so the card never changes shape. */
-.part[data-zero] dd {
+.part[data-zero] dd,
+.part[data-zero] .disc {
   color: var(--ink-3);
 }
 

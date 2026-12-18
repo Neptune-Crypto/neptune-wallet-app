@@ -11,19 +11,21 @@ import {
 import { balanceParts } from "@/utils/balance";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { Tooltip } from "@mantine/core";
-import { IconEye, IconEyeOff } from "@tabler/icons-react";
+import { IconCheck, IconClock, IconEye, IconEyeOff, IconLock } from "@tabler/icons-react";
 import BigNumber from "bignumber.js";
+import { ReactNode } from "react";
 import classes from "./balanceCard.module.css";
 
 interface PartProps {
   label: string;
   value: string;
+  icon: ReactNode;
   hint?: string;
   /** The part a user acts on, set apart from the rest. */
   lead?: boolean;
 }
 
-function Part({ label, value, hint, lead }: PartProps) {
+function Part({ label, value, icon, hint, lead }: PartProps) {
   const zero = new BigNumber(value).isZero();
   const [hidden] = useHideAmounts();
   return (
@@ -34,6 +36,9 @@ function Part({ label, value, hint, lead }: PartProps) {
       data-zero={(zero && !lead && !hidden) || undefined}
     >
       <dt>
+        <span className={`icon-disc wide-only ${classes.disc}`} aria-hidden="true">
+          {icon}
+        </span>
         <span className={classes.label}>{label}</span>
         {hint && <InfoHint topic={label} hint={hint} />}
       </dt>
@@ -91,15 +96,17 @@ export default function BalanceCard() {
         </span>
       </div>
       <dl className={`panel ${classes.parts}`}>
-        <Part lead label="Available" value={available} />
+        <Part lead label="Available" value={available} icon={<IconCheck size={14} />} />
         <Part
           label="Awaiting confirmation"
           value={awaiting}
+          icon={<IconClock size={14} />}
           hint="Coins coming back to you from a transaction that is not confirmed yet, such as change. They become available when it confirms."
         />
         <Part
           label="Locked"
           value={locked}
+          icon={<IconLock size={14} />}
           hint="Time-locked coins. They are yours, and become available at a set date."
         />
       </dl>
