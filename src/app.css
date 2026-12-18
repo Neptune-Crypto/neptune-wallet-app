@@ -313,6 +313,10 @@ button.list-row:focus-visible {
 .list-row:first-child {
   border-top: 0;
 }
+/* The size of the row's name, as amounts in tables. */
+.list-row > .amount {
+  font-size: 14px;
+}
 
 /* A label on the left, its value on the right. */
 .kv {
