@@ -43,7 +43,15 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconCheck, IconCopy, IconPencil, IconPlus, IconQrcode } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconCopy,
+  IconPencil,
+  IconPlus,
+  IconQrcode,
+  IconShieldCheck,
+} from "@tabler/icons-react";
 import { QRCodeSVG } from "qrcode.react";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -129,14 +137,22 @@ export default function AddressesPage() {
     [viewing_tab]: "New viewing address",
   };
 
-  const ADDRESS_DESCRIPTIONS: Record<string, string> = {
-    [generation_tab]:
-      "The most private option and a good default for everyday use. It is safe to reuse without harming your on-chain privacy, though publicly posting the same address under different names can still connect those identities.",
-    [ec_hybrid_tab]:
-      "A shorter, more compact address that is easier to share. Give each one to a single person only: if reused more widely, a future quantum attacker could reveal (but never spend) the funds sent to it.",
-    [viewing_tab]:
-      "A viewing address, best given to a single person. Anyone holding it can see every payment the address has ever received, which is useful for auditing, but can never move or spend any of those funds.",
+  // When to use each type, and what sharing it exposes. Every payment carries a
+  // fixed identifier of its address, so payments to one address can be linked.
+  const ADDRESS_GUIDES: Record<string, { text: string; caution?: boolean }> = {
+    [generation_tab]: {
+      text: "Use for most payments: quantum-safe, but long. For the most privacy, give each payer their own address.",
+    },
+    [ec_hybrid_tab]: {
+      caution: true,
+      text: "Short and easy to share. Give each one to a single payer: with a future quantum computer, anyone who has it could see the payments it receives, though never spend them.",
+    },
+    [viewing_tab]: {
+      caution: true,
+      text: "For someone who should see what this address receives, such as an auditor. Anyone who has it can see every payment it receives, though never spend them.",
+    },
   };
+  const guide = ADDRESS_GUIDES[activeTab || generation_tab];
 
   // Fine print for the QR modal: each key type's sharing consequence, worded
   // for the person about to hand the address out. The tab description says
@@ -491,15 +507,22 @@ export default function AddressesPage() {
         style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
       >
         <Tabs.List mb="md">
-          <Tabs.Tab value="generation">Generation</Tabs.Tab>
+          <Tabs.Tab value="generation" rightSection={<Tag tone="accent">Recommended</Tag>}>
+            Generation
+          </Tabs.Tab>
           <Tabs.Tab value="echybrid">EC hybrid</Tabs.Tab>
           <Tabs.Tab value="viewing">Viewing</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value={activeTab || generation_tab} className="page-tab-panel">
-          <Text c="var(--ink-2)" mb="md" maw={640}>
-            {activeTab ? ADDRESS_DESCRIPTIONS[activeTab] : ""}
-          </Text>
+          <div
+            className="note"
+            data-tone={guide.caution ? "warning" : undefined}
+            style={{ maxWidth: 720, marginBottom: 16 }}
+          >
+            {guide.caution ? <IconAlertTriangle size={18} /> : <IconShieldCheck size={18} />}
+            <span>{guide.text}</span>
+          </div>
 
           {isLoading && addresses.length === 0 && !hasLoadedOnce.current ? (
             <Center p="xl">
