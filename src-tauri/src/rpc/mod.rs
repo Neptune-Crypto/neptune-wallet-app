@@ -46,6 +46,7 @@ use crate::config::Config;
 use crate::service::get_state;
 use crate::wallet::balance::WalletHistory;
 use crate::wallet::keys::AddressRecord;
+use crate::wallet::send_stop::StopOutcome;
 use crate::wallet::sync::SyncState;
 use crate::wallet::sync::SyncStatus;
 use crate::wallet::watch_only::WatchOnlyAddressRecord;
@@ -316,6 +317,11 @@ pub(crate) trait WalletRpc {
         })
     }
 
+    /// Stops the send under way, unless its transaction is already on its way.
+    fn stop_send() -> StopOutcome {
+        crate::wallet::send_stop::SENDS.stop()
+    }
+
     /// Cheap pre-check for the UI: would sending with these parameters require
     /// lustration, and which inputs would it spend? Runs the same input selection as
     /// [`Self::send_to_address`] but stops before proving, so the UI can prompt the
@@ -383,6 +389,7 @@ pub(crate) async fn start_rpc_server() -> Result<(), anyhow::Error> {
             .route("/rpc/mempool/pendingtx", get(get_pending_transaction))
             .route("/rpc/forget_tx/{id}", get(forget_tx))
             .route("/rpc/send", post(send_to_address))
+            .route("/rpc/send/stop", post(stop_send))
             .route("/rpc/requires_lustration", post(requires_lustration))
             .route("/rpc/block/tip_height", get(get_tip_height));
 
@@ -552,6 +559,10 @@ async fn send_to_address(Json(params): Json<SendToAddressParams>) -> Result<Eras
     Ok(ErasedJson::pretty(
         WalletRpcImpl::send_to_address(params).await?,
     ))
+}
+
+async fn stop_send() -> ErasedJson {
+    ErasedJson::pretty(WalletRpcImpl::stop_send())
 }
 
 async fn requires_lustration(

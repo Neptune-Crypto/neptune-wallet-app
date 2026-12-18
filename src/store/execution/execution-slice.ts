@@ -30,6 +30,11 @@ const executionSlice = createSlice({
     updateSendState: (state, action) => {
       state.send_state = action.payload;
     },
+    sendStopped: (state) => {
+      state.executionPending = false;
+      state.sending = null;
+      state.send_state = "";
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(addExecutionTransactionHistory.fulfilled, (state, action) => {
@@ -55,17 +60,21 @@ const executionSlice = createSlice({
     builder.addCase(requestSedExecutionTransaction.pending, (state, action) => {
       state.executionPending = true;
       state.sending = {
+        requestId: action.meta.requestId,
         startedAt: Date.now(),
         walletId: action.meta.arg.currentWalletID,
         recipients: action.meta.arg.sendInputs,
         fee: action.meta.arg.param.fee,
       };
     });
-    builder.addCase(requestSedExecutionTransaction.rejected, (state) => {
+    builder.addCase(requestSedExecutionTransaction.rejected, (state, action) => {
+      if (state.sending?.requestId !== action.meta.requestId) return;
       state.executionPending = false;
       state.sending = null;
     });
     builder.addCase(requestSedExecutionTransaction.fulfilled, (state, action) => {
+      // A stopped send has nothing to report.
+      if (state.sending?.requestId !== action.meta.requestId) return;
       state.requesetSendTransactionResponse = action.payload.data;
       state.executionData = action.payload.newLocalHistory;
       state.executionAddressId = action.meta.arg.currentWalletID;
@@ -223,6 +232,6 @@ export const requestSedExecutionTransaction = createAsyncThunk<
   }
 );
 
-export const { updateSendState } = executionSlice.actions;
+export const { updateSendState, sendStopped } = executionSlice.actions;
 
 export default executionSlice.reducer;

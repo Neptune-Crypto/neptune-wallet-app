@@ -2,11 +2,14 @@ import Amount from "@/components/amount";
 import { useAllContacts } from "@/store/contact/hooks";
 import { SendInFlight } from "@/store/types";
 import { bigNumberPlusToString } from "@/utils/common";
+import { openConfirm } from "@/utils/confirm";
 import { describeRecipients } from "@/utils/contact-name";
 import { formatDuration } from "@/utils/format";
 import { useNow } from "@/utils/use-now";
-import { Loader, Text } from "@mantine/core";
+import { Button, Loader, Text } from "@mantine/core";
+import { modals } from "@mantine/modals";
 import { IconCheck, IconInfoCircle } from "@tabler/icons-react";
+import { useEffect, useRef } from "react";
 import classes from "./send.module.css";
 
 // The backend emits six technical steps ("stmi: step N. ..." in spend.rs), but
@@ -38,9 +41,11 @@ function phaseFromStatus(status: string): number {
 export default function SendProgress({
   status,
   sending,
+  onStop,
 }: {
   status: string;
   sending: SendInFlight;
+  onStop: () => void;
 }) {
   const now = useNow();
   const contacts = useAllContacts();
@@ -55,15 +60,48 @@ export default function SendProgress({
     sending.recipients.map((item) => item.toAddress)
   );
 
+  // Nothing leaves before the broadcast, so until then a send can be stopped.
+  const stoppable = current === 0;
+  const question = useRef<string>();
+  const closeQuestion = () => {
+    if (question.current) modals.close(question.current);
+  };
+  useEffect(() => {
+    if (!stoppable) closeQuestion();
+  }, [stoppable]);
+  useEffect(() => closeQuestion, []);
+
+  function askStop() {
+    question.current = openConfirm({
+      title: "Stop this send?",
+      children: (
+        <Text>
+          Nothing has been sent. The proof under way finishes in the background and is then thrown
+          away.
+        </Text>
+      ),
+      labels: { confirm: "Stop", cancel: "Keep sending" },
+      onClose: () => (question.current = undefined),
+      onConfirm: onStop,
+    });
+  }
+
   return (
     <div className="panel" style={{ padding: "18px" }}>
-      <div style={{ marginBottom: 22 }}>
-        <Text fz={17} fw={650}>
-          Sending <Amount value={amount} unit shown /> to {to}
-        </Text>
-        <Text fz={13} c="var(--ink-2)">
-          Started {formatDuration((now - sending.startedAt) / 1000)} ago
-        </Text>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 22 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Text fz={17} fw={650}>
+            Sending <Amount value={amount} unit shown /> to {to}
+          </Text>
+          <Text fz={13} c="var(--ink-2)">
+            Started {formatDuration((now - sending.startedAt) / 1000)} ago
+          </Text>
+        </div>
+        {stoppable && (
+          <Button variant="default" size="xs" onClick={askStop}>
+            Stop
+          </Button>
+        )}
       </div>
       <div className={classes.steps}>
         {PHASES.map((phase, index) => {

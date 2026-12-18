@@ -15,6 +15,8 @@ export const WALLET_PENDING_HISTORY = "/rpc/mempool/pendingtx";
 export const WALLET_FORGET_TX = "/rpc/forget_tx/";
 // Send transaction
 export const WALLET_SEND_TRANSACTION = "/rpc/send";
+// Stops the send under way, unless it is already being broadcast
+export const WALLET_STOP_SEND = "/rpc/send/stop";
 
 // Cheap pre-check (no proving) for whether a send would require lustration.
 export const WALLET_REQUIRES_LUSTRATION = "/rpc/requires_lustration";

@@ -208,6 +208,8 @@ export interface SyncingData {
 }
 
 export interface SendInFlight {
+  // The request carrying this send; a stopped one ends later, unwatched.
+  requestId: string;
   startedAt: number;
   walletId: number;
   recipients: SendInputItem[];

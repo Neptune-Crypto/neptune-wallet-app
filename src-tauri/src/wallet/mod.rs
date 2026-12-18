@@ -61,6 +61,7 @@ pub(crate) mod block_cache;
 mod key_cache;
 pub(crate) mod keys;
 mod pending;
+pub(crate) mod send_stop;
 mod spend;
 pub(crate) mod sync;
 pub(crate) mod wallet_file;

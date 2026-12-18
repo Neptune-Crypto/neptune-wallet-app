@@ -9,6 +9,7 @@ import { useAllContacts } from "@/store/contact/hooks";
 import {
   queryExecutionHistorys,
   requestSedExecutionTransaction,
+  sendStopped,
   updateSendState,
 } from "@/store/execution/execution-slice.ts";
 import {
@@ -26,7 +27,7 @@ import {
   useCurrentWalledId,
   useWallets,
 } from "@/store/wallet/hooks.ts";
-import { requiresLustrationRequest } from "@/utils/api/apis.ts";
+import { requiresLustrationRequest, stopSendRequest } from "@/utils/api/apis.ts";
 import { Output, SendInputItem, SendTransactionParam } from "@/utils/api/types.ts";
 import { openConfirm } from "@/utils/confirm";
 import { contactDisplayName } from "@/utils/contact-name";
@@ -42,7 +43,7 @@ import {
   Text,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconAlertTriangle, IconArrowUpRight, IconPlus } from "@tabler/icons-react";
+import { IconAlertTriangle, IconArrowUpRight, IconInfoCircle, IconPlus } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -100,6 +101,7 @@ export default function BatchTranferPage() {
   const [selectedAmount, setSelectedAmount] = useState("");
   // True while the cheap lustration pre-check RPC is in flight (before proving).
   const [preflighting, setPreflighting] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const balanceData = useBalanceData();
   // For resolving recipient addresses to contact/account names in the confirm
   // modal — a name is far easier to verify than a bech32m fragment.
@@ -401,6 +403,7 @@ export default function BatchTranferPage() {
   // only the pre-check-failed fallback (a partial selection) lets it auto-fill more.
   // `acceptLustrations` is true only after the user confirmed the prompt.
   async function broadcast(inputs: number[], acceptLustrations: boolean) {
+    setStopped(false);
     const param = {
       outputs: buildOutputs(),
       fee: fee.toString(),
@@ -427,6 +430,28 @@ export default function BatchTranferPage() {
     const result = (action as any)?.payload?.data;
     if (!acceptLustrations && result && !result.transaction && result.requiresLustration) {
       promptLustration(inputs);
+    }
+  }
+
+  async function stopSend() {
+    if (!sending) return;
+    const stopping = sending;
+    let outcome: string;
+    try {
+      outcome = (await stopSendRequest({ serverUrl })).data;
+    } catch (error) {
+      notify.error(error, "Please try again.", "Couldn't stop the send");
+      return;
+    }
+    if (outcome === "stopped") {
+      dispatch(sendStopped());
+      // As it was sent, also when the page was left and opened again meanwhile.
+      setSendInputs(stopping.recipients);
+      setFee(stopping.fee);
+      setCustomFee(!FEE_PRESETS.some((preset) => preset.value === stopping.fee));
+      setStopped(true);
+    } else if (outcome === "broadcasting") {
+      notify.info("It was already on its way to the network.", "Too late to stop");
     }
   }
 
@@ -625,9 +650,15 @@ export default function BatchTranferPage() {
         <div className={classes.layout}>
           <Stack gap={16} className={classes.form}>
             {sending ? (
-              <SendProgress status={sendStatus} sending={sending} />
+              <SendProgress status={sendStatus} sending={sending} onStop={stopSend} />
             ) : (
               <>
+                {stopped && (
+                  <div className="note">
+                    <IconInfoCircle size={18} />
+                    <span>Stopped. Nothing was sent.</span>
+                  </div>
+                )}
                 {hasSelection && (
                   <div className="note" style={{ alignItems: "center" }}>
                     <span style={{ flex: 1 }}>
