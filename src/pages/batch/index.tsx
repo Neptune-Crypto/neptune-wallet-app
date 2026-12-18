@@ -23,6 +23,7 @@ import { useSettingActionData } from "@/store/settings/hooks.ts";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks.ts";
 import {
   useBalanceData,
+  useBalanceWalletId,
   useCurrentAddress,
   useCurrentWalledId,
   useWallets,
@@ -32,6 +33,7 @@ import { Output, SendInputItem, SendTransactionParam } from "@/utils/api/types.t
 import { openConfirm } from "@/utils/confirm";
 import { contactDisplayName } from "@/utils/contact-name";
 import {
+  Anchor,
   Box,
   Button,
   Flex,
@@ -44,7 +46,7 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconAlertTriangle, IconArrowUpRight, IconInfoCircle, IconPlus } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 
 import {
   queryCurrentWalletID,
@@ -56,7 +58,7 @@ import { formatAmount } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { notify } from "@/utils/notify";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import ExecutionCard from "./component/execution-card";
 import SendProgress from "./component/send-progress";
 import classes from "./component/send.module.css";
@@ -103,6 +105,7 @@ export default function BatchTranferPage() {
   const [preflighting, setPreflighting] = useState(false);
   const [stopped, setStopped] = useState(false);
   const balanceData = useBalanceData();
+  const balanceWalletId = useBalanceWalletId();
   // For resolving recipient addresses to contact/account names in the confirm
   // modal — a name is far easier to verify than a bech32m fragment.
   const contacts = useAllContacts();
@@ -519,7 +522,13 @@ export default function BatchTranferPage() {
     dispatch(updateSendState(""));
   }
 
-  const syncing = syncedBlock != 0 && syncedBlock < latestBlock;
+  const behind = syncedBlock != 0 ? latestBlock - syncedBlock : 0;
+  // Once caught up but for a block or so: a long scan may still find coins.
+  const emptyAccount =
+    syncedBlock != 0 &&
+    behind <= 1 &&
+    balanceWalletId === currentWalletID &&
+    Number(balanceData?.total_balance ?? 0) === 0;
   const leftAfter = bigNumberMinus(spendCeiling, totalWithFee);
   // Before any amount, a total would be the fee alone and read as a send.
   const noAmount = (
@@ -531,18 +540,39 @@ export default function BatchTranferPage() {
     !customFee && FEE_PRESETS.some((preset) => preset.value === fee) ? fee : CUSTOM_FEE;
   // The limit is a balance, so the sentence leaves it out while amounts are hidden.
   const limit = (value: string) => (amountsHidden ? "" : ` (${formatAmount(value)} NPT)`);
-  const sendDisabledReason = syncing
-    ? latestBlock - syncedBlock === 1
-      ? "Sending resumes once the newest block is scanned."
-      : "Sending resumes when the wallet has caught up with the network."
-    : overBalance
-      ? selectionKnown
-        ? `Amounts plus fee exceed the value of the selected coins${limit(spendCeiling)}.`
-        : `Amounts plus fee exceed what can be spent right now${limit(spendableBalance)}.` +
-          (hasPendingChange
-            ? ` ${amountsHidden ? "Some coins are" : `${formatAmount(pendingChange)} NPT is`} awaiting confirmation and can be spent once your pending transaction confirms.`
-            : "")
-      : undefined;
+  // Why sending is off when no field explains it. Red only for a problem
+  // with what was entered.
+  const sendDisabledReason: { text: ReactNode; problem?: boolean } | undefined = emptyAccount
+    ? {
+        text: (
+          <>
+            This account holds no NPT yet. Share an address from{" "}
+            <Anchor component={Link} to="/addresses" fz={13}>
+              Receive
+            </Anchor>{" "}
+            to get some.
+          </>
+        ),
+      }
+    : behind > 0
+      ? {
+          text:
+            behind === 1
+              ? "You can send once the newest block is scanned."
+              : "You can send once the wallet has caught up with the network.",
+        }
+      : overBalance
+        ? {
+            problem: true,
+            text: selectionKnown
+              ? `Amounts plus fee exceed the value of the selected coins${limit(spendCeiling)}.`
+              : `Amounts plus fee exceed what can be spent right now${limit(spendableBalance)}.` +
+                (hasPendingChange
+                  ? ` ${amountsHidden ? "Some coins are" : `${formatAmount(pendingChange)} NPT is`} awaiting confirmation and can be spent once your pending transaction confirms.`
+                  : ""),
+          }
+        : undefined;
+  const reasonColour = sendDisabledReason?.problem ? "var(--color-negative)" : "var(--ink-2)";
 
   const reviewButton = (
     <Button
@@ -612,8 +642,8 @@ export default function BatchTranferPage() {
         <>
           <Stack mt={12}>{reviewButton}</Stack>
           {sendDisabledReason && (
-            <Text fz={13} c="var(--color-negative)" mt={8}>
-              {sendDisabledReason}
+            <Text fz={13} c={reasonColour} mt={8}>
+              {sendDisabledReason.text}
             </Text>
           )}
         </>
@@ -808,8 +838,8 @@ export default function BatchTranferPage() {
               </Text>
             </Flex>
             {sendDisabledReason ? (
-              <Text fz={13} c="var(--color-negative)">
-                {sendDisabledReason}
+              <Text fz={13} c={reasonColour}>
+                {sendDisabledReason.text}
               </Text>
             ) : hasAnyAmount ? (
               <Text fz={13} c="var(--ink-2)">
