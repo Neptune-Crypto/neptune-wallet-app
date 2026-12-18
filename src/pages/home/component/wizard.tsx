@@ -1,4 +1,9 @@
-import { isPasswordLongEnough, passwordStrength } from "@/utils/password-strength";
+import { fieldCheck } from "@/utils/field-check";
+import {
+  isPasswordLongEnough,
+  MIN_PASSWORD_LENGTH,
+  passwordStrength,
+} from "@/utils/password-strength";
 import { Button, PasswordInput, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconArrowLeft, IconCheck } from "@tabler/icons-react";
@@ -44,6 +49,15 @@ export function WizardFooter({ onBack, children }: { onBack: () => void; childre
   );
 }
 
+export function PasswordsMatch() {
+  return (
+    <>
+      <IconCheck size={14} color="var(--color-positive)" />
+      The passwords match.
+    </>
+  );
+}
+
 // The first step of both wizards: choose the password that unlocks the app.
 export function PasswordStep({
   onBack,
@@ -57,6 +71,7 @@ export function PasswordStep({
   const [visible, { toggle }] = useDisclosure(false);
   const strength = passwordStrength(password);
   const mismatch = confirmPassword !== "" && confirmPassword !== password;
+  const matched = confirmPassword !== "" && confirmPassword === password;
   // Enter submits through the same gate as the button, so a missing or
   // different confirmation can never set a password the user cannot repeat.
   const ready = isPasswordLongEnough(password) && confirmPassword === password;
@@ -82,18 +97,15 @@ export function PasswordStep({
         visible={visible}
         onVisibilityChange={toggle}
       />
-      {password !== "" && (
-        <>
-          <div className={classes.meter} data-score={strength.score}>
-            {[1, 2, 3, 4].map((step) => (
-              <i key={step} data-on={step <= strength.score || undefined} />
-            ))}
-          </div>
-          <Text fz={13} c="var(--ink-2)" mt={5}>
-            {strength.hint}
-          </Text>
-        </>
-      )}
+      {/* The meter and its line are there from the start, so typing moves nothing. */}
+      <div className={classes.meter} data-score={password ? strength.score : undefined}>
+        {[1, 2, 3, 4].map((step) => (
+          <i key={step} data-on={(password && step <= strength.score) || undefined} />
+        ))}
+      </div>
+      <Text fz={13} c="var(--ink-2)" mt={5}>
+        {password ? strength.hint : `Use at least ${MIN_PASSWORD_LENGTH} characters.`}
+      </Text>
       <PasswordInput
         label="Confirm password"
         size="md"
@@ -102,7 +114,10 @@ export function PasswordStep({
         onChange={(event) => setConfirmPassword(event.target.value)}
         visible={visible}
         onVisibilityChange={toggle}
-        error={mismatch ? "The passwords do not match yet." : undefined}
+        {...fieldCheck(
+          matched && <PasswordsMatch />,
+          mismatch && "The passwords do not match yet."
+        )}
       />
       <WizardFooter onBack={onBack}>
         <Button type="submit" size="md" miw={150} disabled={!ready}>

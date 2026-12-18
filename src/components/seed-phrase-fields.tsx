@@ -6,6 +6,7 @@ import StartBlockField, {
   ScanFrom,
 } from "@/components/start-block-field";
 import { useLatestBlock } from "@/store/sync/hooks";
+import { fieldCheck } from "@/utils/field-check";
 import { checkSeedPhrase, normalizeMnemonic, SEED_WORDS } from "@/utils/mnemonic";
 import { Flex, MantineSize, NumberInput, Textarea } from "@mantine/core";
 import { Dispatch, SetStateAction } from "react";
@@ -86,9 +87,7 @@ export default function SeedPhraseFields({
         autoCapitalize="none"
         autoCorrect="off"
         autoComplete="off"
-        inputWrapperOrder={["label", "input", "description", "error"]}
-        description={check.problem ? undefined : check.message}
-        error={check.problem ? check.message : undefined}
+        {...fieldCheck(check.problem ? undefined : check.message, check.problem && check.message)}
         value={value.mnemonic}
         onChange={(event) => {
           const mnemonic = event.target.value;

@@ -1,7 +1,9 @@
 import { set_password } from "@/commands/password";
 import DialogFooter from "@/components/dialog-footer";
+import { PasswordsMatch } from "@/pages/home/component/wizard";
 import { useAppDispatch } from "@/store/hooks";
 import { querySettingActionData } from "@/store/settings/settings-slice";
+import { fieldCheck } from "@/utils/field-check";
 import { notify } from "@/utils/notify";
 import { isPasswordLongEnough, MIN_PASSWORD_LENGTH } from "@/utils/password-strength";
 import { Button, Modal, PasswordInput, Stack } from "@mantine/core";
@@ -26,6 +28,7 @@ export default function ResetPasswordModal({
     setConfirmPassword("");
   }, [opened]);
   const mismatch = confirmPassword !== "" && confirmPassword !== password;
+  const matched = confirmPassword !== "" && confirmPassword === password;
   const ready =
     oldpassword !== "" && isPasswordLongEnough(password) && password === confirmPassword;
 
@@ -71,7 +74,10 @@ export default function ResetPasswordModal({
             onChange={(event) => setConfirmPassword(event.target.value)}
             visible={visible}
             onVisibilityChange={toggle}
-            error={mismatch ? "The passwords do not match yet." : undefined}
+            {...fieldCheck(
+              matched && <PasswordsMatch />,
+              mismatch && "The passwords do not match yet."
+            )}
           />
         </Stack>
         <DialogFooter>

@@ -170,12 +170,13 @@ export default function ConfirmSecret(props: Props) {
             {word}
           </button>
         ))}
+        {/* Only with every word placed, so it takes their room and moves nothing. */}
+        {wrongOrder && (
+          <Text fz={13} c="var(--color-negative)" role="alert" style={{ gridColumn: "1 / -1" }}>
+            Some words are in the wrong place. Remove them and try again.
+          </Text>
+        )}
       </div>
-      {wrongOrder && (
-        <Text fz={13} c="var(--color-negative)" role="alert">
-          Some words are in the wrong place. Remove them and try again.
-        </Text>
-      )}
       <WizardFooter onBack={onBack}>
         <Button
           size="md"
