@@ -22,6 +22,9 @@
   /* Text and edge of a warning note, on --warning-soft. */
   --warning-ink: #5f3900;
   --warning-line: #f3dcae;
+  /* A warning dot beside its label: lighter than the green and grey dots, so
+     it differs from them in brightness, not hue alone. */
+  --warning-mark: #e8890c;
   /* Edge of an accent note, on --accent-soft. */
   --accent-line: #d5d9f8;
   --negative-soft: #fdecec;

@@ -135,11 +135,14 @@ function SyncStatusCell({
       // Nothing syncs an inactive account; its lag only grows until the user
       // switches to it. Time-first: "how old is this balance" is the question
       // the cell answers; exact block counts live in the tooltip.
-      color = "var(--warning)";
+      color = "var(--warning-mark)";
       label = `${lag(behind)} behind`;
       detail = `${behind.toLocaleString("en-US")} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString("en-US")}.`;
     }
   }
+
+  // A never-scanned account gets a ring, so it differs from the rest by shape too.
+  const ring = syncHeight == null;
 
   return (
     <Flex align="center" gap={6} title={detail}>
@@ -150,7 +153,8 @@ function SyncStatusCell({
         h={8}
         style={{
           borderRadius: "50%",
-          backgroundColor: color,
+          backgroundColor: ring ? undefined : color,
+          boxShadow: ring ? `inset 0 0 0 1.5px ${color}` : undefined,
           flexShrink: 0,
         }}
       />
