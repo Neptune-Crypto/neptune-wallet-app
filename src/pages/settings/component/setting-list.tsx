@@ -48,9 +48,17 @@ import ResyncModal from "./resync-modal";
 
 const SELECT_WIDTH = 132;
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({
+  title,
+  className,
+  children,
+}: {
+  title: string;
+  className: string;
+  children: ReactNode;
+}) {
   return (
-    <section>
+    <section className={className}>
       <div className="section-label" style={{ marginBottom: 8 }}>
         {title}
       </div>
@@ -179,166 +187,162 @@ export default function SettingList() {
       <BlockCacheModal opened={dialog === "cache"} close={closeDialog} />
       <ExportWalletModal id={walletId} opened={dialog === "seed"} closeModal={closeDialog} />
 
-      <div className={classes.column}>
-        <Group title="Connection">
-          <BaseItem
-            icon={<IconPlugConnected size={17} />}
-            label="Node"
-            description={remoteUrl ? hostOf(remoteUrl) : "Where the wallet reads the blockchain."}
-          >
-            <Button variant="default" size="xs" onClick={() => setDialog("node")}>
-              Change
-            </Button>
-          </BaseItem>
-          <BaseItem
-            icon={<IconWorld size={17} />}
-            label="Network"
-            description="Which Neptune network to use."
-          >
-            <Select
-              aria-label="Network"
-              w={SELECT_WIDTH}
-              size="xs"
-              allowDeselect={false}
-              data={NETWORKS}
-              value={selectedNetwork}
-              onChange={changeNetwork}
-            />
-          </BaseItem>
-          <BaseItem
-            icon={<IconTerminal2 size={17} />}
-            label="Local API"
-            description={
-              hideServerUrl ? (
-                "For other apps on this computer. Keep it private."
-              ) : (
-                <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
-                  {serverUrl}
-                </span>
-              )
-            }
-          >
-            <Button
-              variant="default"
-              size="xs"
-              aria-pressed={!hideServerUrl}
-              onClick={() => setHideServerUrl(!hideServerUrl)}
-            >
-              {hideServerUrl ? "Show" : "Hide"}
-            </Button>
-            <CopyButton value={serverUrl} timeout={2000}>
-              {({ copied, copy }) => (
-                <Button
-                  variant="default"
-                  size="xs"
-                  leftSection={copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
-                  onClick={copy}
-                >
-                  {copied ? "Copied" : "Copy"}
-                </Button>
-              )}
-            </CopyButton>
-          </BaseItem>
-        </Group>
-      </div>
-
-      <div className={classes.column}>
-        <Group title="Security">
-          {account && (
-            <BaseItem
-              icon={<IconKey size={17} />}
-              label="Seed phrase"
-              description={`The 18 words that restore ${account.name}.`}
-            >
-              <Button variant="default" size="xs" onClick={() => setDialog("seed")}>
-                View
-              </Button>
-            </BaseItem>
-          )}
-          <BaseItem
-            icon={<IconPassword size={17} />}
-            label="Password"
-            description="Unlocks the wallet on this computer."
-          >
-            <Button variant="default" size="xs" onClick={() => setDialog("password")}>
-              Change
-            </Button>
-          </BaseItem>
-          <BaseItem
-            icon={<IconClock size={17} />}
-            label="Auto-lock"
-            description="Locks the wallet when idle. Syncing and sends carry on."
-          >
-            <Select
-              aria-label="Auto-lock"
-              w={SELECT_WIDTH}
-              size="xs"
-              allowDeselect={false}
-              data={AUTO_LOCK_OPTIONS}
-              value={String(autoLockMinutes)}
-              onChange={changeAutoLock}
-            />
-          </BaseItem>
-        </Group>
-        <Group title="Data and storage">
-          <BaseItem
-            icon={<IconRefresh size={17} />}
-            label="Rescan the blockchain"
-            description="Rebuilds the active account's balance and history from a block you pick."
-          >
-            <Button variant="default" size="xs" onClick={() => setDialog("rescan")}>
-              Rescan
-            </Button>
-          </BaseItem>
-          <BaseItem
-            icon={<IconDatabase size={17} />}
-            label="Block cache"
-            description={
-              cacheCount > 0
-                ? `${cacheCount} ${cacheCount === 1 ? "file" : "files"} on disk. Speeds up later syncs.`
-                : "Keeps downloaded blocks on disk to speed up later syncs."
-            }
-          >
-            <Button
-              variant="default"
-              size="xs"
-              disabled={cacheCount === 0}
-              onClick={() => setDialog("cache")}
-            >
-              Clear
-            </Button>
-            {/* Shown once the saved choice is known, so it never slides from a
-                guess to the real state. */}
-            {diskCache !== null && (
-              <Switch
-                aria-label="Keep a block cache"
-                checked={diskCache}
-                onChange={(event) => changeDiskCache(event.currentTarget.checked)}
-              />
-            )}
-          </BaseItem>
-          <BaseItem
-            icon={<IconFolder size={17} />}
-            label="Data folder"
-            description={
+      <Group title="Connection" className={classes.connection}>
+        <BaseItem
+          icon={<IconPlugConnected size={17} />}
+          label="Node"
+          description={remoteUrl ? hostOf(remoteUrl) : "Where the wallet reads the blockchain."}
+        >
+          <Button variant="default" size="xs" onClick={() => setDialog("node")}>
+            Change
+          </Button>
+        </BaseItem>
+        <BaseItem
+          icon={<IconWorld size={17} />}
+          label="Network"
+          description="Which Neptune network to use."
+        >
+          <Select
+            aria-label="Network"
+            w={SELECT_WIDTH}
+            size="xs"
+            allowDeselect={false}
+            data={NETWORKS}
+            value={selectedNetwork}
+            onChange={changeNetwork}
+          />
+        </BaseItem>
+        <BaseItem
+          icon={<IconTerminal2 size={17} />}
+          label="Local API"
+          description={
+            hideServerUrl ? (
+              "For other apps on this computer. Keep it private."
+            ) : (
               <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
-                <WrappingPath path={dataDir} />
+                {serverUrl}
               </span>
-            }
+            )
+          }
+        >
+          <Button
+            variant="default"
+            size="xs"
+            aria-pressed={!hideServerUrl}
+            onClick={() => setHideServerUrl(!hideServerUrl)}
           >
-            <Button
-              variant="default"
-              size="xs"
-              leftSection={<IconExternalLink size={15} />}
-              onClick={async () => {
-                await revealItemInDir(dataDir);
-              }}
-            >
-              Open
+            {hideServerUrl ? "Show" : "Hide"}
+          </Button>
+          <CopyButton value={serverUrl} timeout={2000}>
+            {({ copied, copy }) => (
+              <Button
+                variant="default"
+                size="xs"
+                leftSection={copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
+                onClick={copy}
+              >
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            )}
+          </CopyButton>
+        </BaseItem>
+      </Group>
+
+      <Group title="Security" className={classes.security}>
+        {account && (
+          <BaseItem
+            icon={<IconKey size={17} />}
+            label="Seed phrase"
+            description={`The 18 words that restore ${account.name}.`}
+          >
+            <Button variant="default" size="xs" onClick={() => setDialog("seed")}>
+              View
             </Button>
           </BaseItem>
-        </Group>
-      </div>
+        )}
+        <BaseItem
+          icon={<IconPassword size={17} />}
+          label="Password"
+          description="Unlocks the wallet on this computer."
+        >
+          <Button variant="default" size="xs" onClick={() => setDialog("password")}>
+            Change
+          </Button>
+        </BaseItem>
+        <BaseItem
+          icon={<IconClock size={17} />}
+          label="Auto-lock"
+          description="Locks the wallet when idle. Syncing and sends carry on."
+        >
+          <Select
+            aria-label="Auto-lock"
+            w={SELECT_WIDTH}
+            size="xs"
+            allowDeselect={false}
+            data={AUTO_LOCK_OPTIONS}
+            value={String(autoLockMinutes)}
+            onChange={changeAutoLock}
+          />
+        </BaseItem>
+      </Group>
+      <Group title="Data and storage" className={classes.storage}>
+        <BaseItem
+          icon={<IconRefresh size={17} />}
+          label="Rescan the blockchain"
+          description="Rebuilds the active account's balance and history from a block you pick."
+        >
+          <Button variant="default" size="xs" onClick={() => setDialog("rescan")}>
+            Rescan
+          </Button>
+        </BaseItem>
+        <BaseItem
+          icon={<IconDatabase size={17} />}
+          label="Block cache"
+          description={
+            cacheCount > 0
+              ? `${cacheCount} ${cacheCount === 1 ? "file" : "files"} on disk. Speeds up later syncs.`
+              : "Keeps downloaded blocks on disk to speed up later syncs."
+          }
+        >
+          <Button
+            variant="default"
+            size="xs"
+            disabled={cacheCount === 0}
+            onClick={() => setDialog("cache")}
+          >
+            Clear
+          </Button>
+          {/* Shown once the saved choice is known, so it never slides from a
+                guess to the real state. */}
+          {diskCache !== null && (
+            <Switch
+              aria-label="Keep a block cache"
+              checked={diskCache}
+              onChange={(event) => changeDiskCache(event.currentTarget.checked)}
+            />
+          )}
+        </BaseItem>
+        <BaseItem
+          icon={<IconFolder size={17} />}
+          label="Data folder"
+          description={
+            <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
+              <WrappingPath path={dataDir} />
+            </span>
+          }
+        >
+          <Button
+            variant="default"
+            size="xs"
+            leftSection={<IconExternalLink size={15} />}
+            onClick={async () => {
+              await revealItemInDir(dataDir);
+            }}
+          >
+            Open
+          </Button>
+        </BaseItem>
+      </Group>
     </div>
   );
 }
