@@ -292,6 +292,25 @@ button.word[data-slot="filled"] {
   background: #fff;
   box-shadow: 0 24px 60px rgba(4, 6, 30, 0.45);
   text-align: center;
+  display: grid;
+}
+/* The form and the password help share one cell, so the card keeps its size
+   when they swap. */
+.lockFace {
+  grid-area: 1 / 1;
+}
+.lockFace[data-hidden] {
+  visibility: hidden;
+}
+.lockHelp {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+/* Focused when the help opens, for screen readers; it is not a control. */
+.helpTitle {
+  letter-spacing: -0.015em;
+  outline: none;
 }
 /* The sidebar's synced green, on the same navy. */
 .dot {
