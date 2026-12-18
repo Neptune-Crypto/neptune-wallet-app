@@ -33,7 +33,10 @@ export default function HomeScreen() {
   return (
     <main className={classes.screen}>
       <div className={classes.brandPane} data-tauri-drag-region>
-        <img src="/neptune-logo.svg" width={44} height={44} alt="" />
+        <div className={classes.brandName}>
+          <img src="/neptune-logo.svg" width={44} height={44} alt="" />
+          Neptune Cash
+        </div>
         <div>
           <h2>Private money that stays yours.</h2>
           <p>Your keys are made and kept on this computer. Nothing to sign up for.</p>
@@ -56,7 +59,10 @@ export default function HomeScreen() {
       <div className={classes.formPane}>
         <div className={classes.inner}>
           <h1>Welcome to Neptune Wallet</h1>
-          <p className={classes.lead}>Create a new wallet, or restore one from its seed phrase.</p>
+          <p className={classes.lead}>
+            The wallet for Neptune Cash (NPT). Create a new wallet, or restore one from its seed
+            phrase.
+          </p>
           <Stack gap={12}>
             <Button
               size="lg"
