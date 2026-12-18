@@ -556,9 +556,11 @@ pub(crate) struct RequiresLustrationResponse {
 }
 
 async fn send_to_address(Json(params): Json<SendToAddressParams>) -> Result<ErasedJson, RestError> {
-    Ok(ErasedJson::pretty(
-        WalletRpcImpl::send_to_address(params).await?,
-    ))
+    // Its own task, so the send outlives this request: closing the window
+    // ends the request, not the send.
+    let send = tokio::spawn(WalletRpcImpl::send_to_address(params));
+    let response = send.await.map_err(|e| RestError(e.to_string()))??;
+    Ok(ErasedJson::pretty(response))
 }
 
 async fn stop_send() -> ErasedJson {
