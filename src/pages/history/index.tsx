@@ -11,7 +11,9 @@ import { Rectangle } from "recharts";
 import ActivityList from "./component/activity-list";
 import NewUtxoTable from "./component/new-utxo-table";
 
-const SENT_COLOR = "#9aa1bd";
+// Bar colours, not text colours: each at least 3:1 on white and against the other.
+const SENT_COLOR = "#2b2f5c";
+const RECEIVED_COLOR = "#27945a";
 
 function LegendKey({ color, label }: { color: string; label: string }) {
   return (
@@ -38,7 +40,7 @@ export default function HistoryPage() {
   // Series order is bottom-to-top of the stack: Sent on the bottom, Received on top.
   const series = [
     ...(historyType !== "Received" ? [{ name: "Sent", color: SENT_COLOR }] : []),
-    ...(historyType !== "Sent" ? [{ name: "Received", color: "var(--color-positive)" }] : []),
+    ...(historyType !== "Sent" ? [{ name: "Received", color: RECEIVED_COLOR }] : []),
   ];
 
   // The scale fits the tallest stack of the series shown.
@@ -51,15 +53,23 @@ export default function HistoryPage() {
     )
   );
 
-  // Rounded top corners on whichever segment ends a day's stack.
+  // Rounded top corners on whichever segment ends a day's stack, and 2 px of
+  // the panel between segments, taken from the lower one so a small segment on
+  // top still shows.
   const barShape = (name: string) => {
     const above = series.slice(series.findIndex((item) => item.name === name) + 1);
-    return (props: any) => (
-      <Rectangle
-        {...props}
-        radius={above.every((item) => !props.payload[item.name]) ? [3, 3, 0, 0] : 0}
-      />
-    );
+    return (props: any) => {
+      const covered = above.some((item) => props.payload[item.name]);
+      const gap = covered ? Math.min(2, Math.max(0, props.height - 1)) : 0;
+      return (
+        <Rectangle
+          {...props}
+          y={props.y + gap}
+          height={props.height - gap}
+          radius={covered ? 0 : [3, 3, 0, 0]}
+        />
+      );
+    };
   };
 
   const valueFormatter = (value: number) =>
@@ -113,7 +123,7 @@ export default function HistoryPage() {
                     <Text fw={620}>Last 30 days</Text>
                     <Group gap="lg">
                       {historyType !== "Sent" && (
-                        <LegendKey color="var(--color-positive)" label="Received" />
+                        <LegendKey color={RECEIVED_COLOR} label="Received" />
                       )}
                       {historyType !== "Received" && <LegendKey color={SENT_COLOR} label="Sent" />}
                     </Group>
