@@ -1,3 +1,4 @@
+import { copySecret } from "@/commands/os";
 import { ExportWallet } from "@/commands/wallet";
 import DialogFooter from "@/components/dialog-footer";
 import SeedCover from "@/components/seed-cover";
@@ -46,10 +47,14 @@ export default function ExportWalletModal(props: Props) {
     }
   }
 
-  function copy() {
-    navigator.clipboard.writeText(mnemonic);
-    setCopyed(true);
-    setTimeout(() => setCopyed(false), 2000);
+  async function copy() {
+    try {
+      await copySecret(mnemonic);
+      setCopyed(true);
+      setTimeout(() => setCopyed(false), 2000);
+    } catch (error) {
+      notify.error(error, "Please try again.", "Couldn't copy");
+    }
   }
 
   const warning = (

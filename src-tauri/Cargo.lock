@@ -3819,6 +3819,7 @@ version = "4.4.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
+ "arboard",
  "axum",
  "axum-extra",
  "bincode",

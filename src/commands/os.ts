@@ -1,5 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 
+// Copies a secret so that clipboard history and sync keep no copy of it.
+export async function copySecret(text: string): Promise<void> {
+  await invoke("copy_secret", { text });
+}
+
 export async function isWin11() {
   return await invoke("is_win11");
 }
