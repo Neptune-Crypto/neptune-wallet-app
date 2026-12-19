@@ -1,4 +1,5 @@
 import LoadingPage from "@/components/loading-card";
+import PaymentLinkDialog from "@/components/payment-link-dialog";
 import LockPage from "@/pages/lock";
 import { useAuth } from "@/store/auth/hooks";
 import { AppShell } from "@mantine/core";
@@ -28,6 +29,8 @@ export const ViewPort = () => {
           <Navbar />
         </AppShell.Navbar>
         <AppShell.Main style={{ width: "100%" }}>{routes}</AppShell.Main>
+        {/* Only while unlocked, so a link waits behind the lock screen. */}
+        <PaymentLinkDialog />
       </AppShell>
     </Suspense>
   );

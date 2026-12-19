@@ -12,6 +12,27 @@ export function addressNumber(keyType: NeptuneKeyType, keyIndex: number) {
 }
 
 /**
+ * A file name for an address's saved QR code: "Alice - generation address 3.png",
+ * or "Generation address 3.png" without a label. No "#", which links read as a
+ * fragment. The label loses only what a file system refuses (control and
+ * Windows-reserved characters) and leading dots, which hide a file.
+ */
+export function qrFileName(
+  label: string | null | undefined,
+  keyType: NeptuneKeyType,
+  keyIndex: number
+) {
+  const type = `${TYPE_NAMES[keyType] ?? "generation address"} ${keyIndex}`;
+  const name = [...(label ?? "")]
+    .filter((char) => char >= " " && char !== "\u007f")
+    .join("")
+    .replace(/[\\/:*?"<>|]/g, "-")
+    .replace(/^[\s.]+/, "")
+    .trim();
+  return name ? `${name} - ${type}.png` : `${type[0].toUpperCase()}${type.slice(1)}.png`;
+}
+
+/**
  * Title of an incoming entry: "Received on Donations", "Received on Donations
  * and generation address #6", "Received on Donations and 2 others", or plain
  * "Received" when no own address is known.

@@ -10,7 +10,7 @@ import { addContactAddress } from "@/utils/storage";
 import { addressTypeTitle } from "@/utils/use-address-types";
 import { useAddressValidation } from "@/utils/use-address-validation";
 import { Button, Flex, Modal, Textarea, TextInput } from "@mantine/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const EMPTY_CONTACT: Contact = {
   aliasName: "",
@@ -20,8 +20,19 @@ const EMPTY_CONTACT: Contact = {
   createdTime: 0,
 };
 
-export default function AddContact({ opened, close }: { opened: boolean; close: () => void }) {
+export default function AddContact({
+  opened,
+  close,
+  prefill,
+}: {
+  opened: boolean;
+  close: () => void;
+  prefill?: { address: string; aliasName: string };
+}) {
   const [contact, setContact] = useState<Contact>(EMPTY_CONTACT);
+  useEffect(() => {
+    if (opened && prefill) setContact({ ...EMPTY_CONTACT, ...prefill });
+  }, [opened]);
   const [loading, setLoading] = useState(false);
   const dispatch = useAppDispatch();
   const contacts = useAllContacts();

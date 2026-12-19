@@ -1,0 +1,760 @@
+{
+  "source": "NIP-2 (Neptune-Crypto/nips NIP-002.md), Test vectors and Appendix A",
+  "addr": "nolgam1cvqtx45kkfqhkmzt74ec98laulywqevxyyqhhchs5v5g07t76uqjnp4la3htxa5jev004wsmtt0w0ktxc08qz03ztpx80t652qgvh44k7s3esxg6flkdnhmljlx9vwz4zt3awn2lj0y3pga5yj7rusp8mtp7alkzkt0fvufxwmqwqyxzg5z8d54a8zj7l0az237yc6wjxr6z04d2skdql82p5qaks7crqwafgu7nm3yjkwjnetrhlqp8u0y22vgavdltgdhc6xql0q7krh6f8rn9snuyr5whufy5pk2ja5mhhkal6v2mt0f4wj9y27fhep60cxgv4gnlyu9j36yava459dr9zzm9ctq32juar4dmpsgt98sq0twnzhvfkmyfvvjtjtdfm9t9yfkexyf5und9xfj3ll9qxy4qdvzz3mft0kj5kw0cggacy7p4f0zuag3pxexh20378k2gr0kt7nkmchaum8ud80a4t697hfj67p6mamu00d8g2erx4fhuu9xfuzv8sjgwqzkfjdkaayrfqy5kvrkmpf27z2r5pyd783ghwzgqk8z96ek0xjxxawem849nn24r80u42m3s63y6zqlsfu3jyy3ddq2rzjn0pj7fyt3f7k2smum9mzhwzw03vfh8lcetrcgtdjc83ctcre4ajmhlkt8s3r2wgnf43d4lndkml20yu7z3xua3ev3nudtq0mt0mx4rvakml08qy8nln08t6dew6v9q46xp94e3s83sf6as8v5w27uvyqvckymqg7mpuhht2gmxrug0tj4uz6hsymatwhaq0m25p4hkptfft4jcgly9l26ufcu23f3knj53u5tfv3gkm3rdzruhjra0k9d6g3xhmvpsu3n780y65m5vx22a3pfyvzenv0zf8te55f4gmhhtqwy57zhazsd3wqkcf0qrd7vpndeprssgu4hc9373ytapkersgufemdvselrkf7fdl3xh7sx4ph42pjxcgtx6vyqqjedeqgtsfev57eefpc9uje6lkvwnzxh5dvmwk8w69ynkmnza0qppnkgzd8m7fnthxrml20v2uce8hl655tfppsgfgnyc80q2mnpmx6f5jkvlmyhdsvd56ywzahr68qs37s8edegwad9u90fw44774yshp9k8kyj9am8hmuqczg0capa38gh3jupsgu3heaxkrlfhwcghl3k8s72dg9ljf76c6f79v5x4jpykvacdkhc7wp02g5je6su8nyqr7zef9z9sqlwwazc8u3cu8s2usum77qmj47eh8w424sued8x8lc7mxj398f6gt8yph0zgrslserjdpmvf877sum79k0nq39haw904eruls6ed0zkpkmw7twj7p67wz6ewhc9nu6dnackmjsugmxsphvqgxwll54fr5v4cy23xsyadtnd5u5p62qwyqz6sv8clgjcyhaekf4sul8zlxmc4p7h0uf75s9929343wn769z7vy0vaj4sfq4544s9zmnxxlyuquxamq94qnwl5nvsqxumfwl3jdef8lxfgreacsv78k89vqfllx7sknx5lr3jj4upynjf5cxlmjdcn8e6rlryrc8ecju70dg98tsuj0h7reqt0j7uagdqk2sqe77eftlrwqmap9ceuwe60n7akkntc2r5pttshv9mpsykhy44mam6k09azgma3m78ktkqr8zm35l5z9vhn0mczfu9sfpsztdehl2wlt4h3dy0lrjvrqf6r69xe05r9ut8x9n87fuvy7ny6crpfdvzfxekzye3pefhr4k8v6th2hjkz3ekxy6r3h4dvzqq7hns0qz0xr5w27xrejvjgaw08m9pmrlzns9uk4tt9ykus34mf6nxfdvgw5pyklnvzj3xnzjessely3u3v6gp2ncfmct47yu507pc5r7uear28llzz8krd8e0zcrlmhvjj69q75ttm9kn6emkqxt2acux63ezjc66hs6pnynrffgffdl6hdns0e0nkz58t5j7h6wltje7hfvzwzxzmshsxvpsgj3flzlptzfwv34udx5g3g4kpcpu04p85xvdq0m0qmkmpg88uv6jsts6u4m2al45gr2tzdg6fuaedwlvhkf9neav0r264eadtvgnk8ahgshfaluqwqz604s73hzp9qj8en397h3lhl6d5a2xz5w2jujak2l62p35c55h07plx4jxz5dwwed6v8ym682dl00eqml7zxewma6dhhl9ufp0rw83ckuw9qft92y7l7t4fqzfumglhcqpkrgl0vjpzkzhda734mauxv6lr2glcjee0xp96ls3rnsl0l5e2qexx4aj2rhllezphmqzka047pafa6l7k2lr75xgyc4p84dvskldmcljm67jgjw4nxawnqternspgph4793fthad5yp3zvt5vtcmcr36sygjkw89zu0vewcnu9gfx3u7wpwvwz585d0dl5ycg0dq4l2z74cyznn5cmz43qj8745duqgrpmx23vhjzhmzmck8mq37h65duxx547z6ml52mmtnkc0x2hh2tm83t6s37l0aau8v2kw88v4gx3jfmez2re626lgydhz5je47zh8rlc74qxk83pr87nwcvhtlh2jjn8ksv38hc8g5sh4gtx9emj7q8kzsgjqvsn0l8rnhzx0ztseqr3usuztva7ejkj7degxgyur2w92n4m7mudufslz9d5puuzd6yzk3g4rjyphr6sun0v28qffumdupx737udpeextntdnkrl8u8h7kgntwj7eh8ynvwqcuer5xne36nmhmr3awv7kyfc7xh9g4sl4xj9zg5fzmehjda6d9zwcnkwfhcar2gh84jmew47e69uak2s329x6mg7sn23dkswyla7xjfn5r23a7uj7r3r5jt4djg8m7en5p6vh290jajs5fpm4hkfza4uwp29nqtn9wf05hlvgjnx9fjh3pzlhd97s3ge3xczchl306ayqunlu2kyasklt8lu0mt6dy734wdtgxpu2s5jw3m8jrkm5epz6s9mf03z6xsf4efaahzamxpdvvx68ykqjpeu3y0mps2sj4z86ucxd2tnwtgks00ep5hmrnvcjwmfqkgdfp3x7x3zx9r3tc2fz70mzpal64hd5ewalxvkxmv8uz6rt48vjqfghfe49d5derqdjege6g477esdkgnmpmpj5uhx9vxcm48lqqpucnn7d2xap00twgje3927m80jnuvagw2mfa4j9vcsl9mauzjn7ps9naa5kkg6d2l4yv4f0f6u88er0st25sq65p4zppukfrjknl8nkr4ujgrgk8tulatqh93ydd7hexrlsh9zje0eskp8656zwx25fs53ee6atrknffj95a85mfwtdsd5djafr3rs2c4wvurfeslj6s8869wvlj0yw7a730npk2dhgwgmq4p9ag0eugcuu5ucsycul295xcwprr",
+  "addr_ech": "nechm1qtmcrts70kl4hzjej5te74pk67aja8wmz6aawx995c0cnzl2sxuxdv37p70sgxl7z4dqnmrvqcy2lgsy3xu8gc6xpgaps8x6ppxulpzqj8vqnm5p3n4cyjrzpr2pjr6zwn49x0ejs2p3vyausep5pcftn2dq200dz7",
+  "addr_view": "nviewm10243hqsugd3nvmck0f3f49y75dku9lq4ym37lxx6vzl0p2l4kvthjcyzkkpy6f9v9gh8w6hxhaa4fexl4zhnh2qq7ulyrdmttjwukzsn87z88",
+  "nsymk": "nsymkm1pvc9275lcn5suv6c0k3v0mq3xedcpfw2nws3gn",
+  "xnt": "xntnwm1pvc9275lcn5suv6c0k3v0mq3xedcpfw2375fhn",
+  "vectors": [
+    {
+      "template": "neptunecash:<ADDR>",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "neptunecash:<ADDR>?",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "  neptunecash:<ADDR>?amount=1  ",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "4000000000000000000000000000000"
+    },
+    {
+      "template": "NEPTUNECASH:<ADDR>",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "NePtUnEcAsH:<ADDR>",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "NEPTUNECASH:<ADDR>?amount=10&label=Dev%20Fund",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "40000000000000000000000000000000",
+      "label": "Dev Fund"
+    },
+    {
+      "template": "neptunecash:<ADDR-UPPER>?amount=1.25",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "5000000000000000000000000000000"
+    },
+    {
+      "template": "NEPTUNECASH:<ADDR-UPPER>",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "neptunecash:<ADDR-ECH>?amount=1.25&label=Caf%C3%A9",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "5000000000000000000000000000000",
+      "label": "Café"
+    },
+    {
+      "template": "neptunecash:<ADDR-VIEW>",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "4000000000000000000000000000000"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1.25",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "5000000000000000000000000000000"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=10.00",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "40000000000000000000000000000000"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=42000000",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "168000000000000000000000000000000000000"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=41999999.99999999999999999999999999999975",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "167999999999999999999999999999999999999"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1.000000000000000000000000000000",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "4000000000000000000000000000000"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1.00000000000000000000000000000000",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "4000000000000000000000000000000"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=0.000000000000000000000000000001",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "4"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=0.00000000000000000000000000000025",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "1"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=0.0000000000000000000000000000005",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "2"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=0.00000000000000000000000000000075",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "3"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=Hello%20World",
+      "network": "m",
+      "accept": true,
+      "label": "Hello World"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=a?b",
+      "network": "m",
+      "accept": true,
+      "label": "a?b"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=a/b",
+      "network": "m",
+      "accept": true,
+      "label": "a/b"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=a%2Fb",
+      "network": "m",
+      "accept": true,
+      "label": "a/b"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=a=b",
+      "network": "m",
+      "accept": true,
+      "label": "a=b"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=A+B",
+      "network": "m",
+      "accept": true,
+      "label": "A+B"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=A%2BB",
+      "network": "m",
+      "accept": true,
+      "label": "A+B"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%2520",
+      "network": "m",
+      "accept": true,
+      "label": "%20"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=a%26amount%3D9",
+      "network": "m",
+      "accept": true,
+      "label": "a&amount=9"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%D7%A9%D7%9C%D7%95%D7%9D",
+      "network": "m",
+      "accept": true,
+      "label": "שלום"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%F0%9F%91%8D%F0%9F%8F%BD",
+      "network": "m",
+      "accept": true,
+      "label": "👍🏽"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=<255-BYTE>",
+      "network": "m",
+      "accept": true,
+      "label": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"
+    },
+    {
+      "template": "neptunecash:<ADDR>?message=<255-BYTE>",
+      "network": "m",
+      "accept": true,
+      "message": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "neptunecash:<ADDR>?message=",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "neptunecash:<ADDR>?foo=1",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "neptunecash:<ADDR>?foo=%FF",
+      "network": "m",
+      "accept": true
+    },
+    {
+      "template": "neptunecash:<ADDR>?futuredata=abc&amount=2",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "8000000000000000000000000000000"
+    },
+    {
+      "template": "neptunecash:<ADDR>?shop-order=abc&amount=2",
+      "network": "m",
+      "accept": true,
+      "amount_nau": "8000000000000000000000000000000"
+    },
+    {
+      "template": "neptunecash:",
+      "network": "m",
+      "accept": false,
+      "step": 3,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:?amount=1",
+      "network": "m",
+      "accept": false,
+      "step": 3,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptune:<ADDR>",
+      "network": "m",
+      "accept": false,
+      "step": 2,
+      "class": "Syntax"
+    },
+    {
+      "template": "web+neptunecash:<ADDR>",
+      "network": "m",
+      "accept": false,
+      "step": 2,
+      "class": "Syntax"
+    },
+    {
+      "template": "NPT:<ADDR>?amount=1",
+      "network": "m",
+      "accept": false,
+      "step": 2,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>#donate",
+      "network": "m",
+      "accept": false,
+      "step": 3,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash://<ADDR>",
+      "network": "m",
+      "accept": false,
+      "step": 3,
+      "class": "Syntax"
+    },
+    {
+      "template": " <U+00A0>neptunecash:<ADDR>",
+      "network": "m",
+      "accept": false,
+      "step": 2,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>\n?amount=1",
+      "network": "m",
+      "accept": false,
+      "step": 2,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=Hello World",
+      "network": "m",
+      "accept": false,
+      "step": 2,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=Café",
+      "network": "m",
+      "accept": false,
+      "step": 2,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:%6E<ADDR-TAIL>",
+      "network": "m",
+      "accept": false,
+      "step": 3,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR-MIXED>",
+      "network": "m",
+      "accept": false,
+      "step": 3,
+      "class": "Address"
+    },
+    {
+      "template": "neptunecash:qqqq",
+      "network": "m",
+      "accept": false,
+      "step": 5,
+      "class": "Address"
+    },
+    {
+      "template": "neptunecash:1qqqq",
+      "network": "m",
+      "accept": false,
+      "step": 5,
+      "class": "Address"
+    },
+    {
+      "template": "neptunecash:<NSYMK-ADDR>",
+      "network": "m",
+      "accept": false,
+      "step": 4,
+      "class": "Symmetric-key address"
+    },
+    {
+      "template": "neptunecash:<ADDR-BADSUM>",
+      "network": "m",
+      "accept": false,
+      "step": 5,
+      "class": "Address"
+    },
+    {
+      "template": "neptunecash:<NOLGAVK-KEY>",
+      "network": "m",
+      "accept": false,
+      "step": 5,
+      "class": "Address"
+    },
+    {
+      "template": "neptunecash:<XNT-ADDR>",
+      "network": "m",
+      "accept": false,
+      "step": 5,
+      "class": "Address"
+    },
+    {
+      "template": "neptunecash:<ADDR-TESTNET>",
+      "network": "m",
+      "accept": false,
+      "step": 5,
+      "class": "Network mismatch"
+    },
+    {
+      "template": "neptunecash:<ADDR>",
+      "network": "t",
+      "accept": false,
+      "step": 5,
+      "class": "Network mismatch"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?&amount=1",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1&",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1&&label=Test",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?=1",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%GG",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=abc%2",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?foo=%GG",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?foo=a\"b",
+      "network": "m",
+      "accept": false,
+      "step": 6,
+      "class": "Syntax"
+    },
+    {
+      "template": "neptunecash:<ADDR>?Amount=1",
+      "network": "m",
+      "accept": false,
+      "step": 7,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?AMOUNT=1",
+      "network": "m",
+      "accept": false,
+      "step": 7,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1&Amount=2",
+      "network": "m",
+      "accept": false,
+      "step": 7,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?Req-test=1",
+      "network": "m",
+      "accept": false,
+      "step": 7,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?REQ-test=1",
+      "network": "m",
+      "accept": false,
+      "step": 7,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?%61mount=1",
+      "network": "m",
+      "accept": false,
+      "step": 7,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1&amount=2",
+      "network": "m",
+      "accept": false,
+      "step": 8,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?futuredata=1&futuredata=2",
+      "network": "m",
+      "accept": false,
+      "step": 8,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?req-test=1&req-test=2",
+      "network": "m",
+      "accept": false,
+      "step": 8,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?address=<ADDR>&amount=2",
+      "network": "m",
+      "accept": false,
+      "step": 9,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?address.1=<ADDR>&amount=2",
+      "network": "m",
+      "accept": false,
+      "step": 9,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount.1=2",
+      "network": "m",
+      "accept": false,
+      "step": 9,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?reference=abc&amount=2",
+      "network": "m",
+      "accept": false,
+      "step": 9,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?memo=hello",
+      "network": "m",
+      "accept": false,
+      "step": 9,
+      "class": "Parameter"
+    },
+    {
+      "template": "neptunecash:<ADDR>?req-test=1",
+      "network": "m",
+      "accept": false,
+      "step": 9,
+      "class": "Required extension"
+    },
+    {
+      "template": "neptunecash:<ADDR>?req-expires=2027-01-01",
+      "network": "m",
+      "accept": false,
+      "step": 9,
+      "class": "Required extension"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%FF",
+      "network": "m",
+      "accept": false,
+      "step": 10,
+      "class": "Encoding"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%ED%A0%80",
+      "network": "m",
+      "accept": false,
+      "step": 10,
+      "class": "Encoding"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%C0%AF",
+      "network": "m",
+      "accept": false,
+      "step": 10,
+      "class": "Encoding"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%F4%90%80%80",
+      "network": "m",
+      "accept": false,
+      "step": 10,
+      "class": "Encoding"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1,25",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1e3",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=.5",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1.",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=-1",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=007",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1%2E25",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=0",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=0.00",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=42000001",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=42000000.00000000000000000000000000001",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1.000000000000000000000000000000000",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=0.0000000000000000000000000000001",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=1.0000000000000000000000000000001",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?amount=0.00000000000000000000000000000001",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Amount"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=<256-BYTE>",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Metadata"
+    },
+    {
+      "template": "neptunecash:<ADDR>?message=<256-BYTE>",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Metadata"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%00",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Metadata"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=a%0Ab",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Metadata"
+    },
+    {
+      "template": "neptunecash:<ADDR>?message=%C2%85x",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Metadata"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=a%E2%80%A8b",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Metadata"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%E2%80%AEabc",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Metadata"
+    },
+    {
+      "template": "neptunecash:<ADDR>?label=%E2%81%A6abc%E2%81%A9",
+      "network": "m",
+      "accept": false,
+      "step": 11,
+      "class": "Metadata"
+    }
+  ]
+}

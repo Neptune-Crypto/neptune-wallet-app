@@ -30,7 +30,6 @@ import {
   Box,
   Button,
   Center,
-  CopyButton,
   Flex,
   Group,
   Loader,
@@ -43,21 +42,13 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import {
-  IconAlertTriangle,
-  IconCheck,
-  IconCopy,
-  IconPlus,
-  IconQrcode,
-  IconShieldCheck,
-} from "@tabler/icons-react";
-import { QRCodeSVG } from "qrcode.react";
+import { IconAlertTriangle, IconPlus, IconQrcode, IconShieldCheck } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AddressQr from "./component/address-qr";
 
 const generation_tab = "generation";
 const viewing_tab = "viewing";
 const ec_hybrid_tab = "echybrid";
-const uri_scheme_prefix = "NPT";
 
 const unused = (
   <Text span fz={13} c="var(--ink-3)">
@@ -85,8 +76,7 @@ export default function AddressesPage() {
 
   // State for managing the QR modal
   const [qrModalOpened, { open: openQrModal, close: closeQrModal }] = useDisclosure(false);
-  const [selectedAddress, setSelectedAddress] = useState("");
-  const [qrTitle, setQrTitle] = useState("");
+  const [qrRecord, setQrRecord] = useState<AddressRecord | null>(null);
 
   // State for the label editor
   const [labelModalOpened, { open: openLabelModal, close: closeLabelModal }] = useDisclosure(false);
@@ -116,20 +106,6 @@ export default function AddressesPage() {
     },
   };
   const guide = ADDRESS_GUIDES[activeTab || generation_tab];
-
-  // Fine print for the QR modal: each key type's sharing consequence, worded
-  // for the person about to hand the address out. The tab description says
-  // the same, but the modal is the moment of sharing.
-  const QR_FOOTNOTES: Record<string, string> = {
-    [generation_tab]:
-      "Generation addresses make a very dense code. Scan from close up with a steady camera; if it will not read, copy the address, or consider sharing an EC hybrid address instead.",
-    [ec_hybrid_tab]:
-      "Best given to a single person. If shared more widely, a future quantum attacker could reveal, but never spend, the funds sent to it.",
-    [viewing_tab]:
-      "Anyone holding this address can watch every payment it ever receives, though they can never spend the funds. Share it only with someone you trust to see that activity.",
-  };
-
-  const getQrPayload = (address: string) => `${uri_scheme_prefix}:${address.toUpperCase()}`;
 
   const keyTypeFromTab = (tab: string | null): NeptuneKeyType => {
     if (tab === ec_hybrid_tab) return "EcHybrid";
@@ -247,6 +223,14 @@ export default function AddressesPage() {
   }, []);
   useEffect(() => setFreshIndex(null), [activeTab, currentWalletID]);
 
+  // The label dialog also names a new address, before it is made.
+  const newAddress = () => {
+    setLabelKeyIndex(null);
+    setLabelInput("");
+    openLabelModal();
+  };
+  const naming = labelKeyIndex === null;
+
   const editLabel = (item: AddressRow) => {
     setLabelKeyIndex(item.key_index);
     setLabelInput(item.label ?? "");
@@ -268,48 +252,48 @@ export default function AddressesPage() {
     }
   };
 
-  // Handler for the generate button
   const handleGenerate = async () => {
-    if (!activeTab) return;
+    if (!activeTab || isGenerating) return;
     setIsGenerating(true);
     try {
       const keyType = keyTypeFromTab(activeTab);
-      const newAddress = await generateNewAddress(keyType);
-
+      const label = labelInput.trim();
+      let made = await generateNewAddress(keyType);
+      if (label !== "") {
+        try {
+          await setAddressLabel(keyType, made.key_index, label);
+          made = { ...made, label };
+        } catch (error) {
+          notify.error(
+            error,
+            "The address was made without it. Add it from its row.",
+            "Couldn't save label"
+          );
+        }
+      }
+      closeLabelModal();
       // Append the new address to the existing list without needing a full refetch
-      setAddresses((prev) => [...prev, newAddress]);
-      setFreshIndex(newAddress.key_index);
+      setAddresses((prev) => [...prev, made]);
+      setFreshIndex(made.key_index);
     } catch (error) {
       notify.error(error, "Please try again.", "Couldn't create address");
     } finally {
       setIsGenerating(false);
     }
   };
-
-  const qrPayload = selectedAddress ? getQrPayload(selectedAddress) : "";
-  // Past the alphanumeric capacity of the largest QR version at this error
-  // level, the encoder throws instead of rendering.
-  const qrTooLong = qrPayload.length > 4296;
-  // Every code renders at the same size, the largest the fixed app window
-  // height allows, so the modal has identical dimensions for every key type.
-  // Generation addresses need all of it for their dense module grid; the
-  // short types simply get large, easily scanned modules.
-  const qrDense = qrPayload.length > 1000;
-  const qrSize = 540;
-  const qrFootnote = activeTab ? QR_FOOTNOTES[activeTab] : "";
+  // A closing dialog still takes Enter, which must not make a second address.
+  const submitLabel = () => {
+    if (labelModalOpened) (naming ? handleGenerate : handleSaveLabel)();
+  };
 
   const qr_button = (item: AddressRecord) => {
     return (
-      <Tooltip label="Show QR code" position="top">
+      <Tooltip label="Show QR code or request payment" position="top">
         <ActionIcon
           size={22}
-          aria-label="Show QR code"
+          aria-label="Show QR code or request payment"
           onClick={() => {
-            setSelectedAddress(item.address);
-            const number = addressNumber(keyTypeFromTab(activeTab), item.key_index);
-            setQrTitle(
-              item.label ? `${item.label}, ${number}` : number[0].toUpperCase() + number.slice(1)
-            );
+            setQrRecord(item);
             openQrModal();
           }}
         >
@@ -319,120 +303,39 @@ export default function AddressesPage() {
     );
   };
 
-  // Shared by the side-panel layout and the too-long fallback.
-  const copy_button = (
-    <CopyButton value={selectedAddress} timeout={2000}>
-      {({ copied, copy }) => (
-        <Button
-          leftSection={copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-          onClick={copy}
-        >
-          {copied ? "Copied" : "Copy address"}
-        </Button>
-      )}
-    </CopyButton>
-  );
-
-  const qr_modal = (
-    <Modal
-      opened={qrModalOpened}
-      onClose={closeQrModal}
-      title={qrTitle}
-      size="auto"
-      // Mantine's default vertical clearance caps the modal height just below
-      // what the code needs in the fixed app window, forcing a scrollbar.
-      yOffset={8}
-    >
-      <Box
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          padding: "0 10px",
-        }}
-      >
-        {selectedAddress && qrTooLong && (
-          <>
-            <Text c="var(--ink-2)" maw={360} ta="center">
-              This address is too long to fit in a QR code. Copy it instead, or share an EC hybrid
-              address.
-            </Text>
-            <Box mt="md">{copy_button}</Box>
-          </>
-        )}
-        {selectedAddress && !qrTooLong && (
-          // One layout for every key type; only the column's content varies.
-          <Group align="center" gap="lg" wrap="nowrap">
-            {/* Lowest error-correction level: generation payloads barely fit
-                as is, and redundancy would push them over capacity. The
-                margin is the spec's quiet zone; the modal background can be
-                dark, so the SVG must carry its own. */}
-            <QRCodeSVG
-              value={qrPayload}
-              level="L"
-              size={qrSize}
-              marginSize={4}
-              bgColor="#ffffff"
-              fgColor="#000000"
-            />
-            <Flex direction="column" gap="md" maw={240}>
-              <Box>
-                <Text fw={620}>Address</Text>
-                <Box mt={4}>
-                  {/* Full text for the short types; a head/tail abbreviation
-                      for generation, whose full text would dwarf the column.
-                      Both keep first/last characters checkable against the
-                      code being shared. Shorter than the table's abbreviation
-                      so the no-wrap line stays inside the column. */}
-                  <MonoText
-                    value={selectedAddress}
-                    chars={12}
-                    copy={false}
-                    full={!qrDense}
-                    c="var(--ink-2)"
-                  />
-                </Box>
-              </Box>
-              {copy_button}
-              {qrFootnote && (
-                <Text fz={13} c="var(--ink-2)">
-                  {qrFootnote}
-                </Text>
-              )}
-            </Flex>
-          </Group>
-        )}
-      </Box>
-    </Modal>
-  );
-
   const label_modal = (
     <Modal
       opened={labelModalOpened}
       onClose={closeLabelModal}
       title={
-        activeTab && labelKeyIndex !== null
-          ? `Label for ${addressNumber(keyTypeFromTab(activeTab), labelKeyIndex)}`
-          : "Label"
+        !activeTab
+          ? "Label"
+          : naming
+            ? BUTTON_LABELS[activeTab]
+            : `Label for ${addressNumber(keyTypeFromTab(activeTab), labelKeyIndex)}`
       }
     >
       <TextInput
         label="Label"
-        description="Only stored in this wallet. Leave blank to remove it."
+        description={
+          naming
+            ? "Optional, such as who it is for. Only stored in this wallet."
+            : "Only stored in this wallet. Leave blank to remove it."
+        }
         value={labelInput}
         maxLength={64}
         data-autofocus
         onChange={(e) => setLabelInput(e.currentTarget.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSaveLabel();
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) submitLabel();
         }}
       />
       <DialogFooter>
         <Button variant="default" onClick={closeLabelModal}>
           Cancel
         </Button>
-        <Button onClick={handleSaveLabel} loading={isSavingLabel}>
-          Save
+        <Button onClick={submitLabel} loading={naming ? isGenerating : isSavingLabel}>
+          {naming ? "Create" : "Save"}
         </Button>
       </DialogFooter>
     </Modal>
@@ -442,16 +345,17 @@ export default function AddressesPage() {
     <WithTitlePageHeader
       title="Receive"
       buttons={
-        <Button
-          leftSection={<IconPlus size={16} />}
-          onClick={handleGenerate}
-          loading={isGenerating}
-        >
+        <Button leftSection={<IconPlus size={16} />} onClick={newAddress}>
           {activeTab ? BUTTON_LABELS[activeTab] : "New address"}
         </Button>
       }
     >
-      {qr_modal}
+      <AddressQr
+        opened={qrModalOpened}
+        onClose={closeQrModal}
+        keyType={keyTypeFromTab(activeTab)}
+        record={qrRecord}
+      />
       {label_modal}
 
       <Tabs
