@@ -24,6 +24,8 @@ tauri = { version = "2", features = [
 ], optional = true }
 
 tauri-plugin-clipboard-manager = { version = "2", optional = true }
+# Reads QR codes in pictures on Send. Only its QR reader is built.
+rxing = { version = "0.9.3", default-features = false, features = ["qrcode", "decoders", "encoding_rs"] }
 tauri-plugin-dialog = { version = "2", optional = true }
 tauri-plugin-fs = { version = "2" }
 tauri-plugin-single-instance = { version = "2", optional = true }
@@ -74,6 +76,9 @@ tauri-plugin-process = "2"
 
 [dev-dependencies]
 tracing-test = "0.2"
+# For the QR tests: rxing's encoders draw codes, and image opens the saved test picture.
+rxing = { version = "0.9.3", default-features = false, features = ["qrcode", "decoders", "encoding_rs", "encoders"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

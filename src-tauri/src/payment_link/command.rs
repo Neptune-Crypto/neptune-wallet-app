@@ -162,6 +162,32 @@ pub(crate) async fn make_payment_link(
     )
 }
 
+/// The text of the QR code in a picture the page turned into grey levels:
+/// one byte a pixel in the body, the size in the headers.
+#[cfg(feature = "gui")]
+#[tauri::command]
+pub(crate) async fn read_qr_code(
+    request: tauri::ipc::Request<'_>,
+) -> Result<Option<String>, String> {
+    let size = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<u32>().ok())
+    };
+    let (Some(width), Some(height)) = (size("qr-width"), size("qr-height")) else {
+        return Err("The picture's size is missing.".into());
+    };
+    let tauri::ipc::InvokeBody::Raw(luma) = request.body() else {
+        return Err("The picture's pixels are missing.".into());
+    };
+    let luma = luma.clone();
+    tokio::task::spawn_blocking(move || super::qr::read(luma, width, height))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// The link another app opened, handed over once and only while the wallet
 /// is open, so a locked wallet keeps it until it is unlocked.
 #[cfg_attr(feature = "gui", tauri::command)]

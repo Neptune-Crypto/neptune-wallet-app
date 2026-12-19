@@ -848,6 +848,9 @@ export default function BatchTranferPage() {
                           );
                         }}
                         onLink={(link) => fillFromLink(item.index, link)}
+                        onImageProblem={(problem) =>
+                          setLinkErrors((prev) => ({ ...prev, [item.index]: problem }))
+                        }
                         onRemoveWallet={(removeIndex) => {
                           const newItems = sendInputs.filter(
                             (input) => input.index !== removeIndex

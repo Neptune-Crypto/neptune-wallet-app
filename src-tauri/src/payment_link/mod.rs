@@ -11,6 +11,7 @@
 pub(crate) mod command;
 pub(crate) mod handler;
 pub(crate) mod inbox;
+pub(crate) mod qr;
 #[cfg(test)]
 mod tests;
 

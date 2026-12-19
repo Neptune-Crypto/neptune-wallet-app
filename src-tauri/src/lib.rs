@@ -86,6 +86,7 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         payment_link::command::make_payment_link,
         payment_link::command::payment_link_handler,
         payment_link::command::read_payment_link,
+        payment_link::command::read_qr_code,
         payment_link::command::set_payment_link_handler,
         payment_link::command::take_payment_link,
         logger::clear_logs,

@@ -34,6 +34,17 @@ export async function makePaymentLink(
   return await invoke("make_payment_link", { address, amount, label, message });
 }
 
+/** The text of the QR code in an image's grey levels, or null when there is none. */
+export async function readQrCode(
+  luma: Uint8Array,
+  width: number,
+  height: number
+): Promise<string | null> {
+  return await invoke("read_qr_code", luma, {
+    headers: { "qr-width": String(width), "qr-height": String(height) },
+  });
+}
+
 /** Whether text is a payment link rather than a bare address. */
 export function isPaymentLink(text: string) {
   return /^\s*neptunecash:/i.test(text);
