@@ -19,7 +19,7 @@ import { formatExact } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
 import { steadyDialog } from "@/utils/steady-dialog";
-import { addressTypeName, addressTypeTitle } from "@/utils/use-address-types";
+import { addressTypeName, addressTypeTag } from "@/utils/use-address-types";
 import { useAddressValidation } from "@/utils/use-address-validation";
 import {
   ActionIcon,
@@ -203,7 +203,7 @@ export default function WatchOnlyPage() {
             {...fieldCheck(
               keyType && (
                 <>
-                  <Tag tone="positive">{KEY_TAGS[keyType]}</Tag>
+                  <Tag>{KEY_TAGS[keyType]}</Tag>
                   {keyType !== "ViewingAddress" && "It is checked when you add it."}
                 </>
               ),
@@ -304,16 +304,14 @@ export default function WatchOnlyPage() {
                         <div className="icon-disc wide-only">
                           <IconEye size={17} />
                         </div>
-                        <Box style={{ minWidth: 0 }}>
-                          <Text fw={560}>{item.name || "Unnamed"}</Text>
-                          <Text fz={13} c="var(--ink-2)" style={{ whiteSpace: "nowrap" }}>
-                            {addressTypeTitle(item.key_type)}
-                          </Text>
-                        </Box>
+                        <Text fw={560}>{item.name || "Unnamed"}</Text>
                       </Flex>
                     </Table.Td>
                     <Table.Td>
                       <MonoText value={item.address} copyLabel="Copy address" c="var(--ink-2)" />
+                      <Flex mt={4}>
+                        <Tag>{addressTypeTag(item.key_type)}</Tag>
+                      </Flex>
                     </Table.Td>
                     <Table.Td ta="right">
                       <Amount value={item.total_received} fw={620} />

@@ -97,11 +97,12 @@ export default function ContactTable() {
       </Table.Td>
       <Table.Td>
         <MonoText value={element.address} copyLabel="Copy address" c="var(--ink-2)" />
-      </Table.Td>
-      <Table.Td>
-        {addressTypes[element.address] && (
-          <Tag>{addressTypeTag(addressTypes[element.address])}</Tag>
-        )}
+        {/* Held open while the type is looked up, so the row keeps its height. */}
+        <Flex mt={4} mih={22}>
+          {addressTypes[element.address] && (
+            <Tag>{addressTypeTag(addressTypes[element.address])}</Tag>
+          )}
+        </Flex>
       </Table.Td>
       <Table.Td>
         <Flex direction={"row"} gap={4} align={"center"} justify="flex-end">
@@ -195,7 +196,6 @@ export default function ContactTable() {
                 <Table.Tr>
                   <Table.Th>Name</Table.Th>
                   <Table.Th>Address</Table.Th>
-                  <Table.Th>Type</Table.Th>
                   <Table.Th w={150} />
                 </Table.Tr>
               </Table.Thead>
