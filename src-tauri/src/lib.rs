@@ -77,6 +77,7 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         rpc::commands::add_watch_only_address,
         rpc::commands::known_watch_only_addresses,
         rpc::commands::remove_watch_only_address,
+        rpc::commands::rename_watch_only_address,
         os::clipboard::copy_secret,
         os::is_win11,
         os::os_info,

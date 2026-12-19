@@ -2,6 +2,7 @@ import ContactAvatar from "@/components/contact-avatar";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import MonoText from "@/components/mono-text";
+import NameButton from "@/components/name-button";
 import Tag from "@/components/tag";
 import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
@@ -92,7 +93,12 @@ export default function ContactTable() {
       <Table.Td>
         <Flex direction="row" align="center" gap={12}>
           <ContactAvatar name={element.aliasName} />
-          <Text fw={560}>{element.aliasName}</Text>
+          <NameButton
+            name={element.aliasName}
+            editLabel="edit contact"
+            wrap
+            onEdit={() => setEditingContact(element)}
+          />
         </Flex>
       </Table.Td>
       <Table.Td>

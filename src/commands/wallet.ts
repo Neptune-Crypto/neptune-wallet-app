@@ -118,6 +118,10 @@ export async function removeWatchOnlyAddress(id: number): Promise<void> {
   await invoke("remove_watch_only_address", { id });
 }
 
+export async function renameWatchOnlyAddress(id: number, name: string): Promise<void> {
+  await invoke("rename_watch_only_address", { id, name: name.trim() });
+}
+
 export interface AddressValidation {
   valid: boolean;
   keyType?: string;
