@@ -105,9 +105,8 @@ export interface AddressBalances {
   unattributed: AddressTotals;
 }
 
-// Watch-only address types the backend can import today. EC hybrid is scoped
-// but gated on serializable viewing-key support in neptune-wallet.
-export type WatchOnlyKeyType = "ViewingAddress" | "EcHybrid";
+// The names the backend's `WatchOnlyKey::parse` accepts.
+export type WatchOnlyKeyType = "ViewingAddress" | "EcHybrid" | "Generation";
 
 // Matches the Rust WatchOnlyAddressRecord struct
 export interface WatchOnlyAddressRecord {

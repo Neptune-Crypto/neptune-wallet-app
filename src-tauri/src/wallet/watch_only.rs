@@ -47,6 +47,8 @@ use neptune_primitives::network::Network;
 use neptune_primitives::timestamp::Timestamp;
 use neptune_wallet::address::elliptic_curve_hybrid::EcHybridAddress;
 use neptune_wallet::address::elliptic_curve_hybrid::EcHybridViewingKey;
+use neptune_wallet::address::generation_address::GenerationReceivingAddress;
+use neptune_wallet::address::generation_address::GenerationViewingKey;
 use neptune_wallet::address::viewing_address::ViewingAddress;
 use neptune_wallet::address::ReceivingAddress;
 use neptune_wallet::twenty_first::math::b_field_element::BFieldElement;
@@ -115,10 +117,13 @@ struct WatchOnlyReceipt {
 /// The parsed viewing key backing a watch-only address.
 ///
 /// `ViewingAddress` is imported as its plain `nview…` address (the address is
-/// itself the viewing key); EC hybrid is imported as the `nechvk…` viewing key.
+/// itself the viewing key); EC hybrid and generation as their `nechvk…` and
+/// `nolgavk…` viewing keys.
 enum WatchOnlyKey {
     Viewing(ViewingAddress),
     EcHybrid(EcHybridViewingKey),
+    // Boxed: far larger than the other keys.
+    Generation(Box<GenerationViewingKey>),
 }
 
 impl WatchOnlyKey {
@@ -139,6 +144,15 @@ impl WatchOnlyKey {
                     Err(e)
                 }
             },
+            "Generation" => match GenerationViewingKey::from_bech32m(text, network) {
+                Ok(vk) => Ok(Self::Generation(Box::new(vk))),
+                Err(e) => {
+                    if GenerationReceivingAddress::from_bech32m(text, network).is_ok() {
+                        bail!("This is a generation address, not its viewing key.");
+                    }
+                    Err(e)
+                }
+            },
             other => bail!("Unsupported watch-only address type: {other}"),
         }
     }
@@ -147,26 +161,27 @@ impl WatchOnlyKey {
         match self {
             Self::Viewing(_) => "ViewingAddress",
             Self::EcHybrid(_) => "EcHybrid",
+            Self::Generation(_) => "Generation",
         }
     }
 
-    /// The canonical serialization of the viewing key itself — what we persist
-    /// and dedupe on. For a viewing address this is the `nview…` address; for EC
-    /// hybrid it is the `nechvk…` viewing key (which carries the decryption key).
-    fn to_bech32m(&self, network: Network) -> String {
+    /// The viewing key as stored and deduplicated on: the `nview…` address for a
+    /// viewing address, else the `nechvk…` or `nolgavk…` viewing key.
+    fn to_bech32m(&self, network: Network) -> Result<String> {
         match self {
-            Self::Viewing(a) => a.to_bech32m(network),
-            Self::EcHybrid(vk) => vk.to_bech32m(network),
+            Self::Viewing(a) => Ok(a.to_bech32m(network)),
+            Self::EcHybrid(vk) => Ok(vk.to_bech32m(network)),
+            Self::Generation(vk) => vk.to_bech32m(network),
         }
     }
 
-    /// The recipient's actual receiving address (bech32m), for display. For a
-    /// viewing address this equals the imported string; for EC hybrid it is the
-    /// `nechm…` address derived from the viewing key — not the viewing key.
-    fn address_bech32m(&self, network: Network) -> String {
+    /// The receiving address, for display: the imported `nview…` address, or the
+    /// `nechm…` or `nolga…` address derived from the viewing key.
+    fn address_bech32m(&self, network: Network) -> Result<String> {
         match self {
-            Self::Viewing(a) => a.to_bech32m(network),
-            Self::EcHybrid(vk) => vk.to_address().to_bech32m(network),
+            Self::Viewing(a) => Ok(a.to_bech32m(network)),
+            Self::EcHybrid(vk) => Ok(vk.to_address().to_bech32m(network)),
+            Self::Generation(vk) => vk.to_address().to_bech32m(network),
         }
     }
 
@@ -175,6 +190,7 @@ impl WatchOnlyKey {
         match self {
             Self::Viewing(a) => a.receiver_id(),
             Self::EcHybrid(vk) => vk.to_address().receiver_id(),
+            Self::Generation(vk) => vk.receiver_identifier(),
         }
     }
 
@@ -184,6 +200,7 @@ impl WatchOnlyKey {
         match self {
             Self::Viewing(a) => a.receiver_postimage(),
             Self::EcHybrid(vk) => vk.to_address().receiver_postimage(),
+            Self::Generation(vk) => vk.to_address().receiver_postimage(),
         }
     }
 
@@ -191,6 +208,7 @@ impl WatchOnlyKey {
         match self {
             Self::Viewing(a) => a.decrypt(ciphertext),
             Self::EcHybrid(vk) => vk.decrypt(ciphertext),
+            Self::Generation(vk) => vk.decrypt(ciphertext),
         }
     }
 
@@ -202,6 +220,7 @@ impl WatchOnlyKey {
         match self {
             Self::Viewing(a) => ReceivingAddress::from(*a).into(),
             Self::EcHybrid(vk) => ReceivingAddress::from(vk.to_address()).into(),
+            Self::Generation(vk) => ReceivingAddress::from(vk.to_address()).into(),
         }
     }
 
@@ -364,8 +383,8 @@ impl super::WalletState {
         // the actual receiving address shown to the user (the are the same for
         // viewing addresses where the address is also the viewing key. For all
         // other types they differ).
-        let canonical = key.to_bech32m(self.network);
-        let address = key.address_bech32m(self.network);
+        let canonical = key.to_bech32m(self.network)?;
+        let address = key.address_bech32m(self.network)?;
 
         // Validate the preimage (if any) and store it in canonical hex.
         let preimage_hex = preimage_hex
@@ -448,13 +467,11 @@ impl super::WalletState {
             let id: i64 = row.get("id");
             let key_type: String = row.get("key_type");
             let viewing_key: String = row.get("viewing_key");
-            // Show the actual receiving address, not the stored viewing key
-            // Fall back to the stored string if the key somehow no longer
-            // parses.
-            let address = match WatchOnlyKey::parse(&key_type, &viewing_key, self.network) {
-                Ok(key) => key.address_bech32m(self.network),
-                Err(_) => viewing_key,
-            };
+            // Show the actual receiving address, not the stored viewing key.
+            // Fall back to the stored string if that fails.
+            let address = WatchOnlyKey::parse(&key_type, &viewing_key, self.network)
+                .and_then(|key| key.address_bech32m(self.network))
+                .unwrap_or(viewing_key);
             let tracks_balance = row.get::<Option<String>, _>("receiver_preimage").is_some();
             let total = self.watch_only_total(id).await?;
 
@@ -859,6 +876,81 @@ mod tests {
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].key_type, "EcHybrid");
         assert_eq!(listed[0].address, address);
+    }
+
+    #[tokio::test]
+    async fn generation_viewing_key_import_roundtrips() {
+        let wallet = test_devnet_wallet().await;
+        let viewing_key = WalletEntropy::devnet_wallet()
+            .nth_generation_spending_key(0)
+            .viewing_key();
+        let encoded = viewing_key.to_bech32m(wallet.network).unwrap();
+        let address = viewing_key.to_address().to_bech32m(wallet.network).unwrap();
+
+        assert!(WatchOnlyKey::parse("Generation", &encoded, wallet.network).is_ok());
+        assert!(WatchOnlyKey::parse("Generation", &encoded, Network::Testnet(0)).is_err());
+
+        let Err(error) = WatchOnlyKey::parse("Generation", &address, wallet.network) else {
+            panic!("a generation address must not parse as a viewing key");
+        };
+        assert!(error.to_string().contains("not its viewing key"));
+
+        let record = wallet
+            .add_watch_only("Generation", &encoded, None, "miner".to_string())
+            .await
+            .unwrap();
+        assert_eq!(record.key_type, "Generation");
+        assert_eq!(record.address, address);
+
+        let listed = wallet.known_watch_only().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].key_type, "Generation");
+        assert_eq!(listed[0].address, address);
+    }
+
+    /// In the real blocks 38260 to 38289 the devnet wallet's generation key 1
+    /// receives 0.75 and spends it, and key 2 receives 0.5.
+    #[tokio::test]
+    async fn generation_viewing_key_follows_real_blocks() {
+        let wallet = test_devnet_wallet().await;
+        let key = |index| WalletEntropy::devnet_wallet().nth_generation_spending_key(index);
+        let viewing_key = |index| key(index).viewing_key().to_bech32m(wallet.network).unwrap();
+
+        let preimage = key(1).receiver_preimage().to_hex();
+        let with_balance = wallet
+            .add_watch_only(
+                "Generation",
+                &viewing_key(1),
+                Some(preimage),
+                "one".to_string(),
+            )
+            .await
+            .unwrap();
+        let received_only = wallet
+            .add_watch_only("Generation", &viewing_key(2), None, "two".to_string())
+            .await
+            .unwrap();
+
+        for height in 38260..38290 {
+            let block = wallet_block_from_test_data(height).unwrap();
+            wallet.update_new_tip(&block).await.unwrap();
+        }
+
+        let lossless = |coins| {
+            NativeCurrencyAmount::coins_from_str(coins)
+                .unwrap()
+                .display_lossless()
+        };
+        let listed = wallet.known_watch_only().await.unwrap();
+        let record = |id| listed.iter().find(|r| r.id == id).unwrap();
+
+        let one = record(with_balance.id);
+        assert_eq!(one.total_received, lossless("0.75"));
+        assert_eq!(one.balance, Some(lossless("0")));
+
+        let two = record(received_only.id);
+        assert_eq!(two.total_received, lossless("0.5"));
+        assert_eq!(two.balance, None);
     }
 
     #[tokio::test]
@@ -1407,6 +1499,54 @@ mod tests {
                 Digest::default(),
             )
             .is_empty());
+    }
+
+    #[test]
+    fn scan_block_catches_guesser_reward_for_generation() {
+        let network = Network::Main;
+        let spending_key =
+            |index| WalletEntropy::devnet_wallet().nth_generation_spending_key(index);
+        let encoded = spending_key(0).viewing_key().to_bech32m(network).unwrap();
+        let key = WatchOnlyKey::parse("Generation", &encoded, network).unwrap();
+
+        // Built from the spending key, so the test does not rest on
+        // `guesser_receiver_data`.
+        let guesser_data = |index| GuesserReceiverData {
+            receiver_digest: spending_key(index).receiver_preimage().hash(),
+            lock_script_hash: spending_key(index).lock_script_hash(),
+        };
+        let guessed_by_us = guesser_data(0);
+        let block_hash = Digest::default();
+
+        let amount = NativeCurrencyAmount::from_nau(700);
+        let guesser_utxos = vec![Utxo::new_native_currency(
+            guessed_by_us.lock_script_hash,
+            amount,
+        )];
+        let addition_records = vec![UtxoTriple {
+            utxo: guesser_utxos[0].clone(),
+            sender_randomness: block_hash,
+            receiver_digest: guessed_by_us.receiver_digest,
+        }
+        .addition_record()];
+        let scan = |guesser: &GuesserReceiverData| {
+            key.scan_block(
+                &[],
+                &addition_records,
+                0,
+                guesser,
+                &guesser_utxos,
+                block_hash,
+                &[],
+                Digest::default(),
+            )
+        };
+
+        let receipts = scan(&guessed_by_us);
+        assert_eq!(receipts.len(), 1);
+        assert_eq!(receipts[0].amount, amount);
+
+        assert!(scan(&guesser_data(1)).is_empty());
     }
 
     #[test]
