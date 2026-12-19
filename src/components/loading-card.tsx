@@ -15,7 +15,7 @@ export function AppMark({ size = 72 }: { size?: number }) {
         background: "linear-gradient(135deg, #3e46ca, #1d2a90)",
       }}
     >
-      <Image src="/neptune-logo.svg" w={size * 0.72} h={size * 0.72} fit="contain" />
+      <Image src="/neptune-logo.svg" alt="" w={size * 0.72} h={size * 0.72} fit="contain" />
     </Flex>
   );
 }

@@ -1,66 +1,92 @@
-import { AppMark } from "@/components/loading-card";
-import { Button, Card, Center, Flex, Group, Text } from "@mantine/core";
-import { useState } from "react";
+import { NETWORKS } from "@/constant";
+import { useSettingActionData } from "@/store/settings/hooks";
+import { Button, Stack, Text } from "@mantine/core";
+import { IconCode, IconDownload, IconEyeOff, IconPlus, IconShieldLock } from "@tabler/icons-react";
+import { getVersion } from "@tauri-apps/api/app";
+import { useEffect, useState } from "react";
 import CreatePage from "../create";
 import ImportPage from "../import";
+import classes from "./onboarding.module.css";
 
 export default function HomeScreen() {
   const [activityPage, setActivePage] = useState("");
+  const [version, setVersion] = useState("");
+  const { network } = useSettingActionData();
+  const networkName = NETWORKS.find((item) => item.value === network)?.label ?? network;
+
+  useEffect(() => {
+    getVersion()
+      .then(setVersion)
+      .catch(() => {});
+  }, []);
+
   function onBackFunction() {
     setActivePage("");
   }
+
+  if (activityPage === "create") {
+    return <CreatePage onBack={onBackFunction} />;
+  }
+  if (activityPage === "import") {
+    return <ImportPage onBack={onBackFunction} />;
+  }
   return (
-    <Center w={"100%"} h={"100vh"}>
-      {activityPage === "create" && <CreatePage onBack={onBackFunction} />}
-      {activityPage === "import" && <ImportPage onBack={onBackFunction} />}
-      {activityPage === "" && (
-        <Card shadow="sm" radius="md" withBorder w={500} h={400}>
-          <Group justify="center" mb="xs">
-            <Text fz="lg" fw={"800"}>
-              Neptune Wallet
-            </Text>
-          </Group>
-          {/* The N app mark matches the OS icon; drag-region kept so the window
-              stays draggable from here. */}
-          <Flex justify={"center"} align={"center"} data-tauri-drag-region py={16}>
-            <AppMark size={96} />
-          </Flex>
-          <Flex
-            direction="column"
-            w={"100%"}
-            gap={16}
-            justify={"center"}
-            align={"center"}
-            style={{
-              position: "absolute",
-              bottom: 16,
-              left: 0,
-              width: "100%",
-            }}
-          >
+    <main className={classes.screen}>
+      <div className={classes.brandPane} data-tauri-drag-region>
+        <div className={classes.brandName}>
+          <img src="/neptune-logo.svg" width={44} height={44} alt="" />
+          Neptune Cash
+        </div>
+        <div>
+          <h2>Private money that stays yours.</h2>
+          <p>Your keys are made and kept on this computer. Nothing to sign up for.</p>
+        </div>
+        <div className={classes.points}>
+          <div>
+            <IconShieldLock size={18} />
+            Keys never leave this computer
+          </div>
+          <div>
+            <IconEyeOff size={18} />
+            Amounts and addresses stay private
+          </div>
+          <div>
+            <IconCode size={18} />
+            Open source
+          </div>
+        </div>
+      </div>
+      <div className={classes.formPane}>
+        <div className={classes.inner}>
+          <h1>Welcome to Neptune Wallet</h1>
+          <p className={classes.lead}>
+            The wallet for Neptune Cash (NPT). Create a new wallet, or restore one from its seed
+            phrase.
+          </p>
+          <Stack gap={12}>
             <Button
-              variant="light"
-              color="blue"
-              fullWidth
-              w={"60%"}
-              radius={"md"}
+              size="lg"
+              fz={15}
+              leftSection={<IconPlus size={18} />}
               onClick={() => setActivePage("create")}
             >
-              Create a new account
+              Create a new wallet
             </Button>
             <Button
+              size="lg"
+              fz={15}
               variant="default"
-              color="blue"
-              fullWidth
-              w={"60%"}
-              radius={"md"}
+              leftSection={<IconDownload size={18} />}
               onClick={() => setActivePage("import")}
             >
-              Import an existing account
+              Restore from a seed phrase
             </Button>
-          </Flex>
-        </Card>
-      )}
-    </Center>
+          </Stack>
+          <Text fz={13} c="var(--ink-3)" mt={26}>
+            {[networkName, version && `version ${version}`].filter(Boolean).join(" · ")}
+          </Text>
+        </div>
+      </div>
+    </main>
   );
 }

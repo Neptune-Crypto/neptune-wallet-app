@@ -176,6 +176,21 @@ impl SyncState {
                 }
             };
         }
+
+        // A scan stopped short of the tip would leave the accounts list with
+        // an old balance, or none, for this account.
+        if let Err(e) = self.store_balance().await {
+            warn!("Could not store the account balance at cancel: {e:?}");
+        }
+    }
+
+    /// Stores the account's total, the figure the accounts list shows.
+    async fn store_balance(&self) -> Result<()> {
+        let (_available, _pending, total) = self.wallet.get_all_balance().await?;
+        let config = crate::service::get_state::<Arc<Config>>();
+        config
+            .update_wallet_balance(self.wallet.id, total.display_lossless())
+            .await
     }
 
     async fn sync_inner(&self) -> Result<()> {
@@ -281,11 +296,7 @@ impl SyncState {
                     // pending transactions) for display in the accounts list;
                     // spendability uses live UTXO queries, not this cached column, so
                     // persisting the total here is safe (no schema change).
-                    let (_available, _pending, total) = self.wallet.get_all_balance().await?;
-                    let config = crate::service::get_state::<Arc<Config>>();
-                    config
-                        .update_wallet_balance(self.wallet.id, total.display_lossless())
-                        .await?;
+                    self.store_balance().await?;
                 }
                 if self.updated_to_tip.load(Ordering::Relaxed) == 0 {
                     info!("updated to tip, waiting for new block {}", current_height);

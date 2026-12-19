@@ -1,6 +1,6 @@
 import { useUpdate } from "@/components/update/update-context";
 import { Box, Collapse, Group, Indicator, Text, UnstyledButton } from "@mantine/core";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import classes from "./index.module.css";
 
@@ -12,6 +12,7 @@ interface LinksGroupProps {
   initiallyOpened?: boolean;
   links?: { label: string; link: string; icon?: React.FC<any> }[];
   changeActive: (active: string) => void;
+  rightSection?: ReactNode;
 }
 
 export function LinksGroup({
@@ -22,6 +23,7 @@ export function LinksGroup({
   links,
   active,
   changeActive: changeActive,
+  rightSection,
 }: LinksGroupProps) {
   const hasLinks = Array.isArray(links) && links.length > 0;
   const [opened, setOpened] = useState(initiallyOpened || false);
@@ -76,7 +78,7 @@ export function LinksGroup({
         onClick={onClickLink}
         data-active={href === active || undefined}
       >
-        <Group justify="space-between" gap={0}>
+        <Group justify="space-between" gap={0} wrap="nowrap">
           <Box style={{ display: "flex", alignItems: "center" }}>
             <Icon size={18} />
             <Indicator
@@ -94,6 +96,7 @@ export function LinksGroup({
               </Box>
             </Indicator>
           </Box>
+          {rightSection}
         </Group>
       </UnstyledButton>
       {hasLinks ? <Collapse in={opened}>{items}</Collapse> : null}

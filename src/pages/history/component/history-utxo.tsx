@@ -1,43 +1,31 @@
+import Amount from "@/components/amount";
 import { HistoryUtxo } from "@/store/types";
-import { amount_to_positive_fixed } from "@/utils/math-util";
-import { NumberFormatter, Table, Text } from "@mantine/core";
+import { Box, Text } from "@mantine/core";
 
-export default function HistoryUtxoCard({ datas }: { datas: HistoryUtxo[] }) {
-  const rows = datas.map((item, index) => (
-    <Table.Tr key={index}>
-      <Table.Td>
-        <Text>
-          <NumberFormatter value={item.id} thousandSeparator />
-        </Text>
-      </Table.Td>
-      <Table.Td>
-        <Text
-          fw={600}
-          c={Number(item.amount) > 0 ? "var(--color-positive)" : "var(--color-negative)"}
-        >
-          {Number(item.amount) > 0 ? "+ " : "- "}{" "}
-          <NumberFormatter value={amount_to_positive_fixed(item.amount)} thousandSeparator />
-        </Text>
-      </Table.Td>
-    </Table.Tr>
-  ));
-
+/**
+ * The wallet's coins this transaction moved: those it spent, and those it
+ * received or got back as change.
+ */
+export default function HistoryUtxoCard({
+  datas,
+  incoming,
+}: {
+  datas: HistoryUtxo[];
+  incoming: boolean;
+}) {
   return (
-    <Table
-      striped
-      highlightOnHover
-      stickyHeaderOffset={0}
-      stickyHeader
-      verticalSpacing={"sm"}
-      tabularNums
-    >
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>ID</Table.Th>
-          <Table.Th>Amount</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>{rows}</Table.Tbody>
-    </Table>
+    <Box>
+      {datas.map((item, index) => {
+        const added = Number(item.amount) > 0;
+        return (
+          <div className="kv" key={index}>
+            <Text c="var(--ink-2)">
+              {added ? (incoming ? "Received" : "Back as change") : "Spent"}
+            </Text>
+            <Amount value={item.amount} signed unit incoming={added} />
+          </div>
+        );
+      })}
+    </Box>
   );
 }

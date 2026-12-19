@@ -4,22 +4,25 @@ import {
   knownAddresses,
   setAddressLabel,
 } from "@/commands/wallet";
-import AccountContextLabel from "@/components/account-context-label";
+import Amount from "@/components/amount";
 import CopyedIcon from "@/components/copyed-icon";
+import DialogFooter from "@/components/dialog-footer";
+import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import MonoText from "@/components/mono-text";
+import Tag from "@/components/tag";
 import { useSyncedBlock } from "@/store/sync/hooks";
-import { useCurrentWalledId, useWallets } from "@/store/wallet/hooks";
+import { useCurrentWalledId } from "@/store/wallet/hooks";
+import { addressNumber } from "@/utils/address-name";
 import {
   AddressRow,
   NO_BALANCES,
-  formatNpt,
-  groupThousands,
   mergeAddressRows,
   neverReceived,
   settleAddressFetch,
 } from "@/utils/address-rows";
 import { AddressBalances, AddressRecord, NeptuneKeyType } from "@/utils/api/types";
+import { formatDay, formatExact } from "@/utils/format";
 import { notify } from "@/utils/notify";
 import {
   ActionIcon,
@@ -40,30 +43,70 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconCheck, IconCopy, IconPlus, IconQrcode } from "@tabler/icons-react";
-import { format } from "date-fns";
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconCopy,
+  IconPencil,
+  IconPlus,
+  IconQrcode,
+  IconShieldCheck,
+} from "@tabler/icons-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const generation_tab = "generation";
 const viewing_tab = "viewing";
 const ec_hybrid_tab = "echybrid";
 const uri_scheme_prefix = "NPT";
 
-// Shown instead of numbers for addresses that never received anything.
-const no_value = (
-  <Text span size="sm" c="dimmed">
-    —
+const unused = (
+  <Text span fz={13} c="var(--ink-3)">
+    Unused
   </Text>
 );
+
+// A label edits on click, its pencil saying so; "Add label" when there is none.
+// The tooltip shows a label in full when its column cuts it short.
+function LabelButton({ label, onEdit }: { label?: string | null; onEdit: () => void }) {
+  const [cut, setCut] = useState(false);
+  const measure = (event: SyntheticEvent<HTMLElement>) => {
+    const text = event.currentTarget.firstElementChild;
+    setCut(!!text && text.scrollWidth > text.clientWidth);
+  };
+  return (
+    <Tooltip
+      label={label}
+      disabled={!label || !cut}
+      position="top-start"
+      events={{ hover: true, focus: true, touch: false }}
+    >
+      <UnstyledButton
+        className="label-edit"
+        aria-label={label ? `${label}, edit label` : undefined}
+        onClick={onEdit}
+        onMouseEnter={measure}
+        onFocus={measure}
+      >
+        <Text
+          fw={560}
+          fz={label ? undefined : 13}
+          c={label ? undefined : "var(--accent)"}
+          truncate="end"
+        >
+          {label || "Add label"}
+        </Text>
+        {label && <IconPencil size={14} aria-hidden />}
+      </UnstyledButton>
+    </Tooltip>
+  );
+}
 
 export default function AddressesPage() {
   const [activeTab, setActiveTab] = useState<string | null>(generation_tab);
   // Refetch when the active account changes (e.g. via the sidebar switcher):
   // addresses are account-scoped, so a switch must not show the old account's list.
   const currentWalletID = useCurrentWalledId();
-  const wallets = useWallets();
-  const activeAccountName = wallets.find((w) => w.id === currentWalletID)?.name;
   // Read when a response arrives: results requested for another account are dropped.
   const walletIdRef = useRef(currentWalletID);
   walletIdRef.current = currentWalletID;
@@ -80,6 +123,7 @@ export default function AddressesPage() {
   // State for managing the QR modal
   const [qrModalOpened, { open: openQrModal, close: closeQrModal }] = useDisclosure(false);
   const [selectedAddress, setSelectedAddress] = useState("");
+  const [qrTitle, setQrTitle] = useState("");
 
   // State for the label editor
   const [labelModalOpened, { open: openLabelModal, close: closeLabelModal }] = useDisclosure(false);
@@ -93,14 +137,22 @@ export default function AddressesPage() {
     [viewing_tab]: "New viewing address",
   };
 
-  const ADDRESS_DESCRIPTIONS: Record<string, string> = {
-    [generation_tab]:
-      "The most private option and a good default for everyday use. It is safe to reuse without harming your on-chain privacy, though publicly posting the same address under different names can still connect those identities.",
-    [ec_hybrid_tab]:
-      "A shorter, more compact address that is easier to share. Give each one to a single person only: if reused more widely, a future quantum attacker could reveal (but never spend) the funds sent to it.",
-    [viewing_tab]:
-      "A view-only address, best given to a single person. Anyone holding it can see every payment the address has ever received — which is useful for auditing — but can never move or spend any of those funds.",
+  // When to use each type, and what sharing it exposes. Every payment carries a
+  // fixed identifier of its address, so payments to one address can be linked.
+  const ADDRESS_GUIDES: Record<string, { text: string; caution?: boolean }> = {
+    [generation_tab]: {
+      text: "Use for most payments: quantum-safe, but long. For the most privacy, give each payer their own address.",
+    },
+    [ec_hybrid_tab]: {
+      caution: true,
+      text: "Short and easy to share. Give each one to a single payer: with a future quantum computer, anyone who has it could see the payments it receives, though never spend them.",
+    },
+    [viewing_tab]: {
+      caution: true,
+      text: "For someone who should see what this address receives, such as an auditor. Anyone who has it can see every payment it receives, though never spend them.",
+    },
   };
+  const guide = ADDRESS_GUIDES[activeTab || generation_tab];
 
   // Fine print for the QR modal: each key type's sharing consequence, worded
   // for the person about to hand the address out. The tab description says
@@ -215,10 +267,22 @@ export default function AddressesPage() {
     refreshBalances();
   }, [syncedBlock, refreshBalances]);
 
+  // Oldest first: address 0, the main one, leads and every row keeps its place.
   const rows: AddressRow[] = useMemo(
-    () => mergeAddressRows(addresses, balances, keyTypeFromTab(activeTab)),
+    () =>
+      mergeAddressRows(addresses, balances, keyTypeFromTab(activeTab)).sort(
+        (a, b) => a.key_index - b.key_index
+      ),
     [addresses, balances, activeTab]
   );
+
+  // A new address joins the end of the list, which may be out of sight, so
+  // its row is scrolled into view and tinted for a moment.
+  const [freshIndex, setFreshIndex] = useState<number | null>(null);
+  const showFreshRow = useCallback((row: HTMLTableRowElement | null) => {
+    row?.scrollIntoView({ block: "nearest" });
+  }, []);
+  useEffect(() => setFreshIndex(null), [activeTab, currentWalletID]);
 
   const editLabel = (item: AddressRow) => {
     setLabelKeyIndex(item.key_index);
@@ -251,8 +315,9 @@ export default function AddressesPage() {
 
       // Append the new address to the existing list without needing a full refetch
       setAddresses((prev) => [...prev, newAddress]);
+      setFreshIndex(newAddress.key_index);
     } catch (error) {
-      console.error("Failed to generate new address:", error);
+      notify.error(error, "Please try again.", "Couldn't create address");
     } finally {
       setIsGenerating(false);
     }
@@ -272,16 +337,20 @@ export default function AddressesPage() {
 
   const qr_button = (item: AddressRecord) => {
     return (
-      <Tooltip label="Show QR code" withArrow position="top">
+      <Tooltip label="Show QR code" position="top">
         <ActionIcon
-          color="blue"
-          variant="subtle"
+          size={22}
+          aria-label="Show QR code"
           onClick={() => {
             setSelectedAddress(item.address);
+            const number = addressNumber(keyTypeFromTab(activeTab), item.key_index);
+            setQrTitle(
+              item.label ? `${item.label}, ${number}` : number[0].toUpperCase() + number.slice(1)
+            );
             openQrModal();
           }}
         >
-          <IconQrcode size={14} />
+          <IconQrcode size={16} />
         </ActionIcon>
       </Tooltip>
     );
@@ -292,10 +361,7 @@ export default function AddressesPage() {
     <CopyButton value={selectedAddress} timeout={2000}>
       {({ copied, copy }) => (
         <Button
-          size="xs"
-          variant="light"
-          color={copied ? "teal" : "blue"}
-          leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+          leftSection={copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
           onClick={copy}
         >
           {copied ? "Copied" : "Copy address"}
@@ -308,13 +374,11 @@ export default function AddressesPage() {
     <Modal
       opened={qrModalOpened}
       onClose={closeQrModal}
-      title="Receive funds"
-      centered
+      title={qrTitle}
       size="auto"
       // Mantine's default vertical clearance caps the modal height just below
       // what the code needs in the fixed app window, forcing a scrollbar.
       yOffset={8}
-      overlayProps={{ backgroundOpacity: 0.5, blur: 4 }}
     >
       <Box
         style={{
@@ -326,7 +390,7 @@ export default function AddressesPage() {
       >
         {selectedAddress && qrTooLong && (
           <>
-            <Text size="sm" c="dimmed" maw={360} ta="center">
+            <Text c="var(--ink-2)" maw={360} ta="center">
               This address is too long to fit in a QR code. Copy it instead, or share an EC hybrid
               address.
             </Text>
@@ -350,9 +414,7 @@ export default function AddressesPage() {
             />
             <Flex direction="column" gap="md" maw={240}>
               <Box>
-                <Text size="sm" fw={500}>
-                  Address
-                </Text>
+                <Text fw={620}>Address</Text>
                 <Box mt={4}>
                   {/* Full text for the short types; a head/tail abbreviation
                       for generation, whose full text would dwarf the column.
@@ -364,14 +426,13 @@ export default function AddressesPage() {
                     chars={12}
                     copy={false}
                     full={!qrDense}
-                    size="xs"
-                    c="dimmed"
+                    c="var(--ink-2)"
                   />
                 </Box>
               </Box>
               {copy_button}
               {qrFootnote && (
-                <Text size="xs" c="dimmed">
+                <Text fz={13} c="var(--ink-2)">
                   {qrFootnote}
                 </Text>
               )}
@@ -386,8 +447,11 @@ export default function AddressesPage() {
     <Modal
       opened={labelModalOpened}
       onClose={closeLabelModal}
-      title={`Label for address #${labelKeyIndex ?? ""}`}
-      centered
+      title={
+        activeTab && labelKeyIndex !== null
+          ? `Label for ${addressNumber(keyTypeFromTab(activeTab), labelKeyIndex)}`
+          : "Label"
+      }
     >
       <TextInput
         label="Label"
@@ -400,30 +464,32 @@ export default function AddressesPage() {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSaveLabel();
         }}
       />
-      <Group justify="flex-end" mt="md">
+      <DialogFooter>
         <Button variant="default" onClick={closeLabelModal}>
           Cancel
         </Button>
         <Button onClick={handleSaveLabel} loading={isSavingLabel}>
           Save
         </Button>
-      </Group>
+      </DialogFooter>
     </Modal>
   );
 
   return (
-    <WithTitlePageHeader title="Receive addresses">
+    <WithTitlePageHeader
+      title="Receive"
+      buttons={
+        <Button
+          leftSection={<IconPlus size={16} />}
+          onClick={handleGenerate}
+          loading={isGenerating}
+        >
+          {activeTab ? BUTTON_LABELS[activeTab] : "New address"}
+        </Button>
+      }
+    >
       {qr_modal}
       {label_modal}
-
-      {/* First element under the header on every page, so the "which account?"
-          glance always lands in the same spot (matches Wallet and Send). It sits
-          above the tabs because the account applies to all of them. */}
-      <Box mb="sm">
-        {/* Action-role label, mirroring the Send page's "Sending from": funds
-            received via the addresses below land in this account. */}
-        <AccountContextLabel label="Receiving to" name={activeAccountName} />
-      </Box>
 
       <Tabs
         value={activeTab}
@@ -441,148 +507,118 @@ export default function AddressesPage() {
         style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
       >
         <Tabs.List mb="md">
-          <Tabs.Tab value="generation">Generation</Tabs.Tab>
+          <Tabs.Tab value="generation" rightSection={<Tag tone="accent">Recommended</Tag>}>
+            Generation
+          </Tabs.Tab>
           <Tabs.Tab value="echybrid">EC hybrid</Tabs.Tab>
           <Tabs.Tab value="viewing">Viewing</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value={activeTab || generation_tab} className="page-tab-panel">
-          <Flex direction="column" align="flex-start" mb="sm" gap="lg">
-            <Text c="dimmed" size="sm">
-              {activeTab ? ADDRESS_DESCRIPTIONS[activeTab] : ""}
-            </Text>
-            <Button
-              variant="light"
-              size="xs"
-              leftSection={<IconPlus size={14} />}
-              onClick={handleGenerate}
-              loading={isGenerating}
-            >
-              {activeTab ? BUTTON_LABELS[activeTab] : "Generate new address"}
-            </Button>
-          </Flex>
+          <div
+            className="note"
+            data-tone={guide.caution ? "warning" : undefined}
+            style={{ maxWidth: 720, marginBottom: 16 }}
+          >
+            {guide.caution ? <IconAlertTriangle size={18} /> : <IconShieldCheck size={18} />}
+            <span>{guide.text}</span>
+          </div>
 
           {isLoading && addresses.length === 0 && !hasLoadedOnce.current ? (
             <Center p="xl">
-              <Loader color="blue" />
+              <Loader />
             </Center>
           ) : isLoading && addresses.length === 0 ? (
             // Switching tabs: hold a stable empty area (no spinner, no message)
             // until the new tab's addresses arrive.
-            <ScrollArea
-              style={{ flex: 1, minHeight: 0 }}
-              type="auto"
-              scrollbarSize={8}
-              offsetScrollbars
-            />
+            <Box style={{ flex: 1, minHeight: 0 }} />
           ) : addresses.length === 0 ? (
-            <Box p="md" ta="center" c="dimmed">
-              No addresses found.
-            </Box>
+            <div className="panel">
+              <EmptyTable message="No addresses yet" />
+            </div>
           ) : (
-            <ScrollArea
-              style={{ flex: 1, minHeight: 0 }}
+            <ScrollArea.Autosize
+              className="panel panel-clip"
+              mah="100%"
               type="auto"
               scrollbarSize={8}
-              offsetScrollbars
             >
               <Table
-                verticalSpacing="sm"
-                striped
-                highlightOnHover
+                stickyHeader
                 layout="fixed"
                 w="100%"
                 // Fits the smallest window without scrolling sideways.
                 miw={560}
-                horizontalSpacing={8}
-                styles={{ td: { verticalAlign: "top" }, th: { whiteSpace: "nowrap" } }}
+                styles={{ th: { whiteSpace: "nowrap" } }}
               >
-                <Table.Thead
-                  style={{
-                    position: "sticky",
-                    top: 0,
-                    backgroundColor: "var(--mantine-color-body)",
-                    zIndex: 1,
-                  }}
-                >
+                <Table.Thead>
                   <Table.Tr>
-                    <Table.Th w={45}>#</Table.Th>
+                    {/* Narrower in small windows, leaving the labels room. */}
+                    <Table.Th w={{ base: 36, md: 52 }}>#</Table.Th>
                     <Table.Th>Address</Table.Th>
-                    <Table.Th w={120} ta="right">
-                      Total received
+                    <Table.Th w={{ base: 124, md: 140 }} ta="right">
+                      Received (NPT)
                     </Table.Th>
-                    <Table.Th w={115} ta="right">
+                    <Table.Th w={138} ta="right">
                       Last received
                     </Table.Th>
-                    <Table.Th w={70} ta="right">
-                      Actions
-                    </Table.Th>
+                    <Table.Th w={84} />
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
-                  {[...rows]
-                    .sort((a, b) => b.key_index - a.key_index)
-                    .map((item) => (
-                      <Table.Tr key={item.key_index}>
-                        <Table.Td>{item.key_index}</Table.Td>
-                        <Table.Td>
-                          {/* The label edits on click; "Add label" when there is none. */}
-                          <Tooltip
-                            label={item.label}
-                            disabled={!item.label}
-                            withArrow
-                            position="top-start"
-                          >
-                            <UnstyledButton
-                              onClick={() => editLabel(item)}
-                              maw="100%"
-                              display="block"
-                            >
-                              <Text size="sm" c="blue" truncate="end">
-                                {item.label || "Add label"}
-                              </Text>
-                            </UnstyledButton>
-                          </Tooltip>
-                          {/* Abbreviated on every tab; the QR and copy actions
-                              carry the full address, hence copy={false}. */}
-                          <MonoText
-                            value={item.address}
-                            chars={9}
-                            copy={false}
-                            size="sm"
-                            c="dimmed"
-                          />
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          {neverReceived(item) ? no_value : formatNpt(item.received)}
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          {item.last_received_height === null ? (
-                            no_value
-                          ) : (
-                            <>
-                              {item.last_received_timestamp !== null && (
-                                <Text size="sm">
-                                  {format(item.last_received_timestamp, "yyyy-MM-dd")}
-                                </Text>
-                              )}
-                              <Text size="sm" c="dimmed">
-                                Block {groupThousands(item.last_received_height)}
-                              </Text>
-                            </>
+                  {rows.map((item) => (
+                    <Table.Tr
+                      key={item.key_index}
+                      ref={item.key_index === freshIndex ? showFreshRow : undefined}
+                      className={item.key_index === freshIndex ? "row-fresh" : undefined}
+                      onAnimationEnd={(event) => {
+                        if (event.target === event.currentTarget) setFreshIndex(null);
+                      }}
+                    >
+                      <Table.Td>{item.key_index}</Table.Td>
+                      <Table.Td>
+                        <Flex align="center" gap={8}>
+                          <LabelButton label={item.label} onEdit={() => editLabel(item)} />
+                          {item.key_index === 0 && rows.length > 1 && (
+                            <span className="wide-only" style={{ flex: "none", marginBlock: -1 }}>
+                              <Tag>Main</Tag>
+                            </span>
                           )}
-                        </Table.Td>
-                        <Table.Td>
-                          <Group gap="xs" justify="flex-end" wrap="nowrap">
-                            {qr_button(item)}
-                            <CopyedIcon size={16} value={item.address} />
-                          </Group>
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
+                        </Flex>
+                        {/* Abbreviated on every tab; the QR and copy actions
+                            carry the full address, hence copy={false}. */}
+                        <MonoText value={item.address} copy={false} c="var(--ink-2)" />
+                      </Table.Td>
+                      <Table.Td ta="right">
+                        {neverReceived(item) ? unused : <Amount value={item.received} fw={620} />}
+                      </Table.Td>
+                      <Table.Td ta="right">
+                        {item.last_received_height !== null && (
+                          <>
+                            {item.last_received_timestamp !== null && (
+                              <Tooltip label={formatExact(item.last_received_timestamp)}>
+                                <Text style={{ whiteSpace: "nowrap" }}>
+                                  {formatDay(item.last_received_timestamp)}
+                                </Text>
+                              </Tooltip>
+                            )}
+                            <Text fz={13} c="var(--ink-2)">
+                              Block {item.last_received_height.toLocaleString("en-US")}
+                            </Text>
+                          </>
+                        )}
+                      </Table.Td>
+                      <Table.Td>
+                        <Group gap={4} justify="flex-end" wrap="nowrap">
+                          {qr_button(item)}
+                          <CopyedIcon size={16} value={item.address} tooltipLable="Copy address" />
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
                 </Table.Tbody>
               </Table>
-            </ScrollArea>
+            </ScrollArea.Autosize>
           )}
         </Tabs.Panel>
       </Tabs>

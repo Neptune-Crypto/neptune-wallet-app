@@ -124,7 +124,7 @@ impl super::WalletState {
         // Counted in characters, not bytes, so non-ASCII labels get the same
         // length as ASCII ones.
         if label.chars().count() > 64 {
-            bail!("Label must be at most 64 characters");
+            bail!("Label must be at most 64 characters.");
         }
         sqlx::query(
             "INSERT INTO address_labels (key_type, key_index, label) VALUES (?, ?, ?) \
@@ -136,6 +136,19 @@ impl super::WalletState {
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+
+    pub(crate) async fn address_labels(&self) -> Result<HashMap<(KeyType, u64), String>> {
+        let rows: Vec<(String, i64, String)> =
+            sqlx::query_as("SELECT key_type, key_index, label FROM address_labels")
+                .fetch_all(&self.pool)
+                .await?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(key_type, key_index, label)| {
+                Some(((key_type.parse().ok()?, key_index.try_into().ok()?), label))
+            })
+            .collect())
     }
 
     /// Add a new address of the specified type to the wallet, and return the

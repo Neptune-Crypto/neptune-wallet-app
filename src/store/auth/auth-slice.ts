@@ -13,6 +13,7 @@ const initialState: AuthState = {
     loading: false,
     hasPassword: false,
     hasAuth: false,
+    checked: false,
   } as AuthData,
 };
 
@@ -31,6 +32,7 @@ const authSlice = createSlice({
       state.data = {
         ...state.data,
         loading: false,
+        checked: true,
       };
     });
     builder.addCase(checkAuthPassword.fulfilled, (state, action) => {
@@ -38,6 +40,7 @@ const authSlice = createSlice({
         hasAuth: action.payload.hasAuth,
         hasPassword: action.payload.hasPassword,
         loading: false,
+        checked: true,
       };
     });
     builder.addCase(startRunRpcServer.fulfilled, (state, action) => {

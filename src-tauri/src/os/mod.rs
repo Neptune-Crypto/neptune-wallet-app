@@ -1,3 +1,6 @@
+pub(crate) mod clipboard;
+pub(crate) mod keep_awake;
+
 #[cfg(target_os = "windows")]
 use os_info::Version::Semantic;
 

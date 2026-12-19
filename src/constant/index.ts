@@ -15,6 +15,8 @@ export const WALLET_PENDING_HISTORY = "/rpc/mempool/pendingtx";
 export const WALLET_FORGET_TX = "/rpc/forget_tx/";
 // Send transaction
 export const WALLET_SEND_TRANSACTION = "/rpc/send";
+// Stops the send under way, unless it is already being broadcast
+export const WALLET_STOP_SEND = "/rpc/send/stop";
 
 // Cheap pre-check (no proving) for whether a send would require lustration.
 export const WALLET_REQUIRES_LUSTRATION = "/rpc/requires_lustration";
@@ -31,7 +33,7 @@ export const SYNC_SENT_STATUS_EVENT = "send_state"; // Status when sending a tra
 
 export const LOG_LEVELS = [
   { value: "error", label: "Error" },
-  { value: "warn", label: "Warn" },
+  { value: "warn", label: "Warning" },
   { value: "info", label: "Info" },
   { value: "debug", label: "Debug" },
   { value: "trace", label: "Trace" },
@@ -52,7 +54,10 @@ export const AUTO_LOCK_OPTIONS = [
 
 // Manual-download fallback for installs the one-click updater can't service
 // (e.g. Linux .deb/.rpm, which Tauri's updater cannot replace in place).
-export const RELEASES_URL = "https://github.com/Neptune-Crypto/neptune-wallet-app/releases/latest";
+export const SOURCE_URL = "https://github.com/Neptune-Crypto/neptune-wallet-app";
+export const RELEASES_URL = `${SOURCE_URL}/releases/latest`;
+export const releaseNotesUrl = (version: string) => `${SOURCE_URL}/releases/tag/v${version}`;
+export const ISSUES_URL = `${SOURCE_URL}/issues`;
 
 // Block-explorer page for a single transaction output, keyed by its canonical
 // commitment. Append the commitment hex. The explorer domain is allow-listed

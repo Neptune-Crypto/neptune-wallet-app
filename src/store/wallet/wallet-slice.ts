@@ -1,6 +1,6 @@
 import { getCurrentWallet, getWalletAddress, getWallets } from "@/commands/wallet";
 import { requestWalletBalance } from "@/utils/api/apis";
-import { WalletBalanceData } from "@/utils/api/types";
+import { WalletBalanceData, WalletBalanceResponse } from "@/utils/api/types";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { Wallet, WalletState } from "../types";
 
@@ -16,6 +16,8 @@ const initialState: WalletState = {
     pending_change: "0",
     total_balance: "0",
   },
+  balanceWalletId: -1,
+  balanceSeq: 0,
   mnemonic: "",
   oneTimeWalletName: "",
   oneTimePassword: "",
@@ -55,15 +57,21 @@ const walletSlice = createSlice({
       state.currentAddress = action.payload.currentAddress;
     });
 
-    builder.addCase(queryWalletBalance.pending, (state) => {
-      state.loadingBalance = true;
+    // Quiet refreshes run every few seconds during a sync, and must not dim the
+    // figures each time.
+    builder.addCase(queryWalletBalance.pending, (state, action) => {
+      if (!action.meta.arg.quiet) state.loadingBalance = true;
     });
-    builder.addCase(queryWalletBalance.rejected, (state) => {
-      state.loadingBalance = false;
+    builder.addCase(queryWalletBalance.rejected, (state, action) => {
+      if (!action.meta.arg.quiet) state.loadingBalance = false;
     });
     builder.addCase(queryWalletBalance.fulfilled, (state, action) => {
-      state.loadingBalance = false;
+      if (!action.meta.arg.quiet) state.loadingBalance = false;
+      // A slow response never replaces a newer one.
+      if (action.payload.seq < state.balanceSeq) return;
+      state.balanceSeq = action.payload.seq;
       state.balanceData = action.payload.data;
+      state.balanceWalletId = action.payload.walletId;
     });
   },
 });
@@ -92,18 +100,23 @@ export const queryCurrentWalletID = createAsyncThunk<{ data: number }>(
   }
 );
 
+let balanceRequests = 0;
+
 export const queryWalletBalance = createAsyncThunk<
-  { data: WalletBalanceData },
-  { serverUrl: string }
+  { data: WalletBalanceData; walletId: number; seq: number },
+  { serverUrl: string; quiet?: boolean }
 >("/api/balance/queryWalletBalance", async ({ serverUrl }) => {
+  const seq = ++balanceRequests;
   const req = await requestWalletBalance({ serverUrl });
-  let balanceData = req.data;
+  const balanceData = req.data as WalletBalanceResponse;
   return {
     data: {
       spendable_balance: amount_to_fixed(balanceData.spendable_balance),
       pending_change: amount_to_fixed(balanceData.pending_change),
       total_balance: amount_to_fixed(balanceData.total_balance),
     },
+    walletId: balanceData.wallet_id,
+    seq,
   };
 });
 

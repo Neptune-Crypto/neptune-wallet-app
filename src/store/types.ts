@@ -2,6 +2,7 @@ import { Contact } from "@/database/types/contact";
 import { ExecutionHistory } from "@/database/types/localhistory";
 import {
   OutputInfo,
+  ReceivedOn,
   SendInputItem,
   SendTransactionResponse,
   WalletBalanceData,
@@ -18,6 +19,10 @@ export interface WalletState {
 
   loadingBalance: boolean;
   balanceData: WalletBalanceData;
+  /** The account balanceData belongs to; -1 before the first fetch. */
+  balanceWalletId: number;
+  /** Number of the request balanceData came from. */
+  balanceSeq: number;
 }
 
 export interface Wallet {
@@ -48,9 +53,13 @@ export interface BuildInfo {
 export interface HistoryState {
   loadingActivityHistory: boolean;
   activityHistory: MerageHistory[];
+  /** The account and filter the activity list was loaded for. */
+  activityFor: string | null;
   perDay: DayHistory[];
   loadingAvailableUtxos: boolean;
   availableUtxos: UtxoItem[];
+  /** The account, sort order and locked-coin filter the UTXO list was loaded for. */
+  utxosFor: string | null;
   inExecutionTx: Transaction | null;
 }
 
@@ -106,6 +115,8 @@ export interface MerageHistory {
   outputs: (OutputInfo | string)[];
   batchOutput?: SendInputItem[];
   utxos: HistoryUtxo[];
+  /** The wallet's own addresses that coins in this block came in on. */
+  receivedOn?: ReceivedOn[];
 }
 
 export interface DayHistory {
@@ -134,6 +145,10 @@ export interface SettingsState {
   cacheFiles: BlockCacheFile[];
   // Held in the store because both the Settings row and the idle watcher read it.
   autoLockMinutes: number;
+  // Read at startup, so the Settings page shows them from its first frame.
+  // The block cache choice is null until it is known.
+  diskCache: boolean | null;
+  dataDir: string;
 }
 
 export interface BlockCacheFile {
@@ -169,6 +184,8 @@ export interface AuthData {
   loading: boolean;
   hasAuth: boolean;
   hasPassword: boolean;
+  // False until the password check has finished.
+  checked: boolean;
 }
 
 export interface LogState {
@@ -190,6 +207,15 @@ export interface SyncingData {
   updated_to_tip: boolean;
 }
 
+export interface SendInFlight {
+  // Matches a result to this send: a stopped send's result arrives later and is ignored.
+  requestId: string;
+  startedAt: number;
+  walletId: number;
+  recipients: SendInputItem[];
+  fee: string;
+}
+
 export interface ExecutionState {
   loadingExecution: boolean;
   executionData: ExecutionHistory[];
@@ -199,6 +225,9 @@ export interface ExecutionState {
   executionAddressId: number;
   send_state: string;
   executionPending: boolean;
+  // The send in flight, kept here so its progress survives leaving the Send
+  // page and the sidebar can show it.
+  sending: SendInFlight | null;
   requesetSendTransactionResponse: {
     transaction: SendTransactionResponse | null;
     message: string;

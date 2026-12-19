@@ -1,6 +1,7 @@
-import { get_server_url } from "@/commands/app";
+import { get_server_url, snapshot_dir } from "@/commands/app";
 import {
   get_auto_lock_minutes,
+  get_disk_cache,
   get_list_cache,
   get_network,
   get_rest_url,
@@ -34,6 +35,8 @@ const initialState: SettingsState = {
   // Until the stored value is read back, treat the wallet as never
   // auto-locking, so a slow query can't lock a wallet the user set to "Never".
   autoLockMinutes: AUTO_LOCK_NEVER,
+  diskCache: null,
+  dataDir: "",
 };
 
 const settingsSlice = createSlice({
@@ -42,6 +45,9 @@ const settingsSlice = createSlice({
   reducers: {
     updateAutoLockMinutes: (state, action) => {
       state.autoLockMinutes = action.payload;
+    },
+    updateDiskCache: (state, action) => {
+      state.diskCache = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -63,6 +69,16 @@ const settingsSlice = createSlice({
     });
     builder.addCase(queryAutoLockMinutes.fulfilled, (state, action) => {
       state.autoLockMinutes = action.payload.data;
+    });
+    builder.addCase(queryDiskCache.fulfilled, (state, action) => {
+      state.diskCache = action.payload.data;
+    });
+    // A failed first read shows the switch as off rather than not at all.
+    builder.addCase(queryDiskCache.rejected, (state) => {
+      state.diskCache ??= false;
+    });
+    builder.addCase(queryDataDir.fulfilled, (state, action) => {
+      state.dataDir = action.payload.data;
     });
   },
 });
@@ -164,6 +180,24 @@ export const queryDiskCacheFiles = createAsyncThunk<{ data: BlockCacheFile[] }>(
   }
 );
 
-export const { updateAutoLockMinutes } = settingsSlice.actions;
+export const queryDiskCache = createAsyncThunk<{ data: boolean }>(
+  "/api/settings/queryDiskCache",
+  async () => {
+    return {
+      data: await get_disk_cache(),
+    };
+  }
+);
+
+export const queryDataDir = createAsyncThunk<{ data: string }>(
+  "/api/settings/queryDataDir",
+  async () => {
+    return {
+      data: await snapshot_dir(),
+    };
+  }
+);
+
+export const { updateAutoLockMinutes, updateDiskCache } = settingsSlice.actions;
 
 export default settingsSlice.reducer;

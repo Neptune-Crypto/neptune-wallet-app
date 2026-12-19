@@ -14,6 +14,10 @@ export const useSendState = () => {
   return useAppSelector((state) => state.execution.send_state);
 };
 
+export const useSending = () => {
+  return useAppSelector((state) => state.execution.sending);
+};
+
 export const usePendingExecution = () => {
   return useAppSelector((state) => state.execution.executionPending);
 };

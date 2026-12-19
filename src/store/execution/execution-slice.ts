@@ -6,6 +6,7 @@ import {
   SendTransactionParam,
   SendTransactionResponse,
 } from "@/utils/api/types";
+import { describeError, rawErrorText } from "@/utils/error-text";
 import { addExecutionHistory, deleteExecutionHistory, getExecutionHistory } from "@/utils/storage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { ExecutionState } from "../types";
@@ -15,6 +16,7 @@ const initialState: ExecutionState = {
   executionAddressId: -1,
   send_state: "",
   executionPending: false,
+  sending: null,
   requesetSendTransactionResponse: {
     transaction: null,
     message: "",
@@ -27,6 +29,11 @@ const executionSlice = createSlice({
   reducers: {
     updateSendState: (state, action) => {
       state.send_state = action.payload;
+    },
+    sendStopped: (state) => {
+      state.executionPending = false;
+      state.sending = null;
+      state.send_state = "";
     },
   },
   extraReducers: (builder) => {
@@ -50,18 +57,30 @@ const executionSlice = createSlice({
       state.executionData = action.payload.data;
       state.executionAddressId = action.meta.arg.addressId;
     });
-    builder.addCase(requestSedExecutionTransaction.pending, (state) => {
+    builder.addCase(requestSedExecutionTransaction.pending, (state, action) => {
       state.executionPending = true;
+      state.sending = {
+        requestId: action.meta.requestId,
+        startedAt: Date.now(),
+        walletId: action.meta.arg.currentWalletID,
+        recipients: action.meta.arg.sendInputs,
+        fee: action.meta.arg.param.fee,
+      };
     });
-    builder.addCase(requestSedExecutionTransaction.rejected, (state) => {
+    builder.addCase(requestSedExecutionTransaction.rejected, (state, action) => {
+      if (state.sending?.requestId !== action.meta.requestId) return;
       state.executionPending = false;
+      state.sending = null;
     });
     builder.addCase(requestSedExecutionTransaction.fulfilled, (state, action) => {
+      // A stopped send has nothing to report.
+      if (state.sending?.requestId !== action.meta.requestId) return;
       state.requesetSendTransactionResponse = action.payload.data;
       state.executionData = action.payload.newLocalHistory;
       state.executionAddressId = action.meta.arg.currentWalletID;
       state.send_state = "";
       state.executionPending = false;
+      state.sending = null;
     });
   },
 });
@@ -162,6 +181,7 @@ export const requestSedExecutionTransaction = createAsyncThunk<
   async ({ serverUrl, param, sendInputs, currentWalletID, currentAddress, syncedBlock }) => {
     let transaction = null;
     let message = "";
+    let reason = "";
     let newLocalHistory = [] as ExecutionHistory[];
     try {
       const rep = await sendTransactionRequest({ serverUrl, param });
@@ -189,12 +209,9 @@ export const requestSedExecutionTransaction = createAsyncThunk<
         message = "Please try again.";
       }
     } catch (error: any) {
-      // Prefer the backend's reason; fall back to a next step.
-      let errorMessage = "Please try again.";
-      if (error.response && error.response.data) {
-        errorMessage = error.response.data;
-      }
-      message = errorMessage;
+      // The backend's reason in readable words, or failing that a next step.
+      reason = rawErrorText(error);
+      message = describeError(error, "Please try again.");
     }
 
     // The backend rejects with a "lustration" message when the chosen inputs are
@@ -202,7 +219,7 @@ export const requestSedExecutionTransaction = createAsyncThunk<
     // address) to spend them. Surface it as a flag so the Send page can prompt
     // just-in-time (rather than an always-on "Accept lustrations" checkbox) and
     // retry with acceptance.
-    const requiresLustration = typeof message === "string" && /lustrat/i.test(message);
+    const requiresLustration = /lustrat/i.test(reason);
 
     return {
       data: {
@@ -215,6 +232,6 @@ export const requestSedExecutionTransaction = createAsyncThunk<
   }
 );
 
-export const { updateSendState } = executionSlice.actions;
+export const { updateSendState, sendStopped } = executionSlice.actions;
 
 export default executionSlice.reducer;

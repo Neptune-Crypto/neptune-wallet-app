@@ -5,19 +5,23 @@ import { useAppDispatch } from "@/store/hooks";
 import { useMnemonic, useOneTimePassword, useOneTimeWalletName } from "@/store/wallet/hooks";
 import { setMnemonic, setOneTimePassword } from "@/store/wallet/wallet-slice";
 import { notify } from "@/utils/notify";
-import { Box, Button, Flex, Grid, Text } from "@mantine/core";
+import { Button, Text } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { WizardFooter } from "../../home/component/wizard";
+import classes from "../../home/onboarding.module.css";
 interface Props {
   nextStep: () => void;
+  onBack: () => void;
 }
 export default function ConfirmSecret(props: Props) {
-  const { nextStep } = props;
+  const { nextStep, onBack } = props;
   const walletName = useOneTimeWalletName();
   const oneTimePassword = useOneTimePassword();
   const mnemonic = useMnemonic();
   const [numbers, setNumbers] = useState([] as number[]);
   const [loading, setLoading] = useState(false);
+  const [wrongOrder, setWrongOrder] = useState(false);
   const walletCreated = useRef(false);
   const dispatch = useAppDispatch();
   useEffect(() => {
@@ -93,11 +97,12 @@ export default function ConfirmSecret(props: Props) {
 
     setVverifyWords(newVerifyWords);
     setInputWords(newInputWords);
+    setWrongOrder(false);
   }
 
   async function checkSecret() {
     if (verifyWords.join(" ") != mnemonic) {
-      notify.error(undefined, "Some words are in the wrong place. Check them and try again.");
+      setWrongOrder(true);
       return;
     }
     setLoading(true);
@@ -121,112 +126,68 @@ export default function ConfirmSecret(props: Props) {
   }
 
   return (
-    <Flex direction="column" justify={"center"} align="center" gap={8} w={"100%"}>
-      <Box
-        style={{
-          width: "100%",
-          border: "1px solid var(--mantine-color-gray-3)",
-          borderRadius: "8px",
-          padding: "16px",
-          backgroundColor: "var(--mantine-color-gray-0)",
-          caretColor: "transparent",
-        }}
-      >
-        <Grid gutter={8}>
-          {verifyWords &&
-            verifyWords.length > 0 &&
-            verifyWords.map((word, index) => {
-              return (
-                <Grid.Col span={4} key={index}>
-                  <Flex direction={"row"} justify={"center"} align={"center"} gap={8}>
-                    <Text
-                      style={{ minWidth: "18px", textAlign: "center" }}
-                      size="sm"
-                      c="dimmed"
-                      fw={500}
-                    >{`${index + 1}.`}</Text>
-                    <Flex
-                      direction={"row"}
-                      style={{
-                        border: "1px solid var(--mantine-color-gray-3)",
-                        borderRadius: "6px",
-                        padding: "4px 8px",
-                        minWidth: "120px",
-                        minHeight: "32px",
-                        backgroundColor: "#ffffff",
-                        caretColor: "transparent",
-                      }}
-                      justify={"center"}
-                      align={"center"}
-                    >
-                      <Text fw={500}>{word}</Text>
-                      {word && numbers.includes(index) && (
-                        <IconX
-                          size={14}
-                          style={{ cursor: "pointer" }}
-                          onClick={() => removeWord(index, word)}
-                        />
-                      )}
-                    </Flex>
-                  </Flex>
-                </Grid.Col>
-              );
-            })}
-        </Grid>
-      </Box>
-      <Box
-        style={{
-          width: "100%",
-          padding: "16px",
-          caretColor: "transparent",
-          minHeight: "120px",
-        }}
-      >
-        <Grid gutter={8}>
-          {inputWords &&
-            inputWords.map((word, index) => {
-              return (
-                <Grid.Col
-                  span={4}
-                  key={index}
-                  style={{ cursor: "pointer" }}
-                  onClick={() => selecteWord(index, word)}
-                >
-                  <Flex direction={"row"} justify={"center"} align={"center"} gap={8}>
-                    <Text fw={"bold"} style={{ color: "transparent" }}>{`${index + 1}.`}</Text>
-                    <Flex
-                      style={{
-                        // Slightly stronger border than the slots above: these
-                        // word-bank chips are clickable.
-                        border: "1px solid var(--mantine-color-gray-4)",
-                        borderRadius: "6px",
-                        padding: "4px 8px",
-                        minWidth: "120px",
-                        backgroundColor: "#ffffff",
-                        boxShadow: "0 1px 2px rgba(0, 0, 0, 0.05)",
-                        caretColor: "transparent",
-                      }}
-                      justify={"center"}
-                    >
-                      <Text fw={500}>{word}</Text>
-                    </Flex>
-                  </Flex>
-                </Grid.Col>
-              );
-            })}
-        </Grid>
-      </Box>
-      <Flex justify={"center"} align={"center"} w={"100%"}>
+    <>
+      <h1>Confirm your seed phrase</h1>
+      <p className={classes.lead}>
+        Five words are missing. Click them below in order: each one goes into the first empty place.
+      </p>
+      <div className={classes.words}>
+        {verifyWords.map((word, index) => {
+          const missing = numbers.includes(index);
+          if (missing && word) {
+            return (
+              <button
+                type="button"
+                key={index}
+                className={classes.word}
+                data-slot="filled"
+                aria-label={`Remove word ${index + 1}, ${word}`}
+                onClick={() => removeWord(index, word)}
+              >
+                <span>{index + 1}</span>
+                {word}
+                <IconX size={14} />
+              </button>
+            );
+          }
+          return (
+            <div key={index} className={classes.word} data-slot={missing ? "empty" : undefined}>
+              <span>{index + 1}</span>
+              {word}
+            </div>
+          );
+        })}
+      </div>
+      <div className={classes.words} style={{ marginTop: 18, minHeight: 70 }}>
+        {inputWords.map((word, index) => (
+          <button
+            type="button"
+            key={index}
+            className={classes.word}
+            style={{ justifyContent: "center" }}
+            onClick={() => selecteWord(index, word)}
+          >
+            {word}
+          </button>
+        ))}
+        {/* Shown only once every word is placed, in the room the word buttons left. */}
+        {wrongOrder && (
+          <Text fz={13} c="var(--color-negative)" role="alert" style={{ gridColumn: "1 / -1" }}>
+            Some words are in the wrong place. Remove them and try again.
+          </Text>
+        )}
+      </div>
+      <WizardFooter onBack={onBack}>
         <Button
-          variant="light"
-          fullWidth
+          size="md"
+          miw={190}
           disabled={inputWords && inputWords.length != 0}
           loading={loading}
           onClick={checkSecret}
         >
-          Confirm seed phrase
+          Create wallet
         </Button>
-      </Flex>
-    </Flex>
+      </WizardFooter>
+    </>
   );
 }

@@ -1,16 +1,24 @@
-import { TimeClock } from "@/components/TimeClock";
-import { Card, Flex, Loader, Text } from "@mantine/core";
-import { IconCircle, IconCircleCheck } from "@tabler/icons-react";
-import { useState } from "react";
+import Amount from "@/components/amount";
+import { useAllContacts } from "@/store/contact/hooks";
+import { SendInFlight } from "@/store/types";
+import { bigNumberPlusToString } from "@/utils/common";
+import { openConfirm } from "@/utils/confirm";
+import { describeRecipients } from "@/utils/contact-name";
+import { formatDuration } from "@/utils/format";
+import { useNow } from "@/utils/use-now";
+import { Button, Loader, Text } from "@mantine/core";
+import { modals } from "@mantine/modals";
+import { IconCheck, IconInfoCircle } from "@tabler/icons-react";
+import { useEffect, useRef } from "react";
+import classes from "./send.module.css";
 
 // The backend emits six technical steps ("stmi: step N. ..." in spend.rs), but
 // five of them are sub-second bookkeeping around one minutes-long proving step.
 // Collapse to three phases a non-expert can follow; never show the raw strings.
 const PHASES = [
   {
-    label: "Creating your transaction",
-    description:
-      "Your transaction is being proven privately on this device — this can take up to a minute or two.",
+    label: "Creating the transaction",
+    description: "Proving privately on this computer. This can take a minute or two.",
   },
   { label: "Broadcasting to the network" },
   { label: "Awaiting confirmation" },
@@ -29,52 +37,104 @@ function phaseFromStatus(status: string): number {
   return step >= 5 ? 1 : 0;
 }
 
-export default function SendProgress({ status }: { status: string }) {
-  // The panel mounts when a send starts; anchor the elapsed timer to that moment.
-  const [startedAt] = useState(() => Math.floor(Date.now() / 1000));
+// Takes the place of the form for as long as a send is in flight.
+export default function SendProgress({
+  status,
+  sending,
+  onStop,
+}: {
+  status: string;
+  sending: SendInFlight;
+  onStop: () => void;
+}) {
+  const now = useNow();
+  const contacts = useAllContacts();
   const current = phaseFromStatus(status);
   const rebuilding = status.includes("rebuild");
+  const amount = sending.recipients.reduce(
+    (sum, item) => bigNumberPlusToString(sum, item.amount || "0"),
+    "0"
+  );
+  const to = describeRecipients(
+    contacts,
+    sending.recipients.map((item) => item.toAddress)
+  );
+
+  // Nothing leaves before the broadcast, so until then a send can be stopped.
+  const stoppable = current === 0;
+  const question = useRef<string>();
+  const closeQuestion = () => {
+    if (question.current) modals.close(question.current);
+  };
+  useEffect(() => {
+    if (!stoppable) closeQuestion();
+  }, [stoppable]);
+  useEffect(() => closeQuestion, []);
+
+  function askStop() {
+    question.current = openConfirm({
+      title: "Stop this send?",
+      children: (
+        <Text>
+          Nothing has been sent. The proof under way finishes in the background and is then thrown
+          away.
+        </Text>
+      ),
+      labels: { confirm: "Stop", cancel: "Keep sending" },
+      onClose: () => (question.current = undefined),
+      onConfirm: onStop,
+    });
+  }
 
   return (
-    <Card withBorder radius="md" padding="md">
-      <Text fw={600} fz={16}>
-        Sending transaction
-      </Text>
-      <Flex direction="column" gap={10} mt={10} mb={6}>
+    <div className="panel" style={{ padding: "18px" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 22 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Text fz={17} fw={650}>
+            Sending <Amount value={amount} unit shown /> to {to}
+          </Text>
+          <Text fz={13} c="var(--ink-2)">
+            Started {formatDuration((now - sending.startedAt) / 1000)} ago
+          </Text>
+        </div>
+        {stoppable && (
+          <Button variant="default" size="xs" onClick={askStop}>
+            Stop
+          </Button>
+        )}
+      </div>
+      <div className={classes.steps}>
         {PHASES.map((phase, index) => {
-          const done = index < current;
-          const active = index === current;
+          const state = index < current ? "done" : index === current ? "active" : "todo";
           const description = index === 0 && rebuilding ? REBUILD_DESCRIPTION : phase.description;
           return (
-            <Flex key={phase.label} direction="column" gap={2}>
-              <Flex direction="row" gap={8} align="center">
-                {done ? (
-                  <IconCircleCheck size={18} color="var(--color-positive)" />
-                ) : active ? (
-                  <Loader size="xs" color="blue" />
-                ) : (
-                  <IconCircle size={18} color="var(--mantine-color-gray-4)" />
-                )}
-                <Text size="sm" fw={active ? 600 : 400} c={active || done ? undefined : "dimmed"}>
-                  {phase.label}
-                </Text>
-                {/* A ticking elapsed timer proves liveness while proving runs. */}
-                {active && index === 0 && (
-                  <TimeClock
-                    timeStamp={startedAt}
-                    style={{ fontSize: 12, color: "var(--mantine-color-dimmed)" }}
-                  />
-                )}
-              </Flex>
-              {active && description && (
-                <Text size="xs" c="dimmed" ml={26}>
-                  {description}
-                </Text>
+            <div key={phase.label} className={classes.step} data-state={state}>
+              {state === "active" ? (
+                <Loader size={28} className={classes.spinner} />
+              ) : (
+                <div className={classes.bullet}>
+                  {state === "done" ? <IconCheck size={15} stroke={3} /> : index + 1}
+                </div>
               )}
-            </Flex>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className={classes.stepTitle}>{phase.label}</div>
+                {state === "active" && description && (
+                  <Text fz={13} c="var(--ink-2)">
+                    {description}
+                  </Text>
+                )}
+              </div>
+            </div>
           );
         })}
-      </Flex>
-    </Card>
+      </div>
+      <div className="note">
+        <IconInfoCircle size={18} />
+        <span>
+          You can keep using the wallet. Leave the app open until the transaction has been
+          broadcast.
+        </span>
+      </div>
+    </div>
   );
 }

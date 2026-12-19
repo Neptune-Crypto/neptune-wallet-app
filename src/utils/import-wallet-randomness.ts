@@ -1,6 +1,7 @@
 import { importIncomingRandomness } from "@/commands/wallet";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readTextFile } from "@tauri-apps/plugin-fs";
+import { amountsHidden } from "./hide-amounts";
 import { notify } from "./notify";
 
 export interface IncomingUtxoRecoveryData {
@@ -17,7 +18,7 @@ export async function handleImportRandomness(): Promise<void> {
       multiple: false,
       filters: [
         {
-          name: "Neptune Incoming Randomness Data",
+          name: "Neptune randomness file",
           extensions: ["dat"],
         },
       ],
@@ -45,14 +46,13 @@ export async function handleImportRandomness(): Promise<void> {
 
     if (recoveredAmount > 0) {
       // Success Notification (Positive Amount)
-      notify.success(
-        `Successfully imported ${parsedData.length} records. Recovered amount: ${recoveredAmountStr} NPT.`,
-        "Import successful"
-      );
+      const recovered = amountsHidden() ? "" : ` Recovered amount: ${recoveredAmountStr} NPT.`;
+      const records = `${parsedData.length} record${parsedData.length === 1 ? "" : "s"}`;
+      notify.success(`Imported ${records}.${recovered}`, "Randomness imported");
     } else {
       // Warning Notification (Zero Amount)
       notify.info(
-        "Did not manage to recover any funds. Check the log for details.",
+        "Did not manage to recover any funds. Check Settings > Logs for details.",
         "No funds recovered"
       );
     }
@@ -60,7 +60,7 @@ export async function handleImportRandomness(): Promise<void> {
     console.error("Failed to import randomness:", error);
 
     // Error Notification
-    notify.error(error, "Check the log for details.", "Couldn't import randomness", {
+    notify.error(error, "Check Settings > Logs for details.", "Couldn't import randomness", {
       sticky: true,
     });
   }

@@ -25,6 +25,8 @@ import { useCurrentPlatform, useSettingActionData } from "./store/settings/hooks
 import {
   queryAutoLockMinutes,
   queryCurrentPlatform,
+  queryDataDir,
+  queryDiskCache,
   querySettingActionData,
 } from "./store/settings/settings-slice";
 import {
@@ -46,12 +48,13 @@ function App() {
     // UpdateProvider owns the single update check; UpdateHandler (startup prompt),
     // the About view, and the sidebar badge all read from it.
     <UpdateProvider>
-      <WindowTitlebarCard />
       <UpdateHandler />
       <NotificationCard />
       <InitApp />
       <AutoLockWatcher />
       <ViewPort />
+      {/* After the page, so Tab reaches the window buttons last. */}
+      <WindowTitlebarCard />
     </UpdateProvider>
   );
 }
@@ -65,6 +68,7 @@ const InitApp = (): null => {
   // balances when the height actually advanced, or the Wallet page's loading
   // states flash on a once-a-minute heartbeat.
   const lastSyncedHeight = useRef<number | null>(null);
+  const lastLiveBalance = useRef(0);
   useEffect(() => {
     // Same chain height, different account: the post-switch sync must refetch,
     // so the guard resets whenever the active account changes.
@@ -73,10 +77,11 @@ const InitApp = (): null => {
   useEffect(() => {
     dispatch(queryCurrentPlatform());
     dispatch(checkAuthPassword());
-    // Read once at startup rather than on every unlock: it is a plain config
-    // value that does not need the RPC server. The Settings page updates this
-    // value itself whenever the user picks a new one.
+    // Plain config values that need no RPC server: read at start-up, so
+    // Settings shows them from its first frame.
     dispatch(queryAutoLockMinutes());
+    dispatch(queryDiskCache());
+    dispatch(queryDataDir());
   }, [dispatch]);
 
   useEffect(() => {
@@ -100,6 +105,13 @@ const InitApp = (): null => {
   function initEvent() {
     listen<number>(SYNC_HEIGHT_EVENT, (event) => {
       dispatch(updateSyncedBlock(event.payload));
+      // The balance shows coins as the scan finds them, a few seconds late at
+      // most.
+      const now = Date.now();
+      if (now - lastLiveBalance.current >= 3000) {
+        lastLiveBalance.current = now;
+        dispatch(queryWalletBalance({ serverUrl, quiet: true }));
+      }
     });
     listen<number>(SYNC_NEW_BLOCK_EVENT, (event) => {
       // Fired as the wallet picks up a block, before it takes the spend lock to

@@ -1,31 +1,29 @@
 import { notifications } from "@mantine/notifications";
 import { IconCheck } from "@tabler/icons-react";
 import { ReactNode } from "react";
+import { describeError } from "./error-text";
 
 // Single place for toast conventions: position, durations, colors, title casing.
 // Success toasts close quickly; errors linger long enough to read a two-sentence
 // backend reason. Failures of long-running/unattended operations don't auto-close
 // at all (sticky) — the user has likely tabbed away, and an outcome they must see
 // cannot expire on a timer (pass { sticky: true } / use failed()).
-const POSITION = "top-right" as const;
+// Bottom right, clear of the buttons some page headers carry at the top right.
+const POSITION = "bottom-right" as const;
 const SUCCESS_AUTO_CLOSE = 2500;
 const ERROR_AUTO_CLOSE = 8000;
 
-// Backend/IPC errors arrive as strings, Error objects, or unknown shapes; render
-// something readable and fall back to the caller's message.
-function toMessage(error: unknown, fallback: string): ReactNode {
-  if (typeof error === "string" && error) return error;
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
+// A toast without a title leads with its message.
+function headed(message: ReactNode, title?: string) {
+  return title ? { title, message } : { title: message, message: undefined };
 }
 
 export const notify = {
-  success(message: ReactNode, title: string = "Success") {
+  success(message: ReactNode, title?: string) {
     notifications.show({
       position: POSITION,
-      color: "green",
-      title,
-      message,
+      color: "var(--color-positive)",
+      ...headed(message, title),
       autoClose: SUCCESS_AUTO_CLOSE,
     });
   },
@@ -33,7 +31,7 @@ export const notify = {
   error(
     error: unknown,
     fallback: string,
-    title: string = "Error",
+    title?: string,
     opts?: { sticky?: boolean; id?: string }
   ) {
     // Replace-not-stack: with an id, a retry swaps the visible toast instead of
@@ -44,9 +42,8 @@ export const notify = {
     notifications.show({
       id: opts?.id,
       position: POSITION,
-      color: "red",
-      title,
-      message: toMessage(error, fallback),
+      color: "var(--color-negative)",
+      ...headed(describeError(error, fallback), title),
       autoClose: opts?.sticky ? false : ERROR_AUTO_CLOSE,
       withCloseButton: true,
     });
@@ -55,9 +52,7 @@ export const notify = {
   info(message: ReactNode, title?: string) {
     notifications.show({
       position: POSITION,
-      color: "blue",
-      title,
-      message,
+      ...headed(message, title),
       autoClose: ERROR_AUTO_CLOSE,
     });
   },
@@ -78,7 +73,7 @@ export const notify = {
     notifications.update({
       id,
       position: POSITION,
-      color: "green",
+      color: "var(--color-positive)",
       title,
       message,
       icon: <IconCheck size={18} />,
@@ -92,7 +87,7 @@ export const notify = {
     notifications.update({
       id,
       position: POSITION,
-      color: "red",
+      color: "var(--color-negative)",
       title,
       message,
       loading: false,

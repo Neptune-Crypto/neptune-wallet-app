@@ -175,7 +175,7 @@ impl super::WalletState {
             }
             bail!(
                 "Insufficient funds. This transaction needs {} NPT (amounts plus fee), but the \
-                 spendable balance is {} NPT.",
+                 available balance is {} NPT.",
                 NativeCurrencyAmount::from_nau(total_amount),
                 NativeCurrencyAmount::from_nau(total_input_amount),
             );

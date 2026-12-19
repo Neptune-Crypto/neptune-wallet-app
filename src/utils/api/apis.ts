@@ -8,6 +8,7 @@ import {
   WALLET_PENDING_HISTORY,
   WALLET_REQUIRES_LUSTRATION,
   WALLET_SEND_TRANSACTION,
+  WALLET_STOP_SEND,
 } from "@/constant";
 import service, { url } from "@/utils/api/service";
 import { handleServiceUrl } from "../url";
@@ -79,6 +80,15 @@ export const sendTransactionRequest = ({
     url: url(`${rpc}${WALLET_SEND_TRANSACTION}`),
     method: "POST",
     data: { ...param },
+  });
+};
+
+// Answers "stopped", "broadcasting" (too late) or "no_send".
+export const stopSendRequest = ({ serverUrl }: { serverUrl: string }) => {
+  let { rpc } = handleServiceUrl(serverUrl);
+  return service({
+    url: url(`${rpc}${WALLET_STOP_SEND}`),
+    method: "POST",
   });
 };
 

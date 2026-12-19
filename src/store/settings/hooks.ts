@@ -18,3 +18,11 @@ export const useCacheFiles = () => {
 export const useAutoLockMinutes = () => {
   return useAppSelector((state) => state.settings.autoLockMinutes);
 };
+
+export const useDiskCache = () => {
+  return useAppSelector((state) => state.settings.diskCache);
+};
+
+export const useDataDir = () => {
+  return useAppSelector((state) => state.settings.dataDir);
+};

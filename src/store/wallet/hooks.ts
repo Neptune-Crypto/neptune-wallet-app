@@ -27,3 +27,6 @@ export const useLoadingBalance = () => {
 export const useBalanceData = () => {
   return useAppSelector((state) => state.wallet.balanceData);
 };
+export const useBalanceWalletId = () => {
+  return useAppSelector((state) => state.wallet.balanceWalletId);
+};

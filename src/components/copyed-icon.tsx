@@ -1,5 +1,4 @@
-import { notify } from "@/utils/notify";
-import { ActionIcon, Tooltip } from "@mantine/core";
+import { ActionIcon, CopyButton, Tooltip } from "@mantine/core";
 import { IconCopy } from "@tabler/icons-react";
 
 export default function CopyedIcon({
@@ -11,27 +10,30 @@ export default function CopyedIcon({
   size?: number;
   tooltipLable?: string;
 }) {
-  // The success toast is the copy feedback. The icon deliberately does NOT swap
-  // to a checkmark: swapping would change its footprint and shift right-aligned
-  // inline text (e.g. addresses in a confirm modal), and the toast already confirms it.
+  // The tooltip says "Copied", as a labelled copy button does. The icon keeps
+  // its shape: a checkmark would change its footprint and shift right-aligned
+  // text beside it (e.g. addresses in a confirm modal).
   return (
-    <Tooltip label={tooltipLable} withArrow>
-      {/* A real button so the copy action is keyboard-focusable and labelled. */}
-      <ActionIcon
-        variant="subtle"
-        color="gray"
-        size={size + 6}
-        aria-label={tooltipLable}
-        onClick={(e) => {
-          // Copying must never also trigger a click-to-act ancestor (e.g. the
-          // accounts table row, where a row click switches the active account).
-          e.stopPropagation();
-          navigator.clipboard.writeText(value);
-          notify.success("Copied to clipboard");
-        }}
-      >
-        <IconCopy size={size} />
-      </ActionIcon>
-    </Tooltip>
+    <CopyButton value={value} timeout={2000}>
+      {({ copied, copy }) => (
+        <Tooltip label={copied ? "Copied" : tooltipLable}>
+          {/* A real button so the copy action is keyboard-focusable and labelled. */}
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size={size + 6}
+            aria-label={tooltipLable}
+            onClick={(e) => {
+              // Copying must never also trigger a click-to-act ancestor (e.g. the
+              // accounts table row, where a row click switches the active account).
+              e.stopPropagation();
+              copy();
+            }}
+          >
+            <IconCopy size={size} />
+          </ActionIcon>
+        </Tooltip>
+      )}
+    </CopyButton>
   );
 }

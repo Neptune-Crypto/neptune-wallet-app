@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
+use neptune_primitives::block_selector::BlockSelector;
 use neptune_primitives::network::Network;
 use neptune_wallet::address::KeyType;
 use neptune_wallet::address::ReceivingAddress;
@@ -106,6 +107,19 @@ pub(crate) struct AddressValidation {
     pub(crate) error: Option<String>,
 }
 
+/// A block number as the interface writes it: "66,840".
+fn block_number(height: u64) -> String {
+    let digits = height.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
 fn classify_address(address: &str, network: Network) -> AddressValidation {
     match ReceivingAddress::from_bech32m(address.trim(), network) {
         Ok(parsed) => AddressValidation {
@@ -198,7 +212,9 @@ pub(crate) async fn add_wallet(
         let tip: u64 = tip.height.into();
         if start_height > tip {
             return Err(format!(
-                "Start block height {start_height} is above the current chain tip ({tip}). Use a height at or below the tip."
+                "Start block {} is above the newest block ({}). Use a block at or below it.",
+                block_number(start_height),
+                block_number(tip)
             ));
         }
     }
@@ -235,7 +251,7 @@ pub(crate) async fn remove_wallet(id: i64) -> Result<()> {
 pub(crate) async fn rename_wallet(id: i64, name: String) -> Result<()> {
     let name = name.trim();
     if name.is_empty() {
-        return Err("Account name cannot be empty".to_string());
+        return Err("Account name cannot be empty.".to_string());
     }
     let config = crate::service::get_state::<Arc<Config>>();
     config
@@ -386,6 +402,47 @@ pub(crate) async fn lock_wallet() -> Result<()> {
     Ok(())
 }
 
+/// The first block mined at or after `millis` (Unix time in milliseconds), or
+/// the newest block when every block is older. Each block is mined later than
+/// its parent, so a binary search over the node's headers finds it.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn block_height_at(millis: u64) -> Result<u64> {
+    let client = rpc_client::node_rpc_client();
+    let tip: u64 = client
+        .get_tip_header()
+        .await
+        .into_tauri_result()?
+        .height
+        .into();
+    let (mut low, mut high) = (0, tip);
+    while low < high {
+        let middle = low + (high - low) / 2;
+        let header = client
+            .get_block_header(BlockSelector::Height(middle.into()))
+            .await
+            .into_tauri_result()?
+            .ok_or_else(|| format!("The node has no block {}.", block_number(middle)))?;
+        if header.timestamp.to_millis() < millis {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    Ok(low)
+}
+
+/// Whether a transaction is being created or broadcast right now. A window
+/// opened again during a send has no other way to know. Only the account state
+/// made at the last unlock or switch is asked, so a send begun before one is
+/// not seen.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) fn send_in_progress() -> bool {
+    crate::service::try_get_state::<Arc<SyncState>>()
+        .is_some_and(|sync_state| sync_state.wallet.is_sending())
+}
+
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
 pub(crate) async fn reset_to_height(height: u64) -> Result<()> {
@@ -397,7 +454,9 @@ pub(crate) async fn reset_to_height(height: u64) -> Result<()> {
         .into();
     if height > tip {
         return Err(format!(
-            "Resync height {height} is above the current chain tip ({tip}). Use a height at or below the tip."
+            "Start block {} is above the newest block ({}). Use a block at or below it.",
+            block_number(height),
+            block_number(tip)
         ));
     }
     let state = crate::service::try_get_state_repeated::<Arc<SyncState>>(
@@ -478,6 +537,15 @@ mod tests {
     use neptune_wallet::wallet_entropy::WalletEntropy;
 
     use super::*;
+
+    #[test]
+    fn block_numbers_are_grouped_by_thousands() {
+        assert_eq!(block_number(0), "0");
+        assert_eq!(block_number(999), "999");
+        assert_eq!(block_number(1_000), "1,000");
+        assert_eq!(block_number(66_840), "66,840");
+        assert_eq!(block_number(1_234_567), "1,234,567");
+    }
 
     #[test]
     fn classify_address_verdicts() {

@@ -12,3 +12,33 @@ export function contactDisplayName(contacts: Contact[], address?: string): strin
   if (!contact) return undefined;
   return contact.type === "owner" ? `${contact.aliasName} (my account)` : contact.aliasName;
 }
+
+/**
+ * Names the recipients of a transaction in a few words: "Alice", "Alice and
+ * Bob", "Alice and 2 others". Addresses without a saved name are counted, not
+ * shown: "2 addresses", "Alice and 1 address".
+ */
+export function describeRecipients(contacts: Contact[], addresses: string[]): string {
+  const names: string[] = [];
+  let unnamed = 0;
+  for (const address of addresses) {
+    const name = contactDisplayName(contacts, address);
+    if (name) names.push(name);
+    else unnamed += 1;
+  }
+  const addressCount = `${unnamed} ${unnamed === 1 ? "address" : "addresses"}`;
+  if (names.length === 0) return addressCount;
+  if (names.length === 1) return unnamed === 0 ? names[0] : `${names[0]} and ${addressCount}`;
+  if (names.length === 2 && unnamed === 0) return `${names[0]} and ${names[1]}`;
+  const others = names.length - 1 + unnamed;
+  return `${names[0]} and ${others} others`;
+}
+
+/** Up to two initials for an avatar: "Alice Lindqvist" gives "AL", "Bob" gives "B". */
+export function initials(name: string): string {
+  const words = name.split(/\s+/).filter((word) => /^[\p{L}\p{N}]/u.test(word));
+  return words
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");
+}

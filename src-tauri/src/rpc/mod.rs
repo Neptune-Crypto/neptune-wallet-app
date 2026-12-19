@@ -46,6 +46,7 @@ use crate::config::Config;
 use crate::service::get_state;
 use crate::wallet::balance::WalletHistory;
 use crate::wallet::keys::AddressRecord;
+use crate::wallet::send_stop::StopOutcome;
 use crate::wallet::sync::SyncState;
 use crate::wallet::sync::SyncStatus;
 use crate::wallet::watch_only::WatchOnlyAddressRecord;
@@ -113,6 +114,9 @@ pub(crate) struct WalletBalance {
     /// Total balance including locked coins, as it will stand once all
     /// outgoing pending transactions are confirmed.
     pub(crate) total_balance: String,
+    /// The account these figures were read from. It can differ from the active
+    /// one while an account switch is under way.
+    pub(crate) wallet_id: i64,
 }
 
 pub(crate) struct WalletRpcImpl;
@@ -131,6 +135,7 @@ pub(crate) trait WalletRpc {
             spendable_balance: spendable_balance.display_lossless(),
             pending_change: pending_change.display_lossless(),
             total_balance: total_balance.display_lossless(),
+            wallet_id: wallet.id,
         })
     }
     async fn current_wallet_address(index: u64) -> Result<String, RestError> {
@@ -312,6 +317,11 @@ pub(crate) trait WalletRpc {
         })
     }
 
+    /// Stops the send under way, unless its transaction is already on its way.
+    fn stop_send() -> StopOutcome {
+        crate::wallet::send_stop::SENDS.stop()
+    }
+
     /// Cheap pre-check for the UI: would sending with these parameters require
     /// lustration, and which inputs would it spend? Runs the same input selection as
     /// [`Self::send_to_address`] but stops before proving, so the UI can prompt the
@@ -379,6 +389,7 @@ pub(crate) async fn start_rpc_server() -> Result<(), anyhow::Error> {
             .route("/rpc/mempool/pendingtx", get(get_pending_transaction))
             .route("/rpc/forget_tx/{id}", get(forget_tx))
             .route("/rpc/send", post(send_to_address))
+            .route("/rpc/send/stop", post(stop_send))
             .route("/rpc/requires_lustration", post(requires_lustration))
             .route("/rpc/block/tip_height", get(get_tip_height));
 
@@ -545,9 +556,15 @@ pub(crate) struct RequiresLustrationResponse {
 }
 
 async fn send_to_address(Json(params): Json<SendToAddressParams>) -> Result<ErasedJson, RestError> {
-    Ok(ErasedJson::pretty(
-        WalletRpcImpl::send_to_address(params).await?,
-    ))
+    // Its own task, so the send outlives this request: closing the window
+    // ends the request, not the send.
+    let send = tokio::spawn(WalletRpcImpl::send_to_address(params));
+    let response = send.await.map_err(|e| RestError(e.to_string()))??;
+    Ok(ErasedJson::pretty(response))
+}
+
+async fn stop_send() -> ErasedJson {
+    ErasedJson::pretty(WalletRpcImpl::stop_send())
 }
 
 async fn requires_lustration(

@@ -1,44 +1,34 @@
 import { checkAuthPassword } from "@/store/auth/auth-slice";
 import { useAppDispatch } from "@/store/hooks";
-import { Button, Flex, Text } from "@mantine/core";
+import { Button } from "@mantine/core";
+import { IconCheck } from "@tabler/icons-react";
+import classes from "../../home/onboarding.module.css";
 
 export default function CompletedContent() {
   const dispatch = useAppDispatch();
   return (
-    <Flex direction="column" justify={"center"} align="center" gap={8} w={"100%"}>
-      <Text fz={"70px"} style={{ textAlign: "center" }}>
-        🎉
-      </Text>
-      <Text size="md" fw={600} style={{ textAlign: "center" }}>
-        Congratulations!
-      </Text>
-      <Text fw={600} style={{ textAlign: "center" }}>
-        Keep a reminder of your seed phrase somewhere safe. If you lose it, no one can help you get
-        it back. Even worse, you won’t be able to access your account ever again.
-      </Text>
-
-      <Flex
-        direction={"row"}
-        align={"center"}
-        justify={"center"}
-        gap={8}
-        style={{
-          cursor: "pointer",
-          caretColor: "transparent",
-          marginTop: "16px",
-        }}
-        w={"100%"}
+    <div style={{ textAlign: "center" }}>
+      <div
+        className="icon-disc"
+        data-tone="incoming"
+        style={{ width: 56, height: 56, margin: "0 auto 18px" }}
       >
-        <Button
-          variant="light"
-          fullWidth
-          onClick={() => {
-            dispatch(checkAuthPassword());
-          }}
-        >
-          Done
-        </Button>
-      </Flex>
-    </Flex>
+        <IconCheck size={28} stroke={2.4} />
+      </div>
+      <h1>Your wallet is ready</h1>
+      <p className={classes.lead}>
+        Keep the seed phrase somewhere safe. If it is lost, nobody can restore the wallet for you.
+      </p>
+      <Button
+        size="md"
+        miw={190}
+        autoFocus
+        onClick={() => {
+          dispatch(checkAuthPassword());
+        }}
+      >
+        Open wallet
+      </Button>
+    </div>
   );
 }

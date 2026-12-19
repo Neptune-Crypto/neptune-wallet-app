@@ -1,6 +1,6 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
 import { requestActivityTransactions, requestAvailableUtxos } from "@/utils/api/apis";
-import { HistoryData } from "@/utils/api/types";
+import { HistoryData, ReceivedOn } from "@/utils/api/types";
 import { bigNumberPlusToString } from "@/utils/common";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { getExecutionHistory } from "@/utils/storage";
@@ -11,10 +11,12 @@ import { DayHistory, HistoryState, HistoryUtxo, MerageHistory, UtxoItem } from "
 const initialState: HistoryState = {
   loadingActivityHistory: false,
   activityHistory: [],
+  activityFor: null,
   perDay: [],
   inExecutionTx: null,
   loadingAvailableUtxos: false,
   availableUtxos: [],
+  utxosFor: null,
 };
 
 const historySlice = createSlice({
@@ -31,6 +33,7 @@ const historySlice = createSlice({
     builder.addCase(queryActivityHistory.fulfilled, (state, action) => {
       state.loadingActivityHistory = false;
       state.activityHistory = action.payload.data;
+      state.activityFor = activityKey(action.meta.arg);
       state.perDay = action.payload.perDay;
     });
 
@@ -43,12 +46,21 @@ const historySlice = createSlice({
     builder.addCase(queryAvailableUtxosList.fulfilled, (state, action) => {
       state.loadingAvailableUtxos = false;
       state.availableUtxos = action.payload.data;
+      state.utxosFor = utxosKey(action.meta.arg);
     });
   },
 });
+/** Which list a request asks for, to tell a refresh from a different list. */
+export function activityKey(arg: { addressId: number; historyType?: string }) {
+  return `${arg.addressId}:${arg.historyType ?? "All"}`;
+}
+export function utxosKey(arg: { addressId: number; sortType?: string; containLocked?: boolean }) {
+  return `${arg.addressId}:${arg.sortType ?? "Amount"}:${!!arg.containLocked}`;
+}
+
 export const queryAvailableUtxosList = createAsyncThunk<
   { data: UtxoItem[] },
-  { serverUrl: string; sortType?: string; containLocked?: boolean }
+  { serverUrl: string; addressId: number; sortType?: string; containLocked?: boolean }
 >(
   "/api/history/queryAvailableUtxosList",
   async ({ serverUrl, sortType = "Amount", containLocked = false }) => {
@@ -57,8 +69,8 @@ export const queryAvailableUtxosList = createAsyncThunk<
     const data = res.data as UtxoItem[];
     if (sortType === "Amount") {
       data.sort((a, b) => Number(b.amount) - Number(a.amount));
-    } else if (sortType === "ID") {
-      data.sort((a, b) => Number(b.id) - Number(a.id));
+    } else if (sortType === "Date") {
+      data.sort((a, b) => b.confirm_height - a.confirm_height);
     }
     newList = data;
     if (!containLocked) {
@@ -104,7 +116,7 @@ function getTotalPerDay(activitys: MerageHistory[]) {
       Received: 0,
       Sent: 0,
       timestamp: timestamp - i * 24 * 60 * 60 * 1000,
-      data: i === 0 ? "Today" : format(new Date(timestamp - i * 24 * 60 * 60 * 1000), "MMM d"),
+      data: i === 0 ? "Today" : format(new Date(timestamp - i * 24 * 60 * 60 * 1000), "d MMM"),
     });
   }
   perDay.reverse();
@@ -190,6 +202,7 @@ async function handleTransaction(data: HistoryData[], addressId: number, history
       history.index = element.index;
       history.release_date = element.release_date;
       history.utxos = findUtxoHistoryByHeight(data, element.height);
+      history.receivedOn = receivedOnAt(data, element.height);
       if (historyType == "Sent") {
         if (!isPositive) {
           merageHistorys.push(history);
@@ -216,6 +229,16 @@ function findUtxoHistoryByHeight(data: HistoryData[], height: number) {
       });
     });
   return utxoHistorys;
+}
+
+function receivedOnAt(data: HistoryData[], height: number) {
+  const keys: ReceivedOn[] = [];
+  data.forEach(({ height: at, received_on: key }) => {
+    if (at !== height || !key) return;
+    const known = keys.some((k) => k.key_type === key.key_type && k.key_index === key.key_index);
+    if (!known) keys.push(key);
+  });
+  return keys;
 }
 
 export const {} = historySlice.actions;

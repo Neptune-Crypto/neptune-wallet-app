@@ -357,7 +357,7 @@ impl super::WalletState {
         name: String,
     ) -> Result<WatchOnlyAddressRecord> {
         let name = name.trim().to_string();
-        ensure!(!name.is_empty(), "A watch-only address must have a name");
+        ensure!(!name.is_empty(), "A watch-only address must have a name.");
 
         let key = WatchOnlyKey::parse(key_type, text, self.network)?;
         // `canonical` is the viewing key we persist and dedupe on; `address` is
@@ -374,10 +374,10 @@ impl super::WalletState {
         let preimage_stored: Option<String> = match &preimage_hex {
             Some(hex) => {
                 let preimage = Digest::try_from_hex(hex)
-                    .map_err(|_| anyhow!("Receiver preimage must be a hex-encoded digest"))?;
+                    .map_err(|_| anyhow!("Receiver preimage must be a hex-encoded digest."))?;
                 ensure!(
                     preimage.hash() == key.receiver_digest(),
-                    "Receiver preimage does not match this address"
+                    "Receiver preimage does not match this address."
                 );
                 Some(preimage.to_hex())
             }
@@ -391,7 +391,7 @@ impl super::WalletState {
             .fetch_optional(&self.pool)
             .await?;
         if existing.is_some() {
-            bail!("This watch-only address has already been added");
+            bail!("This watch-only address has already been added.");
         }
 
         let created_at = Timestamp::now().to_millis() as i64;

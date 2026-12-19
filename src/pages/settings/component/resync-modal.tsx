@@ -1,82 +1,82 @@
 import { resetToHeight } from "@/commands/wallet";
+import DialogFooter from "@/components/dialog-footer";
+import StartBlockField, { SCAN_FROM_START, ScanFrom } from "@/components/start-block-field";
 import { useLatestBlock } from "@/store/sync/hooks";
 import { notify } from "@/utils/notify";
-import { Alert, Button, Flex, FocusTrap, Modal, NumberInput, Stack, Text } from "@mantine/core";
+import { steadyDialog } from "@/utils/steady-dialog";
+import { Button, FocusTrap, Modal, Text } from "@mantine/core";
+import { IconInfoCircle } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 
 export default function ResyncModal({ opened, close }: { opened: boolean; close: () => void }) {
-  const [height, setHeight] = useState("0");
+  const [from, setFrom] = useState<ScanFrom>(SCAN_FROM_START);
+  const [height, setHeight] = useState<number | null>(0);
   const [loading, setLoading] = useState(false);
   const latestBlock = useLatestBlock();
-  // The backend rejects this too; checking here gives an inline error instead
-  // of a failed resync. Skipped while the tip is unknown (0).
-  const aboveTip = latestBlock > 0 && Number(height) > latestBlock;
+  // The backend rejects this too; checking here keeps Rescan disabled while
+  // the field shows why. Skipped while the tip is unknown (0).
+  const aboveTip = latestBlock > 0 && (height ?? 0) > latestBlock;
 
   useEffect(() => {
-    setHeight("0");
+    setFrom(SCAN_FROM_START);
+    setHeight(0);
     setLoading(false);
   }, [opened]);
 
   async function resyncHeight() {
     setLoading(true);
     try {
-      await resetToHeight(Number(height));
-      // The rollback is done; the forward re-scan continues in the background
+      await resetToHeight(height ?? 0);
+      // The rollback is done; the forward scan continues in the background
       // (progress shows on the sidebar sync card).
-      notify.success(`Re-scanning the chain from block ${height}.`, "Resync started");
+      notify.success(
+        `Scanning the chain again from block ${(height ?? 0).toLocaleString("en-US")}.`,
+        "Rescan started"
+      );
       close();
     } catch (error: any) {
-      notify.error(error, "Please try again.", "Couldn't resync account", { sticky: true });
+      notify.error(error, "Please try again.", "Couldn't start rescan", { sticky: true });
     }
     setLoading(false);
   }
   return (
-    <Modal opened={opened} onClose={close} title="Resync account history" centered>
+    <Modal opened={opened} onClose={close} title="Rescan the blockchain" {...steadyDialog(510)}>
       <FocusTrap.InitialFocus />
-      <Flex direction="column" gap={16}>
-        {/* Education, not just a warning: when to use it, what it does, and that
-            it is safe (a local-only rebuild: rollback + forward re-scan). */}
-        <Alert variant="light" color="yellow">
-          <Stack gap={8}>
-            <Text size="sm">
-              <b>When to use this:</b> if the active account's balance or history looks wrong or
-              incomplete — for example after importing with a too-recent start height, or if a
-              transaction seems to be missing.
-            </Text>
-            <Text size="sm">
-              Resyncing rolls the active account's local records back to the chosen height and
-              re-scans the blockchain forward to rebuild them. <b>Your coins are never affected</b>{" "}
-              — this only rebuilds this app's local view. It can take a while, like the original
-              sync.
-            </Text>
-          </Stack>
-        </Alert>
-        <NumberInput
-          label="Resync start height"
-          description="Use a height at or before the active account's first transaction. 0 re-scans the whole chain — slowest, but always correct."
-          placeholder="Enter height"
-          thousandSeparator=","
-          rightSection={null}
-          value={height}
-          allowDecimal={false}
-          allowNegative={false}
-          hideControls
-          onChange={(value) => setHeight(value.toString())}
-          min={0}
-          max={latestBlock > 0 ? latestBlock : undefined}
-          error={
-            aboveTip ? `Above the current chain tip (${latestBlock.toLocaleString()})` : undefined
-          }
-        />
+      <Text mb={10}>
+        Use this when the active account's balance or history looks wrong or incomplete: after
+        restoring with a start block that was too recent, say, or when a transaction seems to be
+        missing.
+      </Text>
+      <Text mb={14} c="var(--ink-2)">
+        The account's local records are rolled back to the block you pick and rebuilt by scanning
+        forward again. It can take as long as the first sync.
+      </Text>
+      <StartBlockField
+        label="Scan from"
+        from={from}
+        height={height}
+        latestBlock={latestBlock}
+        onChange={(nextFrom, nextHeight) => {
+          setFrom(nextFrom);
+          setHeight(nextHeight);
+        }}
+      />
+      <div className="note" style={{ marginTop: 14 }}>
+        <IconInfoCircle size={18} />
+        <span>Your coins are never affected. Only this app's local view is rebuilt.</span>
+      </div>
+      <DialogFooter>
+        <Button variant="default" onClick={close}>
+          Cancel
+        </Button>
         <Button
           loading={loading}
-          variant={"light"}
-          disabled={!height || aboveTip}
+          disabled={height === null || aboveTip}
           onClick={() => resyncHeight()}
         >
-          Resync
+          Rescan
         </Button>
-      </Flex>
+      </DialogFooter>
     </Modal>
   );
 }

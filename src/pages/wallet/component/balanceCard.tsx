@@ -1,173 +1,115 @@
-import AccountContextLabel from "@/components/account-context-label";
+import Amount from "@/components/amount";
+import CrossFade from "@/components/cross-fade";
+import InfoHint from "@/components/info-hint";
 import {
   useBalanceData,
+  useBalanceWalletId,
   useCurrentWalledId,
   useLoadingBalance,
   useWallets,
 } from "@/store/wallet/hooks";
-import { bigNumberMinus, bigNumberPlusToString } from "@/utils/common";
-import { Box, Card, Flex, Grid, LoadingOverlay, Text, Tooltip } from "@mantine/core";
-import { IconInfoCircle } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { balanceParts } from "@/utils/balance";
+import { useHideAmounts } from "@/utils/hide-amounts";
+import { Tooltip } from "@mantine/core";
+import { IconCheck, IconClock, IconEye, IconEyeOff, IconLock } from "@tabler/icons-react";
+import BigNumber from "bignumber.js";
+import { ReactNode } from "react";
+import classes from "./balanceCard.module.css";
 
-// Headline balance figure with de-emphasized decimals: the integer part is what
-// users scan for, and with the app-wide fixed 4 decimals a round balance would
-// otherwise read "29.0000" at full size — half the headline being zeros. Smaller
-// decimals extend the existing hierarchy (the NPT suffix is already smaller and
-// dimmer). Cards only: tables keep uniform digits for column alignment.
-function BalanceFigure({ value }: { value: string | number }) {
-  const [intRaw, fracRaw] = value.toString().split(".");
-  const intFormatted = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const frac = (fracRaw ?? "").padEnd(4, "0").slice(0, 4);
+interface PartProps {
+  label: string;
+  value: string;
+  icon: ReactNode;
+  hint?: string;
+  /** The part a user acts on, set apart from the rest. */
+  lead?: boolean;
+}
+
+function Part({ label, value, icon, hint, lead }: PartProps) {
+  const zero = new BigNumber(value).isZero();
+  const [hidden] = useHideAmounts();
   return (
-    <>
-      {intFormatted}
-      <span style={{ fontSize: "0.6em", opacity: 0.75 }}>.{frac}</span>
-    </>
+    <div
+      className={classes.part}
+      data-lead={lead || undefined}
+      // A dimmed line would tell a hidden zero from a hidden figure.
+      data-zero={(zero && !lead && !hidden) || undefined}
+    >
+      <dt>
+        <span className={`icon-disc wide-only ${classes.disc}`} aria-hidden="true">
+          {icon}
+        </span>
+        <span className={classes.label}>{label}</span>
+        {hint && <InfoHint topic={label} hint={hint} />}
+      </dt>
+      <dd>
+        <CrossFade value={value}>
+          <Amount value={value} />
+        </CrossFade>
+      </dd>
+    </div>
   );
 }
 
+// The active account's total, and beside it the parts that add up to it.
+// Available is the figure the Send page offers to spend.
 export default function BalanceCard() {
-  const [options, setOptions] = useState([] as any[]);
   const loading = useLoadingBalance();
-  const balanceData = useBalanceData();
-  // The cards show the ACTIVE account's balances; name it so that is unambiguous
-  // (the accounts table below shows per-account and portfolio totals).
-  const wallets = useWallets();
-  const currentWalletID = useCurrentWalledId();
-  const activeAccountName = wallets.find((w) => w.id === currentWalletID)?.name;
-  useEffect(() => {
-    handleOverviewData();
-  }, [balanceData]);
-  function handleOverviewData() {
-    let spendable_balance =
-      balanceData && balanceData.spendable_balance ? balanceData.spendable_balance : 0;
-    let pending_change = balanceData && balanceData.pending_change ? balanceData.pending_change : 0;
-    let total_balance = balanceData && balanceData.total_balance ? balanceData.total_balance : 0;
-    // total = spendable + time-locked + pending (expected incoming change), so
-    // locked here is strictly the time-locked bucket.
-    let lock_balance =
-      bigNumberMinus(bigNumberMinus(total_balance, spendable_balance), pending_change) > 0
-        ? bigNumberMinus(bigNumberMinus(total_balance, spendable_balance), pending_change)
-        : "0.0000";
-    // The Wallet page is the OWNERSHIP view: the card includes change awaiting
-    // confirmation (it's still the user's money), so the figure doesn't crash to
-    // 0 mid-send and agrees with the accounts table below. The SEND page is the
-    // action view and shows what's spendable right now — lifecycle detail lives
-    // there, where it constrains something. Here it's a tooltip, on demand.
-    const withPending = bigNumberPlusToString(
-      spendable_balance.toString(),
-      pending_change.toString()
-    );
-    const options = [
-      {
-        title: "Available balance",
-        // Ownership view: the figure includes change awaiting confirmation —
-        // still the user's money. The spendability story (and the awaiting-
-        // confirmation breakdown) lives on the Send page, where it constrains
-        // something; this card intentionally carries no pending-state affordance.
-        value: <BalanceFigure value={withPending} />,
-      },
-      {
-        title: "Locked balance",
-        tooltip: "Time-locked coins — funds you own that become spendable at a set date.",
-        value: <BalanceFigure value={lock_balance} />,
-      },
-    ];
-    setOptions(options);
-  }
-  function BaseCard({
-    title,
-    children,
-    hideButton,
-    tooltip,
-  }: {
-    title: string;
-    children: React.ReactNode;
-    hideButton?: boolean;
-    tooltip?: string;
-  }) {
-    // Both cards use white text; the gradients' light end is contrast-tuned to
-    // clear WCAG AA, and the deep end only darkens (see app.css, where the
-    // gradient classes live).
-    const textColor = "white";
-    return (
-      <Card
-        radius="lg"
-        p="lg"
-        w={"100%"}
-        // Fill the grid column so the pair always renders at equal height even
-        // if one card's content grows a line taller than the other's.
-        h={"100%"}
-        className={hideButton ? "balance-card-locked" : "balance-card-available"}
-      >
-        <Flex direction={"column"} w={"100%"} gap={8}>
-          <Flex
-            direction={"row"}
-            gap={4}
-            justify="center"
-            align="center"
-            style={{ whiteSpace: "nowrap" }}
-          >
-            <Text style={{ color: textColor, opacity: 0.8, fontWeight: "500", fontSize: "13px" }}>
-              {title}
-            </Text>
-            {tooltip && (
-              <Tooltip label={tooltip} multiline w={240} withArrow position="top">
-                <IconInfoCircle
-                  size={14}
-                  color={textColor}
-                  style={{ opacity: 0.75, cursor: "help" }}
-                />
-              </Tooltip>
-            )}
-          </Flex>
-          <Flex direction={"row"} gap={6} justify="center" align="baseline">
-            <Box pos="relative">
-              {/* While refreshing (e.g. after an account switch) the value is kept
-                  in state, so just dim it gently — a white LoadingOverlay flashed
-                  over the figure on the colored card. */}
-              <Text
-                style={{
-                  color: textColor,
-                  fontWeight: "500",
-                  fontSize: "32px",
-                  letterSpacing: "-0.02em",
-                  fontVariantNumeric: "tabular-nums",
-                  lineHeight: 1.1,
-                  opacity: loading ? 0.5 : 1,
-                  transition: "opacity 150ms ease",
-                }}
-              >
-                {children}
-              </Text>
-            </Box>
-            <Text style={{ color: textColor, fontWeight: "500", fontSize: "13px", opacity: 0.65 }}>
-              NPT
-            </Text>
-          </Flex>
-        </Flex>
-      </Card>
-    );
-  }
+  const { total, available, awaiting, locked } = balanceParts(useBalanceData());
+  const [hidden, setHidden] = useHideAmounts();
+  // The account the figure was read from: right after a switch, still the
+  // previous one. Before the first figure, the active account.
+  const balanceWalletId = useBalanceWalletId();
+  const currentWalletId = useCurrentWalledId();
+  const nameId = balanceWalletId >= 0 ? balanceWalletId : currentWalletId;
+  const name = useWallets()?.find((w) => w.id === nameId)?.name;
+  const label = name ? `${name} balance` : "Balance";
 
   return (
-    <Flex direction={"column"} w={"100%"} gap={8}>
-      <AccountContextLabel name={activeAccountName} />
-      <Box pos="relative">
-        <LoadingOverlay visible={false} zIndex={1000} overlayProps={{ radius: "sm", blur: 2 }} />
-        <Grid grow gutter={"lg"}>
-          {options.map((item, index) => {
-            return (
-              <Grid.Col key={index} span={6}>
-                <BaseCard title={item.title} hideButton={index === 1} tooltip={item.tooltip}>
-                  {item.value}
-                </BaseCard>
-              </Grid.Col>
-            );
-          })}
-        </Grid>
-      </Box>
-    </Flex>
+    // A refresh, after an account switch for example, dims the figures in place.
+    <div className={classes.cards} data-loading={loading || undefined}>
+      <div className={classes.total}>
+        <Tooltip label={hidden ? "Show amounts" : "Hide amounts"} position="left">
+          <button
+            type="button"
+            className={classes.eye}
+            aria-label="Hide amounts"
+            aria-pressed={hidden}
+            onClick={() => setHidden(!hidden)}
+          >
+            {hidden ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+          </button>
+        </Tooltip>
+        <span className={classes.totalLabel} title={label}>
+          {name ? (
+            <>
+              <span className={classes.accountName}>{name}</span>&nbsp;balance
+            </>
+          ) : (
+            label
+          )}
+        </span>
+        <span className={classes.figure}>
+          <CrossFade value={total}>
+            <Amount value={total} unit />
+          </CrossFade>
+        </span>
+      </div>
+      <dl className={`panel ${classes.parts}`}>
+        <Part lead label="Available" value={available} icon={<IconCheck size={14} />} />
+        <Part
+          label="Awaiting confirmation"
+          value={awaiting}
+          icon={<IconClock size={14} />}
+          hint="Coins coming back to you from a transaction that is not confirmed yet, such as change. They become available when it confirms."
+        />
+        <Part
+          label="Locked"
+          value={locked}
+          icon={<IconLock size={14} />}
+          hint="Time-locked coins. They are yours, and become available at a set date."
+        />
+      </dl>
+    </div>
   );
 }

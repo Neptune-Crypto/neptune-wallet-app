@@ -34,6 +34,10 @@ export interface WalletBalanceData {
   total_balance: string;
 }
 
+export interface WalletBalanceResponse extends WalletBalanceData {
+  wallet_id: number;
+}
+
 export interface PendingTransaction {
   tx_id: string;
   status: string;
@@ -46,6 +50,14 @@ export interface HistoryData {
   index: number;
   release_date: any;
   txid: string;
+  received_on?: ReceivedOn | null;
+}
+
+// Matches the Rust ReceivedOn struct.
+export interface ReceivedOn {
+  key_type: NeptuneKeyType;
+  key_index: number;
+  label?: string | null;
 }
 
 export interface SendInputItem {
@@ -87,7 +99,7 @@ export interface AddressBalance extends AddressTotals {
 // Matches the Rust AddressBalances struct
 export interface AddressBalances {
   by_key: AddressBalance[];
-  // Symmetric keys: change and the wallet's own mining rewards.
+  // Symmetric keys: change, and anything else paid to one.
   internal: AddressTotals;
   // UTXOs that match no known key.
   unattributed: AddressTotals;

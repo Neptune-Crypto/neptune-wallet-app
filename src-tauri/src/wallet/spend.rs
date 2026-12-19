@@ -30,6 +30,8 @@ use thiserror::Error;
 use tracing::*;
 
 use super::input::InputSelectionRule;
+use super::send_stop::SendStopped;
+use super::send_stop::SENDS;
 use crate::config::Config;
 use crate::prover::ProofBuilder;
 use crate::rpc::OutputInfo;
@@ -62,10 +64,16 @@ impl super::WalletState {
         must_include_utxos: Vec<i64>,
         accept_lustration: bool,
     ) -> anyhow::Result<(Transaction, Vec<OutputInfo>), SendError> {
+        // Taken before waiting for the lock, so a send queued behind another
+        // can be stopped too.
+        let stop = SENDS.begin();
         // Held for the whole send: until this transaction is recorded as pending,
         // its chosen inputs are invisible to input selection, so a second send
         // would happily pick them again.
         let _send_guard = self.send_lock.lock().await;
+        stop.check()?;
+        // Sleep would pause the proof, or cut the broadcast off.
+        let _awake = crate::os::keep_awake::KeepAwake::new("Sending a transaction");
         let tx_proving_capability = TxProvingCapability::ProofCollection;
 
         let (owned_utxo_notification_medium, unowned_utxo_notification_medium) =
@@ -181,6 +189,8 @@ impl super::WalletState {
                 ))));
             }
 
+            stop.check()?;
+
             // Shown for minutes while proving; on a rebuild it says why.
             let _ = crate::service::app::emit_event_to(
                 "main",
@@ -209,6 +219,11 @@ impl super::WalletState {
                     return Err(e.into());
                 }
             };
+
+            if let Err(stopped) = stop.begin_broadcast() {
+                info!("Send stopped by the user before its broadcast.");
+                return Err(stopped.into());
+            }
 
             let _ = crate::service::app::emit_event_to(
                 "main",
@@ -252,6 +267,7 @@ impl super::WalletState {
                 Ok(_txid) => break proven,
                 Err(BroadcastError::NotConfirmable) => {
                     info!("Node rejected the transaction as not confirmable.");
+                    stop.broadcast_refused();
                 }
                 Err(e) => return Err(e.into()),
             }
@@ -697,4 +713,6 @@ pub(crate) enum SendError {
     RequiresLustration(#[from] LustrationError),
     #[error(transparent)]
     NotConfirmable(#[from] NotConfirmableError),
+    #[error(transparent)]
+    Stopped(#[from] SendStopped),
 }

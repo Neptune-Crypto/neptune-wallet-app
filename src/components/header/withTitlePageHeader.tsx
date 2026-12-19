@@ -1,41 +1,58 @@
-import { Container, Divider, Flex, Space, Text } from "@mantine/core";
+import { Box, Container, Flex, Text } from "@mantine/core";
 
 export default function WithTitlePageHeader({
   children,
   title,
+  subtitle,
   buttons,
 }: {
   children: React.ReactNode | React.ReactNode[];
   title: string;
+  subtitle?: string;
+  /** Right side of the header. A view's single filled button belongs here. */
   buttons?: React.ReactNode;
 }) {
   return (
-    // pt keeps a small gap below the fixed window titlebar/controls overlay so
-    // top-right header buttons (e.g. "Clear logs") don't collide with the window
-    // controls. Lifted from 30 -> 10 to bring the title/content ~20px higher.
+    // The header row starts clear of the fixed window controls (32px), level
+    // with the sidebar logo.
     <Container
       fluid
       w={"100%"}
-      pt={10}
+      pt={44}
       style={{ height: "100vh", display: "flex", flexDirection: "column" }}
     >
-      <Flex direction={"column"} px={24} w={"100%"} style={{ flex: 1, minHeight: 0 }}>
-        <Space h={16} />
-        <Flex direction={"column"} gap={2}>
-          <Flex direction={"row"} justify={"space-between"} align={"center"}>
-            <Text fw={500} fz={24}>
+      {/* Capped and centred, so on a maximised window the two ends of a row
+          stay close together. */}
+      <Flex
+        direction={"column"}
+        px={24}
+        w={"100%"}
+        maw={1168}
+        mx={"auto"}
+        gap={18}
+        style={{ flex: 1, minHeight: 0 }}
+      >
+        {/* The title line is as tall as a button and the right side centres
+            on it, so both sit at one height with or without a subtitle. */}
+        <Flex direction={"row"} justify={"space-between"} align={"flex-start"} gap={16}>
+          <Box style={{ minWidth: 0 }}>
+            <Text component="h1" fw={650} fz={22} lh={"36px"} style={{ letterSpacing: "-0.015em" }}>
               {title}
             </Text>
-            {buttons ? buttons : null}
-          </Flex>
-          {/* size="sm" (2px) matches the Tabs.List bottom border thickness. */}
-          <Divider size="sm" />
+            {subtitle && (
+              <Text fz={13} c="var(--ink-2)" mt={-3}>
+                {subtitle}
+              </Text>
+            )}
+          </Box>
+          {buttons ? (
+            <Flex direction={"row"} align={"center"} gap={10} h={36} style={{ flexShrink: 0 }}>
+              {buttons}
+            </Flex>
+          ) : null}
         </Flex>
-        <Space h={16} />
-        {/* Flex-fill content region: a page can give its scroll area `flex: 1`
-            (instead of a hard-coded `h={calc(100vh - Npx)}`) and it will fill the
-            remaining height down to a single consistent bottom margin (paddingBottom
-            below). Pages still using a fixed-height scroll area are unaffected. */}
+        {/* Flex-fill content region: a page gives its scroll area `flex: 1` and
+            it fills the remaining height down to one consistent bottom margin. */}
         <Flex direction={"column"} style={{ flex: 1, minHeight: 0, paddingBottom: 24 }}>
           {children}
         </Flex>

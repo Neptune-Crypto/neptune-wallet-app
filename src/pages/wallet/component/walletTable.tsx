@@ -1,19 +1,29 @@
 import { get_block_interval_ms } from "@/commands/config";
-import { removeWallet, renameWallet, setCurrentWallet } from "@/commands/wallet";
+import { removeWallet, renameWallet } from "@/commands/wallet";
+import Amount from "@/components/amount";
+import DialogFooter from "@/components/dialog-footer";
 import MonoText from "@/components/mono-text";
+import Tag from "@/components/tag";
 import { useAppDispatch } from "@/store/hooks";
-import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
-import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { Wallet } from "@/store/types";
-import { useCurrentWalledId, useLoadingWallets, useWallets } from "@/store/wallet/hooks";
-import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
-import { bigNumberPlusToString } from "@/utils/common";
+import {
+  useBalanceData,
+  useBalanceWalletId,
+  useCurrentWalledId,
+  useLoadingWallets,
+  useWallets,
+} from "@/store/wallet/hooks";
+import { queryWallets } from "@/store/wallet/wallet-slice";
+import { openConfirm } from "@/utils/confirm";
+import { formatAmount, formatPercent } from "@/utils/format";
+import { useHideAmounts } from "@/utils/hide-amounts";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
+import { syncStatus } from "@/utils/sync-status";
+import { useSwitchAccount } from "@/utils/use-switch-account";
 import {
-  Badge,
   Box,
   Button,
   Checkbox,
@@ -21,7 +31,6 @@ import {
   Group,
   LoadingOverlay,
   Modal,
-  NumberFormatter,
   ScrollArea,
   Table,
   Text,
@@ -30,15 +39,11 @@ import {
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
 import { IconAlertTriangle, IconPlus } from "@tabler/icons-react";
+import BigNumber from "bignumber.js";
 import { useEffect, useState } from "react";
 import ActionMenu from "./action-menu";
 import AddWalletModal from "./add-wallet-modal";
 import ExportWalletModal from "./export-wallet-modal";
-
-function amount_to_fixed(amount: string) {
-  const [int = "0", frac = ""] = (amount || "0").split(".");
-  return `${int}.${frac.substring(0, 4).padEnd(4, "0")}`;
-}
 
 /**
  * Converts "blocks behind" into the human time the account is lagging by,
@@ -47,9 +52,10 @@ function amount_to_fixed(amount: string) {
  */
 function formatLag(blocksBehind: number, blockIntervalMs: number) {
   const mins = (blocksBehind * blockIntervalMs) / 60_000;
-  if (mins < 90) return `${Math.round(mins)} min`;
-  if (mins < 48 * 60) return `${Math.round(mins / 60)} h`;
-  return `${Math.round(mins / (24 * 60))} d`;
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+  if (mins < 90) return plural(Math.round(mins), "minute");
+  if (mins < 48 * 60) return plural(Math.round(mins / 60), "hour");
+  return plural(Math.round(mins / (24 * 60)), "day");
 }
 
 /** Per-account sync status, judged against the latest known chain block. */
@@ -72,7 +78,7 @@ function SyncStatusCell({
   const lag = (behind: number) =>
     blockIntervalMs != null
       ? formatLag(behind, blockIntervalMs)
-      : `${behind.toLocaleString()} ${behind === 1 ? "block" : "blocks"}`;
+      : `${behind.toLocaleString("en-US")} ${behind === 1 ? "block" : "blocks"}`;
   // The wallet-list snapshot only refreshes on refetches; for the active
   // account the sync events carry the processed height live.
   const syncHeight =
@@ -85,54 +91,58 @@ function SyncStatusCell({
   let detail: string;
 
   if (syncHeight == null) {
-    color = "gray";
+    color = "var(--ink-3)";
     label = "Not synced";
-    detail = "This account has not synced yet";
+    detail = "This account has not synced yet.";
   } else {
-    const height = `block ${syncHeight.toLocaleString()}`;
+    const height = `block ${syncHeight.toLocaleString("en-US")}`;
     const behind = latestBlock - syncHeight;
     if (latestBlock <= 0) {
       // Latest chain height unknown (e.g. right after startup): state the
       // height without judging freshness.
-      color = "gray";
+      color = "var(--ink-3)";
       label = `At ${height}`;
-      detail = `Synced to ${height}`;
+      detail = `Synced to ${height}.`;
     } else if (behind < -2) {
       // A start height above the tip: the scan waits for the chain to reach it
       // and finds nothing until then. A stale latest height can trail the
       // synced one by a block or two, so only a clear gap is flagged.
-      color = "red";
-      label = "Above chain tip";
-      detail = `Synced height ${height} is above the chain tip ${latestBlock.toLocaleString()} — nothing is scanned until the chain reaches it. Resync from a lower height.`;
-    } else if (behind <= 0) {
-      color = "green";
+      color = "var(--color-negative)";
+      label = "Above newest block";
+      detail = `Synced to ${height}, above the newest block ${latestBlock.toLocaleString("en-US")}. Nothing is scanned until the chain gets there. Rescan from Settings with a lower start block.`;
+    } else if (behind <= 0 || (isActive && behind === 1)) {
+      // One block behind is the gap before the newest block is scanned; the
+      // sidebar calls it synced too.
+      color = "var(--color-positive)";
       label = "Synced";
-      detail = `Synced to ${height}`;
+      detail =
+        behind <= 0
+          ? `Synced to ${height}.`
+          : `Synced to ${height}; block ${latestBlock.toLocaleString("en-US")} is next.`;
     } else if (isActive) {
       // The sync loop follows the active account, so its lag is being fixed:
-      // 1-2 blocks is the normal rhythm between polls, more is a catch-up.
+      // 2 blocks is still the normal rhythm between polls, more is a catch-up.
       if (behind <= 2) {
-        color = "green";
+        color = "var(--color-positive)";
         label = "Syncing";
-        detail = `Synced to ${height} of ${latestBlock.toLocaleString()} — catching up automatically`;
+        detail = `Synced to ${height} of ${latestBlock.toLocaleString("en-US")}. Catching up automatically.`;
       } else {
-        // Same label as an inactive account's lag: the countdown itself, the
-        // Active badge, and the bottom left indicator already mark this row
-        // as being worked on, and a "Syncing" prefix would set the column's
-        // worst case width. The tooltip keeps the distinction.
-        color = "yellow";
-        label = `${lag(behind)} behind`;
-        detail = `${behind.toLocaleString()} blocks behind — synced to ${height} of ${latestBlock.toLocaleString()} — catching up automatically`;
+        color = "var(--accent)";
+        label = `Syncing · ${formatPercent(syncStatus(syncHeight, latestBlock).percent)}`;
+        detail = `${behind.toLocaleString("en-US")} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString("en-US")}, catching up automatically.`;
       }
     } else {
       // Nothing syncs an inactive account; its lag only grows until the user
       // switches to it. Time-first: "how old is this balance" is the question
       // the cell answers; exact block counts live in the tooltip.
-      color = "yellow";
+      color = "var(--warning-mark)";
       label = `${lag(behind)} behind`;
-      detail = `${behind.toLocaleString()} blocks behind — synced to ${height} of ${latestBlock.toLocaleString()}`;
+      detail = `${behind.toLocaleString("en-US")} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString("en-US")}.`;
     }
   }
+
+  // A never-scanned account gets a ring, so it differs from the rest by shape too.
+  const ring = syncHeight == null;
 
   return (
     <Flex align="center" gap={6} title={detail}>
@@ -143,11 +153,12 @@ function SyncStatusCell({
         h={8}
         style={{
           borderRadius: "50%",
-          backgroundColor: `var(--mantine-color-${color}-6)`,
+          backgroundColor: ring ? undefined : color,
+          boxShadow: ring ? `inset 0 0 0 1.5px ${color}` : undefined,
           flexShrink: 0,
         }}
       />
-      <Text size="sm" style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+      <Text c="var(--ink-2)" style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
         {label}
       </Text>
     </Flex>
@@ -159,25 +170,24 @@ function SyncStatusCell({
 function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm: () => void }) {
   const [acknowledged, setAcknowledged] = useState(false);
   const hasFunds = /[1-9]/.test(wallet.balance || "");
-  const shown = amount_to_fixed(wallet.balance || "0");
+  const shown = formatAmount(wallet.balance);
   const shownAmount = hasFunds && shown === "0.0000" ? "less than 0.0001" : shown;
+  const [amountsHidden] = useHideAmounts();
   return (
     <Flex direction={"column"} gap={16}>
-      <Text size="sm">
-        Are you sure you want to delete "{wallet.name}"? Its secret key will be erased from this
-        device — without your seed phrase backup, you will permanently lose access to its funds.
+      <Text>
+        "{wallet.name}" and its secret key are erased from this computer. Without your seed phrase
+        backup, you will permanently lose access to its funds.
       </Text>
       {hasFunds ? (
-        <Flex align="center" gap={6}>
-          <IconAlertTriangle size={14} color="var(--mantine-color-orange-6)" />
-          <Text size="sm" c="#c2410c" fw={600}>
-            This account holds {shownAmount} NPT.
-          </Text>
-        </Flex>
+        <div className="note" data-tone="warning">
+          <IconAlertTriangle size={18} />
+          <span>
+            {amountsHidden ? "This account holds funds." : `This account holds ${shownAmount} NPT.`}
+          </span>
+        </div>
       ) : (
-        <Text size="sm" c="dimmed">
-          This account's balance is 0.0000 NPT.
-        </Text>
+        <Text c="dimmed">This account's balance is 0.0000 NPT.</Text>
       )}
       <Checkbox
         size="sm"
@@ -185,13 +195,12 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
         checked={acknowledged}
         onChange={(event) => setAcknowledged(event.currentTarget.checked)}
       />
-      <Group justify="flex-end">
+      <DialogFooter>
         <Button variant="default" onClick={() => modals.closeAll()}>
           Cancel
         </Button>
         <Button
-          color="red.9"
-          variant="light"
+          color="red"
           disabled={!acknowledged}
           onClick={() => {
             modals.closeAll();
@@ -200,7 +209,7 @@ function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm
         >
           Delete
         </Button>
-      </Group>
+      </DialogFooter>
     </Flex>
   );
 }
@@ -220,7 +229,6 @@ export default function WalletTable() {
       .then(setBlockIntervalMs)
       .catch(() => {});
   }, []);
-  const { serverUrl } = useSettingActionData();
   const dispatch = useAppDispatch();
   const [showAddWalletModal, setShowAddWalletModal] = useState(false);
 
@@ -230,33 +238,21 @@ export default function WalletTable() {
   const [renameWalletData, setRenameWalletData] = useState({} as Wallet);
   const [renameValue, setRenameValue] = useState("");
 
-  // Portfolio total across all accounts. Sum the already-formatted per-account
-  // values (what the column shows) rather than the raw balances, so the result
-  // stays a plain number and matches the table.
+  // The card's live figure is the newest for its account. Right after a switch
+  // that is still the previous account, until the new one's figure arrives.
+  const balanceData = useBalanceData();
+  const balanceWalletId = useBalanceWalletId();
+  const balanceOf = (w: Wallet) =>
+    w.id === balanceWalletId ? balanceData.total_balance : w.balance;
+
+  // Portfolio total across all accounts. Each balance is cut to the four
+  // decimals its row shows before summing, so the total matches the column.
   const totalBalance = (wallets ?? []).reduce(
-    (sum, w) => bigNumberPlusToString(sum, amount_to_fixed(w.balance || "0") || "0"),
-    "0"
+    (sum, w) => sum.plus(new BigNumber(balanceOf(w) || 0).decimalPlaces(4, BigNumber.ROUND_DOWN)),
+    new BigNumber(0)
   );
 
-  async function changeWallet(wallet: Wallet) {
-    let canChange = currentWalletID != wallet.id;
-    if (canChange) {
-      const id = notify.loading("Changing account", "Switching to " + wallet.name);
-      await setCurrentWallet(wallet.id);
-      await refreshWalletData();
-      notify.done(id, "Account changed", "Switched to " + wallet.name);
-    }
-  }
-
-  async function refreshWalletData() {
-    try {
-      setTimeout(() => {
-        dispatch(querySyncBlockStatus({ serverUrl }));
-        dispatch(queryWallets());
-        dispatch(queryWalletBalance({ serverUrl }));
-      }, 200);
-    } catch (error) {}
-  }
+  const { switchAccount: changeWallet, heldBySend } = useSwitchAccount();
 
   const stack = useModalsStack(["export-page", "rename-page"]);
   async function confirmRemoveWallet(wallet: Wallet) {
@@ -264,7 +260,7 @@ export default function WalletTable() {
       await removeWallet(wallet.id);
       remoceContact(wallet.address);
       dispatch(queryWallets());
-      notify.success("Account " + wallet.name + " has been deleted", "Account deleted");
+      notify.success(`"${wallet.name}" was deleted.`, "Account deleted");
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't delete account");
     }
@@ -282,20 +278,30 @@ export default function WalletTable() {
     try {
       await renameWallet(renameWalletData.id, name);
       dispatch(queryWallets());
-      notify.success('Account renamed to "' + name + '"', "Account renamed");
+      notify.success(`Account renamed to "${name}".`, "Account renamed");
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't rename account");
     }
     stack.closeAll();
   }
 
-  // Styled to match the Contacts page's delete confirmation, plus an explicit
-  // acknowledgement checkbox: deletion irrecoverably erases the account's keys,
-  // so a reflexive confirm-click alone is not enough.
   function onClickRemoveWallet(wallet: Wallet) {
+    if (wallet.id === currentWalletID) {
+      openConfirm({
+        title: "Switch accounts first",
+        children: (
+          <Text>
+            "{wallet.name}" is the active account, and the active account cannot be deleted. Switch
+            to another account, then delete this one.
+          </Text>
+        ),
+        labels: { confirm: "OK", cancel: "Cancel" },
+        cancelProps: { display: "none" },
+      });
+      return;
+    }
     modals.open({
       title: "Delete this account?",
-      centered: true,
       children: (
         <DeleteAccountConfirm wallet={wallet} onConfirm={() => confirmRemoveWallet(wallet)} />
       ),
@@ -310,6 +316,36 @@ export default function WalletTable() {
     }, 200);
   }
 
+  // A randomness file is read into the active account, so any other account
+  // is offered a switch instead.
+  function onClickImportRandomness(wallet: Wallet) {
+    if (wallet.id !== currentWalletID) {
+      openConfirm({
+        title: "Switch to this account first",
+        children: (
+          <Text>
+            A randomness file is imported into the active account. Switch to "{wallet.name}", then
+            choose Import randomness file again.
+          </Text>
+        ),
+        labels: { confirm: "Switch account", cancel: "Cancel" },
+        onConfirm: () => changeWallet(wallet),
+      });
+      return;
+    }
+    openConfirm({
+      title: "Import randomness file",
+      children: (
+        <Text>
+          Recovers funds from an incoming randomness (.dat) file, such as one exported from
+          neptune-core. What it finds is added to "{wallet.name}".
+        </Text>
+      ),
+      labels: { confirm: "Choose file", cancel: "Cancel" },
+      onConfirm: handleImportRandomness,
+    });
+  }
+
   function onClickExportWallet(wallet: Wallet) {
     setExportWalletData(wallet);
     setShowExportWalletModal(true);
@@ -322,7 +358,8 @@ export default function WalletTable() {
   const rows = wallets.map((element, index) => (
     <Table.Tr
       key={index}
-      bg={currentWalletID === element.id ? "var(--mantine-color-blue-light)" : undefined}
+      // The active row is no switch target, so it skips the hover tint.
+      bg={currentWalletID === element.id ? "var(--surface)" : undefined}
       // Row click switches the active account (the menu's Switch item remains);
       // interactive cells below stop propagation so they don't trigger a switch.
       // Skip when the user was drag-selecting text (e.g. an address) — that
@@ -336,34 +373,20 @@ export default function WalletTable() {
     >
       <Table.Td>
         <Flex direction={"row"} align={"center"} gap={8}>
-          <Text>{element.name}</Text>
-          {currentWalletID === element.id && (
-            <Badge color="blue" variant="filled" size="sm">
-              Active
-            </Badge>
-          )}
+          <Text fw={560}>{element.name}</Text>
+          {currentWalletID === element.id && <Tag tone="accent">Active</Tag>}
         </Flex>
       </Table.Td>
-      <Table.Td>
+      <Table.Td className="wide-only">
         {/* The whole cell must deliver the switch the row's pointer cursor
             promises; the copy button stops its own propagation, and the row
             handler skips text selections. */}
         <Flex direction={"row"} gap={8} align={"center"}>
-          <MonoText value={element.address} />
+          <MonoText value={element.address} c="var(--ink-2)" />
         </Flex>
       </Table.Td>
-      <Table.Td>
-        {
-          /* Right-aligned like any numeric column: centered values float by their
-             own width, so short balances sit visibly off the column edge. Tabular
-             figures keep digit columns lined up between rows. */
-          <Flex direction={"row"} align={"center"} gap={8} justify={"end"}>
-            <Text fw={600} c="var(--color-positive)" style={{ fontVariantNumeric: "tabular-nums" }}>
-              {amount_to_fixed(element.balance ?? "0")}
-            </Text>
-            NPT
-          </Flex>
-        }
+      <Table.Td ta="right">
+        <Amount value={balanceOf(element)} fw={620} />
       </Table.Td>
       <Table.Td style={{ paddingLeft: 32 }}>
         <SyncStatusCell
@@ -383,7 +406,7 @@ export default function WalletTable() {
             onClickRemoveWallet(element);
           }}
           exportWallet={() => onClickExportWallet(element)}
-          importRandomness={handleImportRandomness}
+          importRandomness={() => onClickImportRandomness(element)}
         />
       </Table.Td>
     </Table.Tr>
@@ -401,7 +424,7 @@ export default function WalletTable() {
             <Button onClick={stack.closeAll} variant="default">
               Cancel
             </Button>
-            <Button onClick={() => confirmExportWallet()} color="red.9">
+            <Button onClick={() => confirmExportWallet()} color="red">
               Confirm
             </Button>
           </Group>
@@ -411,49 +434,58 @@ export default function WalletTable() {
           <TextInput
             data-autofocus
             label="Account name"
-            placeholder="Enter a name for your account"
+            placeholder="Savings, for example"
             value={renameValue}
             onChange={(event) => setRenameValue(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") confirmRenameWallet();
             }}
           />
-          <Group mt="lg" justify="flex-end">
+          <DialogFooter>
             <Button onClick={stack.closeAll} variant="default">
               Cancel
             </Button>
-            <Button
-              onClick={() => confirmRenameWallet()}
-              variant="light"
-              disabled={!renameValue.trim()}
-            >
+            <Button onClick={() => confirmRenameWallet()} disabled={!renameValue.trim()}>
               Save
             </Button>
-          </Group>
+          </DialogFooter>
         </Modal>
       </Modal.Stack>
       <AddWalletModal opened={showAddWalletModal} onClose={() => setShowAddWalletModal(false)} />
-      <Flex direction={"row"} justify={"space-between"} align={"center"} mb={"sm"}>
+      <Flex direction={"row"} justify={"space-between"} align={"center"} mb={4}>
+        <Flex direction={"row"} align={"baseline"} gap={12}>
+          <Text fw={620}>Accounts</Text>
+          {wallets.length > 1 && (
+            <Text c="var(--ink-2)">
+              All accounts{" "}
+              <Text span fw={620} c="var(--ink)">
+                <Amount value={totalBalance} unit />
+              </Text>
+            </Text>
+          )}
+        </Flex>
         <Button
-          variant="light"
+          variant="default"
           size="xs"
-          onClick={() => setShowAddWalletModal(true)}
-          leftSection={<IconPlus size={14} />}
+          // Held during a send, since a new account becomes the active one.
+          onClick={() => {
+            if (!heldBySend("Add an account")) setShowAddWalletModal(true);
+          }}
+          leftSection={<IconPlus size={15} />}
         >
           Add account
         </Button>
-        {wallets.length > 1 && (
-          <Text size="sm" fw={500}>
-            Total across {wallets.length} accounts:{" "}
-            <NumberFormatter value={totalBalance} thousandSeparator /> NPT
-          </Text>
-        )}
       </Flex>
       {/* No offsetScrollbars: it pads the right edge by the scrollbar size whenever
           the list scrolls, pushing the table 8px out of line with the balance cards
           and the portfolio total above. The thin auto scrollbar overlays instead —
           same behavior as the History/Send page scroll areas. */}
-      <ScrollArea style={{ flex: 1, minHeight: 0 }} type="auto" scrollbarSize={8}>
+      <ScrollArea
+        className="panel panel-clip"
+        style={{ flex: "0 1 auto", minHeight: 0 }}
+        type="auto"
+        scrollbarSize={8}
+      >
         <Box pos="relative">
           {/* Overlay only while the list is EMPTY (first load). Background
               refetches (each new block, post-send/forget) swap data in place —
@@ -463,28 +495,22 @@ export default function WalletTable() {
           <LoadingOverlay
             visible={loading && (wallets ?? []).length === 0}
             zIndex={1000}
-            overlayProps={{ radius: "sm", blur: 2 }}
-            loaderProps={{ color: "blue" }}
+            overlayProps={{ radius: 14, blur: 2 }}
           />
-          <Table
-            stickyHeader
-            verticalSpacing="sm"
-            striped
-            highlightOnHover
-            styles={{
-              thead: {
-                fontSize: "14px",
-                fontWeight: 600,
-              },
-            }}
-          >
+          <Table stickyHeader highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Account name</Table.Th>
-                <Table.Th>Address</Table.Th>
-                <Table.Th style={{ textAlign: "right" }}>Total balance</Table.Th>
-                <Table.Th style={{ paddingLeft: 32 }}>Sync status</Table.Th>
-                <Table.Th>Actions</Table.Th>
+                <Table.Th>Account</Table.Th>
+                <Table.Th className="wide-only">Address</Table.Th>
+                {/* Fixed widths, so a status change ("Synced" to "Syncing · 62.0%")
+                    never moves the figures. */}
+                <Table.Th ta="right" w={150}>
+                  Balance (NPT)
+                </Table.Th>
+                <Table.Th w={190} style={{ paddingLeft: 32 }}>
+                  Sync status
+                </Table.Th>
+                <Table.Th w={60} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>{rows}</Table.Tbody>

@@ -1,34 +1,46 @@
-import { ellipsisFormatLen } from "@/utils/ellipsis-format";
+import { ELLIPSIS, shortenParts } from "@/utils/format";
 import { Flex, Text } from "@mantine/core";
 import CopyedIcon from "./copyed-icon";
 
-// One place to render any machine string — address, transaction id, UTXO hash,
-// output commitment. Monospace so every fixed-length (N...N) abbreviation is the
-// same pixel width (copy icons line up across table rows) and equal-width glyphs
-// make character-by-character verification easier. Pairs the text with a copy
-// button unless `copy={false}` (e.g. a read-only line in a confirm modal).
+// Renders an address, transaction id or hash. Monospace, so shortened values
+// line up and compare character by character. Has a copy button unless
+// `copy={false}`.
 interface MonoTextProps {
   value: string;
-  /** Head/tail length of the abbreviation. Ignored when `full`. */
+  /** Head and tail length of the shortened form. Ignored when `full`. */
   chars?: number;
-  /** Render the whole value (wrapping) instead of abbreviating. */
+  /** Render the whole value (wrapping) instead of shortening it. */
   full?: boolean;
-  /** Show the copy button (default true). */
   copy?: boolean;
   copyLabel?: string;
-  size?: string;
+  fz?: number | string;
   c?: string;
   fw?: number;
   ta?: "left" | "center" | "right";
 }
 
+// Tables hide the `mono-extra` pieces in narrow windows (app.css).
+function Shortened({ value, chars }: { value: string; chars?: number }) {
+  const parts = shortenParts(value, chars);
+  if (!parts) return <>{value}</>;
+  return (
+    <>
+      {parts.head}
+      <span className="mono-extra">{parts.headExtra}</span>
+      {ELLIPSIS}
+      <span className="mono-extra">{parts.tailExtra}</span>
+      {parts.tail}
+    </>
+  );
+}
+
 export default function MonoText({
   value,
-  chars = 15,
+  chars,
   full = false,
   copy = true,
-  copyLabel = "Copy",
-  size,
+  copyLabel = "Copy address",
+  fz = 14,
   c,
   fw,
   ta,
@@ -36,19 +48,19 @@ export default function MonoText({
   const text = (
     <Text
       ff="monospace"
-      size={size}
+      fz={fz}
       c={c}
       fw={fw}
       ta={ta}
       style={full ? { wordBreak: "break-all" } : { whiteSpace: "nowrap" }}
     >
-      {full ? value : ellipsisFormatLen(value, chars)}
+      {full ? value : <Shortened value={value ?? ""} chars={chars} />}
     </Text>
   );
 
   if (!copy) return text;
   return (
-    <Flex direction="row" gap={8} align="center">
+    <Flex direction="row" gap={4} align="center">
       {text}
       <CopyedIcon size={16} value={value} tooltipLable={copyLabel} />
     </Flex>

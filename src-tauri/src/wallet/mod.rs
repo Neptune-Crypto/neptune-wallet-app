@@ -61,6 +61,7 @@ pub(crate) mod block_cache;
 mod key_cache;
 pub(crate) mod keys;
 mod pending;
+pub(crate) mod send_stop;
 mod spend;
 pub(crate) mod sync;
 pub(crate) mod wallet_file;
@@ -93,7 +94,7 @@ pub(crate) struct WalletState {
     pub(crate) pool: Pool<Sqlite>,
     updater: TransactionUpdater,
     key_cache: key_cache::KeyCache,
-    id: i64,
+    pub(crate) id: i64,
 
     /// Guards wallet state against concurrent mutation. Held while a block is
     /// applied, and while a send reads or writes the tables a block touches. Not
@@ -107,6 +108,11 @@ pub(crate) struct WalletState {
 }
 
 impl WalletState {
+    /// Whether a send is under way, proving included.
+    pub(crate) fn is_sending(&self) -> bool {
+        self.send_lock.try_lock().is_err()
+    }
+
     pub(crate) async fn new_from_config(config: &Config) -> Result<Self> {
         let wallet_config = config.get_current_wallet().await?;
         let database = Self::wallet_database_path(config, wallet_config.id).await?;

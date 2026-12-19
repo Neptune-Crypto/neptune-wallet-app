@@ -70,7 +70,7 @@ pub(crate) fn error_dialog(app: &tauri::AppHandle, message: &str) {
 
     app.dialog()
         .message(message)
-        .title("error")
+        .title("Error")
         .buttons(MessageDialogButtons::Ok)
         .blocking_show();
     std::process::exit(1)

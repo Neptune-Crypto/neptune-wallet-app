@@ -13,13 +13,22 @@ import App from "./App";
 import { store } from "./store";
 import theme from "./theme";
 
-// Mantine's default "dimmed" (gray-6, #868e96) is only ~3.2:1 on the app's
-// #f7faff background — below WCAG AA (4.5:1) for normal text. Override it app-wide
-// with a darker gray that clears AA while still reading as muted secondary text.
+// Mantine's text colours, matched to the app's ink scale; the dimmed one clears
+// WCAG AA on the tinted background. The greys below are the ones Mantine draws
+// controls, icons, tooltips and menus with.
 const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {},
   light: {
-    "--mantine-color-dimmed": "#63696f",
+    "--mantine-color-text": "#14162c",
+    "--mantine-color-dimmed": "#555b70",
+    "--mantine-color-error": "#c42b2b",
+    "--mantine-color-default-border": "#d9dcea",
+    "--mantine-color-placeholder": "#62687f",
+    "--mantine-color-black": "#14162c",
+    "--mantine-color-gray-9": "#14162c",
+    "--mantine-color-gray-7": "#555b70",
+    "--mantine-color-gray-6": "#62687f",
+    "--mantine-color-gray-2": "#e3e6f0",
   },
   dark: {},
 });
@@ -29,9 +38,13 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <Provider store={store}>
       <HashRouter>
         <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver}>
-          {/* paddingTop offsets the toasts from the top via padding (not `top`,
-              which broke pointer events on the overlay). */}
-          <Notifications styles={{ root: { paddingTop: 24 } }} />
+          {/* Only the toasts take clicks, not the empty areas that hold them. */}
+          <Notifications
+            styles={{
+              root: { pointerEvents: "none" },
+              notification: { pointerEvents: "auto" },
+            }}
+          />
           <ModalsProvider>
             <App />
           </ModalsProvider>

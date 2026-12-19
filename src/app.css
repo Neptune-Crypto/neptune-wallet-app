@@ -3,26 +3,61 @@
 @tailwind utilities;
 
 :root {
-  --background: #f7faff;
-  --foreground: #171717;
+  --background: #f5f7fc;
+  --foreground: #14162c;
+  /* Text: primary, secondary, labels. Lines: borders, row separators. */
+  --ink: #14162c;
+  --ink-2: #555b70;
+  --ink-3: #62687f;
+  --line: #e3e6f0;
+  --line-2: #eef0f6;
+  --field-line: #a9aec2;
+  --surface: #ffffff;
+  --accent: #3e46ca;
+  --accent-deep: #2832a2;
+  --accent-soft: #eceefc;
+  --positive-soft: #e5f5ec;
+  --warning: #9a5800;
+  --warning-soft: #fff3de;
+  /* Text and edge of a warning note, on --warning-soft. */
+  --warning-ink: #5f3900;
+  --warning-line: #f3dcae;
+  /* A warning dot beside its label: lighter than the green and grey dots, so
+     it differs from them in brightness, not hue alone. */
+  --warning-mark: #e8890c;
+  /* Edge of an accent note, on --accent-soft. */
+  --accent-line: #d5d9f8;
+  --negative-soft: #fdecec;
   --navbarbackground: #141432;
   --navbarhovercolor: #202038;
   --navbaractivebackground: #32325f;
   --navbarcolor: #b5b6c9;
   --navbaractivecolor: #ffffff;
   --synccardbackground: #141432;
-  /* Balance-card gradients: the light end is the contrast-tuned base (>=4.5:1
-     with white text); the deep end only darkens, so contrast never drops. */
-  --balancebackground: #6672b0;
+  /* Balance card gradient. Dark enough that the label, the decimals and the
+     unit, faded by opacity, still clear 4.5:1 mid-card, where they sit. */
+  --balancebackground: #5c68a8;
   --balancebackgrounddeep: #3a4373;
-  --lockbalancebackground: #a96400;
-  --lockbalancebackgrounddeep: #653c00;
   --primaryhighlight: #6972ff;
-  /* Semantic money colors: green = gains/positive amounts ONLY, red = losses
-     (same red-9 as destructive buttons). Tune the whole app here. */
-  --color-positive: #2b8a3e;
-  --color-negative: #c92a2a;
-  --body-radius: 13px;
+  /* Green for money coming in and for what is done or valid; red for errors
+     and destructive actions. */
+  --color-positive: #1c7c45;
+  --color-negative: #c42b2b;
+  --body-radius: 14px;
+}
+
+/* Geist Mono (SIL Open Font License, assets/fonts/GeistMono-LICENSE.txt) for
+   addresses and identifiers: the same face on every system, with letters as
+   tall as the text beside them. Latin only, as an address needs nothing more. */
+@font-face {
+  font-family: "Geist Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 body {
@@ -32,6 +67,26 @@ body {
      so Mantine components and raw elements render in one typeface. */
   font-family: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   overflow: hidden;
+}
+
+/* Running text breaks evenly, so a paragraph avoids ending on one short word. */
+p,
+.mantine-Text-root {
+  text-wrap-style: pretty;
+}
+
+/* Bold inside running text, on the theme's weight scale. */
+b,
+strong {
+  font-weight: 620;
+}
+
+/* Selected text in the accent's tint; on the navy sidebar, in white. */
+::selection {
+  background: rgba(62, 70, 202, 0.24);
+}
+.mantine-AppShell-navbar ::selection {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .main {
@@ -45,35 +100,308 @@ body {
   height: 100vh;
 }
 
-/* Balance cards: gradient surfaces. Classes (with !important) rather than inline
-   styles so they reliably beat the Card/Paper background-color. */
-.balance-card-available {
-  /* Faint concentric arcs sweeping in from past the top-right corner, over the
-     base gradient — subtle texture, kept well below the figures' legibility. */
-  background:
-    repeating-radial-gradient(
-      circle at 112% -18%,
-      transparent 0 26px,
-      rgba(255, 255, 255, 0.045) 26px 27.5px
-    ),
-    linear-gradient(135deg, var(--balancebackground) 0%, var(--balancebackgrounddeep) 100%) !important;
+/* Field borders dark enough to see on a white panel. A field in error keeps
+   Mantine's red, and focus has its own colour. */
+:root[data-mantine-color-scheme="light"]
+  .mantine-Input-wrapper[data-variant="default"]:not([data-error]) {
+  --input-bd: var(--field-line);
 }
-.balance-card-locked {
-  background:
-    repeating-radial-gradient(
-      circle at 112% -18%,
-      transparent 0 26px,
-      rgba(255, 255, 255, 0.045) 26px 27.5px
-    ),
-    linear-gradient(135deg, var(--lockbalancebackground) 0%, var(--lockbalancebackgrounddeep) 100%) !important;
+:root[data-mantine-color-scheme="light"]
+  .mantine-Checkbox-input:not(:checked, :indeterminate, :disabled, [data-error]) {
+  border-color: var(--field-line);
+}
+/* Instructions in an empty field read as text, even where what is typed
+   there (an address) is set in Geist Mono. */
+.mantine-Input-input::placeholder {
+  font-family: var(--mantine-font-family);
 }
 
-/* Calmer tables: soft near-black data rows so they read a touch lighter than pure
-   black. Clears WCAG AAA on the app background. Cells that set an explicit `c=`
-   (e.g. the green balance) keep their color, since inline styles win. */
-.mantine-Table-td,
-.mantine-Table-td .mantine-Text-root {
-  color: #2b2f36;
+/* A filled or text button that cannot be pressed yet keeps its own colour,
+   faded, rather than Mantine's grey box: the main action still reads as one,
+   and a text button shows no box past the column it lines up with. */
+.mantine-Button-root:is(.btn-filled, [data-variant="subtle"]):where(:disabled, [data-disabled]):not(
+    [data-loading]
+  ) {
+  background: var(--button-bg, var(--mantine-primary-color-filled));
+  color: var(--button-color, var(--mantine-color-white));
+  opacity: 0.42;
+}
+
+/* Tabs: the open one in full ink over the accent line, the others in grey.
+   The pointer changes the colour only. One thin line runs under the row. */
+:root[data-mantine-color-scheme] .mantine-Tabs-root[data-variant="default"] {
+  --tab-border-color: var(--line);
+  --tab-hover-color: transparent;
+}
+.mantine-Tabs-list::before {
+  border-bottom-width: 1px;
+}
+.mantine-Tabs-tab {
+  color: var(--ink-3);
+}
+.mantine-Tabs-tab:hover:not([data-active]) {
+  border-color: transparent;
+  color: var(--ink-2);
+}
+.mantine-Tabs-tab[data-active] {
+  color: var(--ink);
+}
+
+/* Toasts rise above a page's bottom bar when it has one. Padding rather than
+   an offset, so Mantine's own gap from the window edge stays. */
+.mantine-Notifications-root[data-position="bottom-right"] {
+  padding-bottom: var(--toast-lift, 0px);
+}
+
+/* One table style: small uppercase column labels over roomy rows. */
+.mantine-Table-table {
+  --table-border-color: var(--line-2);
+  --table-hover-color: #f7f8fd;
+}
+.mantine-Table-th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-3);
+}
+.mantine-Table-thead {
+  --table-border-color: var(--line);
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.panel-clip {
+  overflow: hidden;
+}
+
+.section-label {
+  font-size: 11.5px;
+  font-weight: 620;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Amounts: tabular digits; the decimals step back. */
+.amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* A fixed tone, not opacity: green and muted amounts would fade too far. */
+.amount-decimals {
+  color: var(--ink-3);
+}
+.amount-unit {
+  margin-left: 0.35em;
+  font-size: 0.86em;
+  font-weight: 450;
+  color: var(--ink-3);
+}
+.amount[data-incoming] {
+  color: var(--color-positive);
+}
+.amount[data-hidden] {
+  letter-spacing: 0.08em;
+}
+
+/* A label that edits on click, with a pencil that darkens on hover and focus. */
+.label-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.label-edit > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.label-edit:hover > svg,
+.label-edit:focus-visible > svg {
+  color: var(--ink);
+}
+
+/* Info hints: a 24 px target round the 14 px icon, taking no extra room. */
+.info-hint {
+  display: inline-flex;
+  flex: none;
+}
+.info-hint > button {
+  display: inline-flex;
+  margin: -5px;
+  padding: 5px;
+  border-radius: 50%;
+  color: var(--ink-3);
+  cursor: help;
+}
+/* The ring hugs the icon, clear of the label beside it. */
+.info-hint > button:focus-visible {
+  outline-offset: -4px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1;
+  white-space: nowrap;
+  background: var(--line-2);
+  color: var(--ink-2);
+}
+/* The line under a checked field (fieldCheck): kept while empty, so a result
+   moves nothing. */
+.field-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 22px;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+.field-check[data-lines="2"] {
+  align-items: flex-start;
+  min-height: 38px;
+}
+
+.tag[data-tone="accent"] {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+.tag[data-tone="warning"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.tag[data-tone="positive"] {
+  background: var(--positive-soft);
+  color: var(--color-positive);
+}
+.tag[data-tone="negative"] {
+  background: var(--negative-soft);
+  color: var(--color-negative);
+}
+
+/* Round icon plate that leads a list row. */
+.icon-disc {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--line-2);
+  color: var(--ink-2);
+}
+.icon-disc[data-tone="incoming"] {
+  background: var(--positive-soft);
+  color: var(--color-positive);
+}
+.icon-disc[data-tone="pending"] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.icon-disc[data-tone="accent"] {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 18px;
+  border-top: 1px solid var(--line-2);
+}
+button.list-row {
+  width: 100%;
+  border-width: 1px 0 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.list-row:hover {
+  background: #f7f8fd;
+}
+button.list-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.list-heading {
+  padding: 10px 18px 6px;
+  border-top: 1px solid var(--line-2);
+  background: #fafbfe;
+}
+.list-heading:first-child,
+.list-row:first-child {
+  border-top: 0;
+}
+/* The size of the row's name, as amounts in tables. */
+.list-row > .amount {
+  font-size: 14px;
+}
+
+/* A label on the left, its value on the right. */
+.kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+}
+/* A figure on its own takes its label's size; a total sets its own. */
+.kv > .amount {
+  font-size: 14px;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.note[data-tone="warning"] {
+  border-color: var(--warning-line);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+.note > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Keeps a dialog's buttons in view while its body scrolls. */
+.dialog-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 18px -24px -20px;
+  padding: 14px 24px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 
 /* Flex-fill tab panels: the active panel (not [hidden]) fills its Tabs column so a
@@ -84,4 +412,74 @@ body {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+
+/* A row that was just added: tinted, then fading to plain. */
+@keyframes row-fresh {
+  from {
+    background-color: var(--accent-soft);
+  }
+}
+.row-fresh {
+  animation: row-fresh 1.8s ease-out;
+}
+
+/* A page fades in where it stands as it opens. */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+}
+.main-content > * {
+  animation: page-enter 140ms ease-out;
+}
+
+/* A changing figure: the old value fades out as the new one fades in. */
+.cross-fade {
+  display: inline-grid;
+  justify-items: end;
+}
+.cross-fade > * {
+  grid-area: 1 / 1;
+}
+@keyframes cross-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes cross-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.cross-fade-out {
+  animation: cross-fade-out 240ms ease forwards;
+}
+.cross-fade-in {
+  animation: cross-fade-in 240ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-fresh,
+  .main-content > *,
+  .cross-fade-in {
+    animation: none;
+  }
+  .cross-fade-out {
+    display: none;
+  }
+}
+
+/* Narrow windows: tables tighten so they fit without scrolling sideways, and
+   .wide-only parts hide. Addresses shorten further in tables only, so a dialog
+   that asks to check one keeps the longer form. */
+@media (max-width: 1079px) {
+  .mantine-Table-table .mantine-Table-th,
+  .mantine-Table-table .mantine-Table-td {
+    padding-inline: 10px;
+  }
+  .mantine-Table-table .mono-extra,
+  .wide-only {
+    display: none;
+  }
 }

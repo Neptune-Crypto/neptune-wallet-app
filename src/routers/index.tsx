@@ -1,9 +1,9 @@
 import {
-  IconArrowDownCircle,
+  IconArrowDownLeft,
+  IconArrowUpRight,
   IconEye,
   IconHistory,
   IconSettings,
-  IconTransfer,
   IconUsers,
   IconWallet,
 } from "@tabler/icons-react";
@@ -83,16 +83,15 @@ export const routesConfig: RouteObject[] = [
 // switcher directly above, so they stay grouped together under it.
 export const linkdata = [
   { label: "Wallet", href: "/wallet", icon: IconWallet },
-  { label: "Send", href: "/send", icon: IconTransfer },
-  { label: "Receive", href: "/addresses", icon: IconArrowDownCircle },
-  { label: "Watch-only", href: "/watch-only", icon: IconEye },
+  { label: "Send", href: "/send", icon: IconArrowUpRight },
+  { label: "Receive", href: "/addresses", icon: IconArrowDownLeft },
   { label: "History", href: "/history", icon: IconHistory },
 ];
 
-// App-level items, pinned to the bottom (above the sync card), separated from the
-// account-scoped views. Contacts lives here because the address book is shared
-// across all accounts — not tied to the active one — the same reason Settings is.
+// Pages opened now and then, pinned to the bottom (above the sync card), apart
+// from the four used every day.
 export const bottomLinkdata = [
+  { label: "Watch-only", href: "/watch-only", icon: IconEye },
   { label: "Contacts", href: "/contacts", icon: IconUsers },
   { label: "Settings", href: "/settings", icon: IconSettings },
 ];

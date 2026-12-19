@@ -1,0 +1,160 @@
+/* A window too narrow for two columns gets one, with the total and the
+   button pinned in a bar at the bottom. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-areas:
+    "form summary"
+    "pending summary";
+  /* A summary taller than the form stretches the second row, so the pending
+     list still sits right under the form. */
+  grid-template-rows: auto 1fr;
+  gap: 16px 20px;
+  align-items: start;
+}
+.form {
+  grid-area: form;
+}
+.pending {
+  grid-area: pending;
+}
+.summary {
+  grid-area: summary;
+  position: sticky;
+  top: 0;
+  padding: 14px 18px 18px;
+}
+
+.bar {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .summary {
+    position: static;
+  }
+  /* The bar stands in for the summary, except during a send, when the
+     summary is the record of what is being sent. */
+  .summary:not([data-sending]) {
+    display: none;
+  }
+  /* Out to the content panel's edges, through the page's side and bottom padding. */
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 -40px -24px;
+    padding: 12px 40px;
+    border-top: 1px solid var(--line);
+    border-bottom-left-radius: var(--body-radius);
+    background: var(--surface);
+  }
+}
+
+.recipient {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-2);
+}
+.recipient:first-of-type {
+  border-top: 0;
+}
+
+/* A recipient whose address is settled reads as a person, not a field. */
+.resolved {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 240px;
+  min-height: 44px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: text;
+}
+/* As tall as a settled recipient, so settling moves nothing below. */
+.addressField {
+  flex: 1;
+  min-width: 240px;
+  min-height: 44px;
+}
+
+.resolved:hover {
+  background: #f7f8fd;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+}
+.step {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 20px;
+}
+.step::before {
+  content: "";
+  position: absolute;
+  top: 30px;
+  bottom: 2px;
+  left: 13px;
+  width: 2px;
+  background: var(--line);
+}
+.step:last-child::before {
+  display: none;
+}
+.bullet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 620;
+}
+.step[data-state="done"] .bullet {
+  border-color: var(--color-positive);
+  background: var(--color-positive);
+  color: #fff;
+}
+.spinner {
+  flex: none;
+}
+.stepTitle {
+  font-weight: 560;
+  line-height: 28px;
+}
+.step[data-state="todo"] .stepTitle {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.pendingHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+}
+.pendingHeader:hover {
+  background: #f7f8fd;
+}

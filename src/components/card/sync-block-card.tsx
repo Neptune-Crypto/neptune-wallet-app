@@ -2,70 +2,107 @@ import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { queryLatestBlock } from "@/store/sync/sync-slice";
-import { Card, Flex, NumberFormatter, Progress, Space, Text } from "@mantine/core";
-import { useEffect } from "react";
+import { formatAgo, formatDuration, formatPercent } from "@/utils/format";
+import { SyncSample, secondsLeft, syncStatus } from "@/utils/sync-status";
+import { useNow } from "@/utils/use-now";
+import { Progress } from "@mantine/core";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import classes from "./sync.module.css";
+
+const TITLES = {
+  waiting: "Waiting for the node",
+  syncing: "Syncing",
+  synced: "Synced",
+};
+
 export default function SyncBlockCard() {
   const { serverUrl } = useSettingActionData();
   const syncedBlock = useSyncedBlock();
   const latestBlock = useLatestBlock();
   const dispatch = useAppDispatch();
-  function handleProgress() {
-    if (latestBlock === 0) {
-      return 0;
-    }
-    const percentage = (syncedBlock / latestBlock) * 100;
-    // Reserve 100% for actually being at the tip. One block short of 46,084 is
-    // 99.998%, which the one decimal formatter rounds up to "100.0%".
-    if (syncedBlock < latestBlock) {
-      return Math.min(99.9, percentage);
-    }
-    // Clamp: during an account switch the synced height can briefly exceed a
-    // stale latest height, which would render as more than 100%.
-    return Math.min(100, percentage);
-  }
+  const now = useNow(30_000);
+  const status = syncStatus(syncedBlock, latestBlock);
+  const blocks = (n: number) => n.toLocaleString("en-US");
+
   useEffect(() => {
     if (latestBlock < syncedBlock) {
       dispatch(queryLatestBlock({ serverUrl }));
     }
   }, [syncedBlock, latestBlock]);
+
+  // When a new block was last seen arriving. Null while the tip's age is
+  // unknown: the tip found at start-up, or one lower than the last.
+  const [newestSeenAt, setNewestSeenAt] = useState<number | null>(null);
+  const lastTip = useRef(latestBlock);
+  useEffect(() => {
+    if (lastTip.current > 0 && latestBlock !== lastTip.current) {
+      setNewestSeenAt(latestBlock > lastTip.current ? Date.now() : null);
+    }
+    lastTip.current = latestBlock;
+  }, [latestBlock]);
+
+  // Where the current catch-up started, to estimate the time left.
+  const catchUp = useRef<SyncSample | null>(null);
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (status.state !== "syncing") {
+      catchUp.current = null;
+      setTimeLeft(null);
+      return;
+    }
+    const sample = { at: Date.now(), block: syncedBlock };
+    if (!catchUp.current || syncedBlock < catchUp.current.block) {
+      catchUp.current = sample;
+      setTimeLeft(null);
+      return;
+    }
+    setTimeLeft(secondsLeft(catchUp.current, sample, latestBlock));
+  }, [syncedBlock, latestBlock, status.state]);
+
+  // Every state has the same shape: a title, a row for the bar and two lines,
+  // so the links above the card stay where they are.
+  let first: ReactNode = null;
+  let second: ReactNode = null;
+  if (status.state === "syncing") {
+    first = `${blocks(syncedBlock)} of ${blocks(latestBlock)} blocks`;
+    if (timeLeft !== null) second = `About ${formatDuration(Math.max(60, timeLeft))} left`;
+  } else if (status.state === "synced") {
+    first = `Block ${blocks(syncedBlock)}`;
+    if (newestSeenAt !== null) {
+      second = (
+        <span title="When this wallet saw the newest block">
+          New block {formatAgo((now - newestSeenAt) / 1000)}
+        </span>
+      );
+    }
+  } else if (syncedBlock > 0) {
+    first = `Synced to block ${blocks(syncedBlock)}`;
+  }
+
   return (
-    <Flex style={{ width: "100%" }}>
-      <Card className={classes.card}>
-        <Flex direction={"row"} justify={"space-between"}>
-          <Flex direction={"row"}>
-            <Text fz={"xs"} fw={"bold"} c={"#FFFFFF"}>
-              Sync status
-            </Text>
-          </Flex>
-          <Flex direction={"row"} gap={2}>
-            <Text fz={"xs"} fw={"bold"} c={"white"}>
-              {/* handleProgress guards latestBlock === 0, which would render NaN%. */}
-              <NumberFormatter value={handleProgress()} decimalScale={1} suffix="%" />
-            </Text>
-          </Flex>
-        </Flex>
-        <Space h={8}></Space>
-        <Progress
-          value={handleProgress()}
-          size="4"
-          animated={latestBlock != 0 && syncedBlock != latestBlock}
-          radius="xl"
-          classNames={{
-            root: classes.progressTrack,
-            section: classes.progressSection,
-          }}
-        />
-        <Space h={8}></Space>
-        <Flex direction={"row"} gap={4}>
-          <Text fz={"xs"} fw={"bold"} c={"#FFFFFF"}>
-            <NumberFormatter value={syncedBlock ?? 0} thousandSeparator />
-          </Text>
-          <Text fz={"xs"} fw={"bold"} style={{ color: "rgba(255, 255, 255, 0.65)" }}>
-            / <NumberFormatter value={latestBlock ?? 0} thousandSeparator /> blocks
-          </Text>
-        </Flex>
-      </Card>
-    </Flex>
+    <div className={classes.card} role="status">
+      <div className={classes.head}>
+        <span className={classes.dot} data-state={status.state} />
+        <span className={classes.title}>{TITLES[status.state]}</span>
+        {status.state === "syncing" && (
+          <span className={classes.percent}>{formatPercent(status.percent)}</span>
+        )}
+      </div>
+      <div className={classes.bar}>
+        {status.state === "syncing" && (
+          <Progress
+            value={status.percent}
+            size={4}
+            radius="xl"
+            animated
+            classNames={{ root: classes.progressTrack, section: classes.progressSection }}
+          />
+        )}
+      </div>
+      <div className={classes.detail}>
+        <div>{first}</div>
+        <div>{second}</div>
+      </div>
+    </div>
   );
 }

@@ -1,176 +1,108 @@
-import { useMnemonic } from "@/store/wallet/hooks";
-import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
-import { Box, Button, Center, Flex, Grid, LoadingOverlay, Text } from "@mantine/core";
-import { IconCircleCheck, IconCopy, IconEye, IconReload } from "@tabler/icons-react";
-import { useState } from "react";
-
+import CopySeedButton from "@/components/copy-seed-button";
+import SeedCover from "@/components/seed-cover";
 import { useAppDispatch } from "@/store/hooks";
+import { useMnemonic } from "@/store/wallet/hooks";
 import { setMnemonic } from "@/store/wallet/wallet-slice";
 import { notify } from "@/utils/notify";
+import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
+import { Button, Group } from "@mantine/core";
 import * as bip39 from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english";
+import { IconCloudOff, IconPencil, IconReload } from "@tabler/icons-react";
+import { useRef, useState } from "react";
+import { WizardFooter } from "../../home/component/wizard";
+import classes from "../../home/onboarding.module.css";
+
 interface Props {
   nextStep: () => void;
+  onBack: () => void;
 }
 export default function SecureWallet(props: Props) {
-  const { nextStep } = props;
+  const { nextStep, onBack } = props;
   const mnemonic = useMnemonic();
-  const [showCopyIcon, setShowCopyIcon] = useState(false);
-  const [copyed, setCopyed] = useState(false);
+  const [revealedOnce, setRevealedOnce] = useState(false);
+  const revealedAt = useRef(0);
   const dispatch = useAppDispatch();
 
   const { visible: visibleMnemonic, reveal: showMnemonic } = useSeedHideTimer();
 
+  function reveal() {
+    if (!revealedOnce) revealedAt.current = Date.now();
+    setRevealedOnce(true);
+    showMnemonic();
+  }
+
+  // The second click of a double click on "Reveal" lands on the button that
+  // takes its place, and would leave the words unread.
+  function confirmWritten() {
+    if (Date.now() - revealedAt.current < 1000) return;
+    nextStep();
+  }
+
   return (
-    <Flex direction="column" justify={"center"} align="center" gap={8} w={"100%"}>
-      <Text fz={14} fw={600} style={{ textAlign: "center" }}>
-        Write down this 18-word seed phrase and store it where only you can access it. It is the
-        only way to recover your account — and anyone who has it can spend your funds.
-      </Text>
-      <Box pos="relative">
-        <LoadingOverlay
-          visible={!visibleMnemonic}
-          overlayProps={{ radius: "sm", blur: 4, color: "#eee", backgroundOpacity: 0.98 }}
-          loaderProps={{
-            children: (
-              <Center
-                style={{ cursor: "pointer" }}
-                onClick={() => {
-                  // Match the "Reveal seed phrase" button: revealing via the
-                  // cover must also flip to the revealed state (copy row + Next).
-                  setShowCopyIcon(true);
-                  showMnemonic();
-                }}
-              >
-                <Flex direction={"column"} align={"center"}>
-                  <IconEye />
-                  <Text>Make sure nobody is looking</Text>
-                </Flex>
-              </Center>
-            ),
-          }}
-        />
-        <Box
-          style={{
-            width: "100%",
-            border: "1px solid var(--mantine-color-gray-3)",
-            borderRadius: "8px",
-            padding: "16px",
-            backgroundColor: "var(--mantine-color-gray-0)",
+    <>
+      <h1>Write down your seed phrase</h1>
+      <p className={classes.lead}>
+        These 18 words are the only way to restore this wallet. Anyone who has them can spend your
+        funds.
+      </p>
+      <div className={classes.wordsWrap}>
+        <div className={classes.words}>
+          {mnemonic &&
+            mnemonic.split(" ").map((word, index) => (
+              <div className={classes.word} key={index}>
+                <span>{index + 1}</span>
+                {/* Hidden words are not in the page at all, only their places. */}
+                {visibleMnemonic ? word : "•••••"}
+              </div>
+            ))}
+        </div>
+        {!visibleMnemonic && (
+          <SeedCover onClick={reveal}>
+            {revealedOnce
+              ? "Hidden again. Click to show the words."
+              : "Make sure nobody is looking"}
+          </SeedCover>
+        )}
+      </div>
+      <div className={classes.rules}>
+        <div>
+          <IconPencil size={16} />
+          Write the words on paper, in this order.
+        </div>
+        <div>
+          <IconCloudOff size={16} />
+          Do not keep them in a photo, a notes app or an email.
+        </div>
+      </div>
+      {/* Its room is kept before the reveal, so the reveal moves nothing. */}
+      <Group gap={4} ml={-10} mt={10} style={revealedOnce ? undefined : { visibility: "hidden" }}>
+        <Button
+          variant="subtle"
+          size="xs"
+          leftSection={<IconReload size={15} />}
+          onClick={() => {
+            dispatch(setMnemonic(bip39.generateMnemonic(wordlist, 192)));
+            showMnemonic();
+            notify.success("New seed phrase generated");
           }}
         >
-          <Grid gutter={8}>
-            {mnemonic &&
-              mnemonic.split(" ").map((word, index) => {
-                return (
-                  <Grid.Col span={4} key={index}>
-                    <Flex direction={"row"} justify={"center"} align={"center"} gap={8}>
-                      <Text
-                        style={{ minWidth: "18px", textAlign: "center" }}
-                        size="sm"
-                        c="dimmed"
-                        fw={500}
-                      >{`${index + 1}.`}</Text>
-                      <Flex
-                        style={{
-                          border: "1px solid var(--mantine-color-gray-3)",
-                          borderRadius: "6px",
-                          padding: "4px 8px",
-                          minWidth: "120px",
-                          backgroundColor: "#ffffff",
-                        }}
-                        justify={"center"}
-                      >
-                        <Text>{word}</Text>
-                      </Flex>
-                    </Flex>
-                  </Grid.Col>
-                );
-              })}
-          </Grid>
-        </Box>
-      </Box>
-      {showCopyIcon ? (
-        <Flex
-          direction={"row"}
-          px={"lg"}
-          justify={"space-between"}
-          align={"center"}
-          w={"100%"}
-          mt="sm"
-        >
-          <Flex
-            direction={"row"}
-            align={"center"}
-            gap={8}
-            style={{ cursor: "pointer", caretColor: "transparent" }}
-            onClick={() => {
-              dispatch(setMnemonic(bip39.generateMnemonic(wordlist, 192)));
-              showMnemonic();
-              notify.success("New seed phrase generated");
-            }}
-          >
-            <IconReload size={16} />
-            <Text fz={14} fw={500}>
-              {"Change seed phrase"}
-            </Text>
-          </Flex>
-          <Flex
-            direction={"row"}
-            align={"center"}
-            gap={8}
-            style={{ cursor: "pointer", caretColor: "transparent" }}
-            onClick={() => {
-              if (copyed) {
-                return;
-              }
-              navigator.clipboard.writeText(mnemonic);
-              setCopyed(true);
-              setTimeout(() => {
-                setCopyed(false);
-              }, 2000);
-            }}
-          >
-            {copyed ? (
-              <IconCircleCheck size={16} color="var(--color-positive)" />
-            ) : (
-              <IconCopy size={16} />
-            )}
-            <Text fz={14} fw={500}>
-              {copyed ? "Copied" : "Copy to clipboard"}
-            </Text>
-          </Flex>
-        </Flex>
-      ) : null}
-      <Flex
-        direction={"row"}
-        align={"center"}
-        justify={"center"}
-        gap={8}
-        style={{
-          cursor: "pointer",
-          caretColor: "transparent",
-          marginTop: "16px",
-        }}
-        w={"100%"}
-      >
-        {showCopyIcon ? (
-          <Button variant="light" fullWidth onClick={nextStep}>
-            Next
+          Change seed phrase
+        </Button>
+        {/* Last in the row, so it goes with the words and moves nothing. */}
+        {visibleMnemonic && mnemonic && <CopySeedButton mnemonic={mnemonic} />}
+      </Group>
+      <WizardFooter onBack={onBack}>
+        {revealedOnce ? (
+          <Button key="written" size="md" miw={190} onClick={confirmWritten}>
+            I have written down my seed phrase
           </Button>
         ) : (
-          <Button
-            variant="light"
-            fullWidth
-            onClick={() => {
-              setShowCopyIcon(true);
-              showMnemonic();
-            }}
-          >
+          <Button key="reveal" size="md" miw={190} onClick={reveal}>
             Reveal seed phrase
           </Button>
         )}
-      </Flex>
-    </Flex>
+      </WizardFooter>
+    </>
   );
 }

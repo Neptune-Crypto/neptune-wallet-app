@@ -74,6 +74,18 @@ tauri-plugin-process = "2"
 [dev-dependencies]
 tracing-test = "0.2"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Power",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+] }
+
+# The clipboard library under tauri-plugin-clipboard-manager, with its features.
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+arboard = { version = "3.6", features = ["wayland-data-control"], optional = true }
+
 [target.'cfg(target_os = "android")'.dependencies]
 openssl-sys = { version = "0.9.106", features = ["vendored"] }
 
@@ -84,6 +96,7 @@ dev-release = [
 ]
 gui = [
     "dep:tauri",
+    "dep:arboard",
     "dep:tauri-plugin-clipboard-manager",
     "dep:tauri-plugin-single-instance",
     "dep:tauri-plugin-shell",

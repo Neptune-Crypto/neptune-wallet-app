@@ -28,6 +28,7 @@ const MAX_NUM_LINES_IN_LOG: usize = 5_000;
 fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
     let handler: fn(tauri::ipc::Invoke<R>) -> bool = tauri::generate_handler![
         command::commands::add_wallet,
+        command::commands::block_height_at,
         command::commands::delete_cache,
         command::commands::export_wallet,
         command::commands::generate_snapshot_file,
@@ -45,6 +46,7 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         command::commands::remove_wallet,
         command::commands::rename_wallet,
         command::commands::reset_to_height,
+        command::commands::send_in_progress,
         command::commands::set_auto_lock_minutes,
         command::commands::set_disk_cache,
         command::commands::set_network,
@@ -75,6 +77,7 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         rpc::commands::add_watch_only_address,
         rpc::commands::known_watch_only_addresses,
         rpc::commands::remove_watch_only_address,
+        os::clipboard::copy_secret,
         os::is_win11,
         os::os_info,
         os::platform,
