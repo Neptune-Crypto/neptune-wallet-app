@@ -1,10 +1,12 @@
 import { set_auto_lock_minutes, set_disk_cache, set_network } from "@/commands/config";
+import { LinkHandler, paymentLinkHandler, setPaymentLinkHandler } from "@/commands/payment-link";
 import { AUTO_LOCK_NEVER, AUTO_LOCK_OPTIONS, NETWORKS } from "@/constant";
 import ExportWalletModal from "@/pages/wallet/component/export-wallet-modal";
 import { useAppDispatch } from "@/store/hooks";
 import {
   useAutoLockMinutes,
   useCacheFiles,
+  useCurrentPlatform,
   useDataDir,
   useDiskCache,
   useSettingActionData,
@@ -31,6 +33,7 @@ import {
   IconExternalLink,
   IconFolder,
   IconKey,
+  IconLink,
   IconPassword,
   IconPlugConnected,
   IconRefresh,
@@ -81,6 +84,32 @@ function WrappingPath({ path }: { path: string }) {
   );
 }
 
+// The systems this wallet can set as the links' handler.
+const LINK_PLATFORMS = ["windows", "linux"];
+
+const LINK_TEXT = {
+  usual: "Open neptunecash: links from browsers and other apps in this wallet.",
+  other: "Another app opens these links now. Turn on to open them here.",
+};
+
+// Both texts share one cell, the unused one hidden, so the row is as tall as
+// the longer one whichever shows.
+function LinkDescription({ shown }: { shown: keyof typeof LINK_TEXT }) {
+  return (
+    <span style={{ display: "grid" }}>
+      {(Object.keys(LINK_TEXT) as (keyof typeof LINK_TEXT)[]).map((key) => (
+        <span
+          key={key}
+          aria-hidden={key !== shown}
+          style={{ gridArea: "1 / 1", visibility: key === shown ? "visible" : "hidden" }}
+        >
+          {LINK_TEXT[key]}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 // The node's host is enough to recognise it; the full address is in the dialog.
 function hostOf(url: string) {
   try {
@@ -104,9 +133,20 @@ export default function SettingList() {
     null
   );
   const closeDialog = () => setDialog(null);
+  const platform = useCurrentPlatform();
+  const [linkHandler, setLinkHandler] = useState<LinkHandler | null>(null);
+  const [linkHandlerUnread, setLinkHandlerUnread] = useState(false);
   useEffect(() => {
     setSelectedNetwork(network);
   }, [network]);
+  useEffect(() => {
+    paymentLinkHandler()
+      .then(setLinkHandler)
+      .catch((error) => {
+        console.error("Failed to read the payment link handler:", error);
+        setLinkHandlerUnread(true);
+      });
+  }, []);
   useEffect(() => {
     dispatch(queryDiskCache());
     dispatch(queryDataDir());
@@ -121,6 +161,19 @@ export default function SettingList() {
       notify.success(enable ? "Block cache turned on" : "Block cache turned off");
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't change block cache");
+    }
+  }
+
+  async function changeLinkHandler(on: boolean) {
+    try {
+      setLinkHandler(await setPaymentLinkHandler(on));
+      notify.success(
+        on
+          ? "Links that start with neptunecash: now open here."
+          : "This wallet no longer opens payment links."
+      );
+    } catch (error: any) {
+      notify.error(error, "Please try again.", "Couldn't change payment links");
     }
   }
 
@@ -212,6 +265,29 @@ export default function SettingList() {
             onChange={changeNetwork}
           />
         </BaseItem>
+        {/* Drawn with the page; the switch shows once the system has been read. */}
+        {LINK_PLATFORMS.includes(platform) &&
+          !linkHandlerUnread &&
+          linkHandler?.holder !== "unsupported" && (
+            <BaseItem
+              icon={<IconLink size={17} />}
+              label="Payment links"
+              description={
+                <LinkDescription shown={linkHandler?.holder === "other" ? "other" : "usual"} />
+              }
+            >
+              <Switch
+                // Mounted afresh with the state read, so it does not slide to it
+                // as if just turned on.
+                key={linkHandler ? "read" : "reading"}
+                aria-label="Open payment links in this wallet"
+                checked={linkHandler?.holder === "this"}
+                disabled={!linkHandler}
+                style={linkHandler ? undefined : { visibility: "hidden" }}
+                onChange={(event) => changeLinkHandler(event.currentTarget.checked)}
+              />
+            </BaseItem>
+          )}
         <BaseItem
           icon={<IconTerminal2 size={17} />}
           label="Local API"

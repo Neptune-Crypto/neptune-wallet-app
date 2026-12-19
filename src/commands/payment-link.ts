@@ -68,3 +68,35 @@ export function qrSegmentsFit(segments: string[]) {
 export function utf8Length(text: string) {
   return new TextEncoder().encode(text).length;
 }
+
+/** The decimal places the wallet sends; a link asking for more is refused. */
+export const SEND_DECIMALS = 4;
+
+/** Why a link's amount cannot be sent as it is, if it cannot. */
+export function amountRefusal(amount: string | null): string | null {
+  if (!amount || (amount.split(".")[1] ?? "").length <= SEND_DECIMALS) return null;
+  return `This link asks for ${amount} NPT, more exact than the ${SEND_DECIMALS} decimal places the wallet sends.`;
+}
+
+/** Sent when another app has opened a payment link in this wallet. */
+export const PAYMENT_LINK_EVENT = "payment-link";
+
+/** The link another app opened, once. Null when there is none or the wallet is locked. */
+export async function takePaymentLink(): Promise<LinkReading | null> {
+  return await invoke("take_payment_link");
+}
+
+/** Which app opens neptunecash: links, and what this wallet has kept about them. */
+export interface LinkHandler {
+  holder: "this" | "other" | "nobody" | "unsupported";
+  /** "lost": this wallet opened them until another app took them over. */
+  choice: "on" | "off" | "lost" | null;
+}
+
+export async function paymentLinkHandler(): Promise<LinkHandler> {
+  return await invoke("payment_link_handler");
+}
+
+export async function setPaymentLinkHandler(on: boolean): Promise<LinkHandler> {
+  return await invoke("set_payment_link_handler", { on });
+}

@@ -9,6 +9,8 @@
 //! part of the link. Nothing here logs a link.
 
 pub(crate) mod command;
+pub(crate) mod handler;
+pub(crate) mod inbox;
 #[cfg(test)]
 mod tests;
 
@@ -18,6 +20,14 @@ use bech32::Variant;
 use neptune_primitives::network::Network;
 
 const SCHEME: &str = "neptunecash";
+
+/// Whether text is meant as a payment link, valid or not.
+pub(crate) fn is_link(text: &str) -> bool {
+    let text = text.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    text.get(..=SCHEME.len()).is_some_and(|head| {
+        head[..SCHEME.len()].eq_ignore_ascii_case(SCHEME) && head.ends_with(':')
+    })
+}
 /// The longest link read. NIP-2 requires accepting links up to this length and
 /// allows refusing longer ones.
 const MAX_LINK_BYTES: usize = 8192;

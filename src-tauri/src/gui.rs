@@ -37,13 +37,6 @@ const MENUITEM_SHOW: &str = "Show window";
 #[cfg(desktop)]
 const APP_NAME: &str = "Neptune Wallet";
 
-#[cfg(desktop)]
-#[derive(Clone, serde::Serialize)]
-struct Payload {
-    args: Vec<String>,
-    cwd: String,
-}
-
 // Recent nightly clippy flags `tauri::generate_context!()`; older ones don't know the lint.
 #[allow(unknown_lints, clippy::large_unopt_stack_frames)]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -65,13 +58,13 @@ pub(crate) fn run() {
     let builder = super::add_commands_middleware(builder);
     #[cfg(desktop)]
     let builder = builder
-        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            println!("{}, {argv:?}, {cwd}", app.package_info().name);
-
-            // Starting the app again while it runs in the tray lands here.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // A second start of the app lands here while it runs, including one
+            // from a payment link opened in another app.
             show_main_window(app);
-            app.emit("single-instance", Payload { args: argv, cwd })
-                .unwrap();
+            if crate::payment_link::inbox::offer(argv) {
+                let _ = app.emit(crate::payment_link::inbox::EVENT, ());
+            }
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -111,6 +104,15 @@ pub(crate) fn run() {
             crate::service::manage(persist_store);
 
             crate::service::manage(Arc::new(config));
+
+            #[cfg(desktop)]
+            crate::payment_link::inbox::offer(
+                std::env::args_os().filter_map(|arg| arg.into_string().ok()),
+            );
+            // Only release builds take the links at start, so running a
+            // development build does not move them.
+            #[cfg(all(desktop, not(debug_assertions)))]
+            tauri::async_runtime::spawn(crate::payment_link::handler::check_at_start());
             let memstore = Memstore::new();
             crate::service::manage(memstore);
 

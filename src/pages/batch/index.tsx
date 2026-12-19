@@ -1,4 +1,4 @@
-import { readPaymentLink } from "@/commands/payment-link";
+import { amountRefusal, LinkReading, readPaymentLink } from "@/commands/payment-link";
 import { AddressValidation, validateAddress } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import BottomBar from "@/components/bottom-bar";
@@ -16,8 +16,8 @@ import {
 import {
   usePendingExecution,
   useRequesetSendTransactionResponse,
-  useSendState,
   useSending,
+  useSendState,
 } from "@/store/execution/hooks.ts";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { useSettingActionData } from "@/store/settings/hooks.ts";
@@ -59,12 +59,13 @@ import { formatAmount } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { notify } from "@/utils/notify";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AddContact from "./component/add-contact";
 import ExecutionCard from "./component/execution-card";
 import { LinkNote, LinkReviewLine, LinkStrip } from "./component/link-note";
 import SendProgress from "./component/send-progress";
 import classes from "./component/send.module.css";
+import { setSendFilled } from "./send-filled";
 
 const DEFAULT_FEE = "0.3";
 const FEE_PRESETS = [
@@ -73,8 +74,6 @@ const FEE_PRESETS = [
   { value: "0.5", label: "High · 0.5000" },
 ];
 const CUSTOM_FEE = "custom";
-// The decimal places Send works in.
-const AMOUNT_DECIMALS = 4;
 
 function omitRow<T>(record: Record<number, T>, row: number): Record<number, T> {
   const next = { ...record };
@@ -90,6 +89,7 @@ export default function BatchTranferPage() {
   const sendStatus = useSendState();
   const sending = useSending();
   const location = useLocation();
+  const navigate = useNavigate();
   const [sendInputs, setSendInputs] = useState([
     {
       index: 0,
@@ -132,8 +132,18 @@ export default function BatchTranferPage() {
     dispatch(queryWalletBalance({ serverUrl }));
   }, [serverUrl]);
   useEffect(() => {
-    const recipient = (location.state as { recipient?: string } | null)?.recipient;
-    if (recipient) {
+    const state = location.state as { recipient?: string; paymentRequest?: LinkReading } | null;
+    const recipient = state?.recipient;
+    if (state?.paymentRequest) {
+      // From the payment link dialog, which said it replaces the recipients.
+      setSendInputs([{ index: 0, toAddress: "", amount: "" }]);
+      setLinkNotes({});
+      setLinkErrors({});
+      setStopped(false);
+      applyReading(0, state.paymentRequest);
+      // So that going back to this page does not fill it in again.
+      navigate(location.pathname, { replace: true, state: null });
+    } else if (recipient) {
       // From a contact's Send shortcut: fills an empty form, never replaces input.
       setSendInputs((prev) =>
         prev.length === 1 && prev[0].toAddress === ""
@@ -269,24 +279,23 @@ export default function BatchTranferPage() {
   // The link itself is never kept: only what it fills in.
   async function fillFromLink(row: number, link: string) {
     setLinkErrors((prev) => omitRow(prev, row));
-    let reading;
     try {
-      reading = await readPaymentLink(link);
+      applyReading(row, await readPaymentLink(link));
     } catch (error) {
       console.error("Failed to read a payment link:", error);
       refuseLink(row, "Couldn't read this link. Please try again.");
-      return;
     }
+  }
+
+  function applyReading(row: number, reading: LinkReading) {
     if (reading.kind === "refused") {
       refuseLink(row, reading.reason);
       return;
     }
     const { address, amount, label, message } = reading;
-    if (amount && (amount.split(".")[1] ?? "").length > AMOUNT_DECIMALS) {
-      refuseLink(
-        row,
-        `This link asks for ${amount} NPT, more exact than the ${AMOUNT_DECIMALS} decimal places the wallet sends.`
-      );
+    const refusal = amountRefusal(amount);
+    if (refusal) {
+      refuseLink(row, refusal);
       return;
     }
     setSendInputs((prev) =>
@@ -296,6 +305,11 @@ export default function BatchTranferPage() {
     );
     setLinkNotes((prev) => ({ ...prev, [row]: { address, amount, label, message } }));
   }
+
+  useEffect(() => {
+    setSendFilled(sendInputs.some((item) => item.toAddress !== "" || item.amount !== ""));
+  }, [sendInputs]);
+  useEffect(() => () => setSendFilled(false), []);
 
   // Max an individual recipient can receive: spendable minus fee and the other rows.
   function maxAmountFor(index: number) {

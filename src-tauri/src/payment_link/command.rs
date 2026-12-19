@@ -161,3 +161,65 @@ pub(crate) async fn make_payment_link(
         network().await?,
     )
 }
+
+/// The link another app opened, handed over once and only while the wallet
+/// is open, so a locked wallet keeps it until it is unlocked.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn take_payment_link() -> Result<Option<LinkReading>, String> {
+    let config = crate::service::get_state::<Arc<Config>>();
+    if !config.is_open().await {
+        return Ok(None);
+    }
+    let network = config.get_network().await.into_tauri_result()?;
+    Ok(inbox::take().map(|link| read(&link, network)))
+}
+
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HandlerState {
+    holder: handler::Holder,
+    choice: Option<handler::Choice>,
+}
+
+async fn handler_state(config: &Config) -> Result<HandlerState, String> {
+    Ok(HandlerState {
+        holder: tokio::task::spawn_blocking(handler::holder)
+            .await
+            .map_err(|e| e.to_string())?,
+        choice: config.get_payment_link_choice().await.into_tauri_result()?,
+    })
+}
+
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn payment_link_handler() -> Result<HandlerState, String> {
+    handler_state(&crate::service::get_state::<Arc<Config>>()).await
+}
+
+/// Opens links in this wallet, or stops doing so, as the user asked.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn set_payment_link_handler(on: bool) -> Result<HandlerState, String> {
+    let config = crate::service::get_state::<Arc<Config>>();
+    tokio::task::spawn_blocking(move || {
+        if on {
+            handler::take()
+        } else {
+            handler::release()
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    let choice = if on {
+        handler::Choice::On
+    } else {
+        handler::Choice::Off
+    };
+    config
+        .set_payment_link_choice(choice)
+        .await
+        .into_tauri_result()?;
+    handler_state(&config).await
+}

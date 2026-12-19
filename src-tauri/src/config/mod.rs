@@ -19,6 +19,7 @@ use sqlx::Row;
 use sqlx::SqlitePool;
 use tokio::sync::Mutex;
 
+use crate::payment_link::handler::Choice;
 use crate::rpc::tls;
 
 mod config_migrate;
@@ -45,6 +46,7 @@ const PASSWORD_TEST: &str = "hello world!";
 const PASSWORD_TEST_KEY: &str = "password_test";
 const AUTO_LOCK_MINUTES_KEY: &str = "auto_lock_minutes";
 const DEFAULT_AUTO_LOCK_MINUTES: u64 = 15;
+const PAYMENT_LINK_HANDLER_KEY: &str = "payment_link_handler";
 impl Config {
     pub(crate) async fn new(data_dir: &PathBuf) -> Result<Self> {
         DataDirectory::create_dir_if_not_exists(data_dir).await?;
@@ -275,6 +277,19 @@ impl Config {
 
     pub(crate) fn is_locked(&self) -> bool {
         self.locked.load(Ordering::Relaxed)
+    }
+
+    /// Whether the wallet has been opened with its password and not locked since.
+    pub(crate) async fn is_open(&self) -> bool {
+        !self.is_locked() && self.password.lock().await.is_some()
+    }
+
+    pub(crate) async fn get_payment_link_choice(&self) -> Result<Option<Choice>> {
+        self.get_data::<Choice>(PAYMENT_LINK_HANDLER_KEY).await
+    }
+
+    pub(crate) async fn set_payment_link_choice(&self, choice: Choice) -> Result<()> {
+        self.set_data(PAYMENT_LINK_HANDLER_KEY, &choice).await
     }
 
     /// Creates the wallet encryption keys when none exist yet, so an account
