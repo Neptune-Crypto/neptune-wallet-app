@@ -10,6 +10,7 @@ import DialogFooter from "@/components/dialog-footer";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import MonoText from "@/components/mono-text";
+import NameButton from "@/components/name-button";
 import Tag from "@/components/tag";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
@@ -40,20 +41,18 @@ import {
   Text,
   TextInput,
   Tooltip,
-  UnstyledButton,
 } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
   IconAlertTriangle,
   IconCheck,
   IconCopy,
-  IconPencil,
   IconPlus,
   IconQrcode,
   IconShieldCheck,
 } from "@tabler/icons-react";
 import { QRCodeSVG } from "qrcode.react";
-import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const generation_tab = "generation";
 const viewing_tab = "viewing";
@@ -65,42 +64,6 @@ const unused = (
     Unused
   </Text>
 );
-
-// A label edits on click, its pencil saying so; "Add label" when there is none.
-// The tooltip shows a label in full when its column cuts it short.
-function LabelButton({ label, onEdit }: { label?: string | null; onEdit: () => void }) {
-  const [cut, setCut] = useState(false);
-  const measure = (event: SyntheticEvent<HTMLElement>) => {
-    const text = event.currentTarget.firstElementChild;
-    setCut(!!text && text.scrollWidth > text.clientWidth);
-  };
-  return (
-    <Tooltip
-      label={label}
-      disabled={!label || !cut}
-      position="top-start"
-      events={{ hover: true, focus: true, touch: false }}
-    >
-      <UnstyledButton
-        className="label-edit"
-        aria-label={label ? `${label}, edit label` : undefined}
-        onClick={onEdit}
-        onMouseEnter={measure}
-        onFocus={measure}
-      >
-        <Text
-          fw={560}
-          fz={label ? undefined : 13}
-          c={label ? undefined : "var(--accent)"}
-          truncate="end"
-        >
-          {label || "Add label"}
-        </Text>
-        {label && <IconPencil size={14} aria-hidden />}
-      </UnstyledButton>
-    </Tooltip>
-  );
-}
 
 export default function AddressesPage() {
   const [activeTab, setActiveTab] = useState<string | null>(generation_tab);
@@ -578,7 +541,12 @@ export default function AddressesPage() {
                       <Table.Td>{item.key_index}</Table.Td>
                       <Table.Td>
                         <Flex align="center" gap={8}>
-                          <LabelButton label={item.label} onEdit={() => editLabel(item)} />
+                          <NameButton
+                            name={item.label}
+                            empty="Add label"
+                            editLabel="edit label"
+                            onEdit={() => editLabel(item)}
+                          />
                           {item.key_index === 0 && rows.length > 1 && (
                             <span className="wide-only" style={{ flex: "none", marginBlock: -1 }}>
                               <Tag>Main</Tag>

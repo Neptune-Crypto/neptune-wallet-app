@@ -2,6 +2,7 @@ import {
   addWatchOnlyAddress,
   knownWatchOnlyAddresses,
   removeWatchOnlyAddress,
+  renameWatchOnlyAddress,
 } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import DialogFooter from "@/components/dialog-footer";
@@ -9,6 +10,7 @@ import Disclosure from "@/components/disclosure";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import MonoText from "@/components/mono-text";
+import NameButton from "@/components/name-button";
 import Tag from "@/components/tag";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
@@ -19,7 +21,7 @@ import { formatExact } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
 import { steadyDialog } from "@/utils/steady-dialog";
-import { addressTypeName, addressTypeTitle } from "@/utils/use-address-types";
+import { addressTypeName, addressTypeTag } from "@/utils/use-address-types";
 import { useAddressValidation } from "@/utils/use-address-validation";
 import {
   ActionIcon,
@@ -43,6 +45,7 @@ import {
   IconEye,
   IconInfoCircle,
   IconLock,
+  IconPencil,
   IconPlus,
   IconTrash,
 } from "@tabler/icons-react";
@@ -80,6 +83,10 @@ export default function WatchOnlyPage() {
   const [preimageInput, setPreimageInput] = useState("");
   const [nameInput, setNameInput] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+
+  const [renaming, setRenaming] = useState<WatchOnlyAddressRecord | null>(null);
+  const [renameInput, setRenameInput] = useState("");
+  const [isRenaming, setIsRenaming] = useState(false);
 
   const trimmedKey = addressInput.trim();
   const viewingKeyType = VIEWING_KEY_PREFIXES.find(([prefix]) =>
@@ -159,6 +166,27 @@ export default function WatchOnlyPage() {
     }
   };
 
+  const openRename = (item: WatchOnlyAddressRecord) => {
+    setRenameInput(item.name);
+    setRenaming(item);
+  };
+
+  const handleRename = async () => {
+    const name = renameInput.trim();
+    if (!renaming || !name || isRenaming) return;
+    setIsRenaming(true);
+    try {
+      await renameWatchOnlyAddress(renaming.id, name);
+      setAddresses((prev) => prev.map((a) => (a.id === renaming.id ? { ...a, name } : a)));
+      notify.success(`Renamed to "${name}".`, "Watch-only address renamed");
+      setRenaming(null);
+    } catch (error) {
+      notify.error(error, "Please try again.", "Couldn't rename address");
+    } finally {
+      setIsRenaming(false);
+    }
+  };
+
   function confirmRemove(item: WatchOnlyAddressRecord) {
     openConfirm({
       title: "Stop watching this address?",
@@ -203,7 +231,7 @@ export default function WatchOnlyPage() {
             {...fieldCheck(
               keyType && (
                 <>
-                  <Tag tone="positive">{KEY_TAGS[keyType]}</Tag>
+                  <Tag>{KEY_TAGS[keyType]}</Tag>
                   {keyType !== "ViewingAddress" && "It is checked when you add it."}
                 </>
               ),
@@ -244,6 +272,28 @@ export default function WatchOnlyPage() {
     </Modal>
   );
 
+  const renameModal = (
+    <Modal opened={!!renaming} onClose={() => setRenaming(null)} title="Rename watch-only address">
+      <TextInput
+        data-autofocus
+        label="Name"
+        value={renameInput}
+        onChange={(event) => setRenameInput(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") handleRename();
+        }}
+      />
+      <DialogFooter>
+        <Button variant="default" onClick={() => setRenaming(null)}>
+          Cancel
+        </Button>
+        <Button loading={isRenaming} disabled={!renameInput.trim()} onClick={handleRename}>
+          Save
+        </Button>
+      </DialogFooter>
+    </Modal>
+  );
+
   return (
     <WithTitlePageHeader
       title="Watch-only"
@@ -255,6 +305,7 @@ export default function WatchOnlyPage() {
       }
     >
       {addModal}
+      {renameModal}
 
       {isLoading && addresses.length === 0 && !hasLoadedOnce.current ? (
         <Center p="xl">
@@ -304,16 +355,20 @@ export default function WatchOnlyPage() {
                         <div className="icon-disc wide-only">
                           <IconEye size={17} />
                         </div>
-                        <Box style={{ minWidth: 0 }}>
-                          <Text fw={560}>{item.name || "Unnamed"}</Text>
-                          <Text fz={13} c="var(--ink-2)" style={{ whiteSpace: "nowrap" }}>
-                            {addressTypeTitle(item.key_type)}
-                          </Text>
-                        </Box>
+                        <NameButton
+                          name={item.name}
+                          empty="Add name"
+                          editLabel="rename"
+                          wrap
+                          onEdit={() => openRename(item)}
+                        />
                       </Flex>
                     </Table.Td>
                     <Table.Td>
                       <MonoText value={item.address} copyLabel="Copy address" c="var(--ink-2)" />
+                      <Flex mt={4}>
+                        <Tag>{addressTypeTag(item.key_type)}</Tag>
+                      </Flex>
                     </Table.Td>
                     <Table.Td ta="right">
                       <Amount value={item.total_received} fw={620} />
@@ -348,6 +403,13 @@ export default function WatchOnlyPage() {
                             </ActionIcon>
                           </Menu.Target>
                           <Menu.Dropdown>
+                            <Menu.Item
+                              leftSection={<IconPencil size={16} />}
+                              onClick={() => openRename(item)}
+                            >
+                              Rename
+                            </Menu.Item>
+                            <Menu.Divider />
                             <Menu.Item
                               color="red"
                               leftSection={<IconTrash size={16} />}

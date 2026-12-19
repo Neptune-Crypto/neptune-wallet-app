@@ -508,6 +508,23 @@ impl super::WalletState {
         Ok(())
     }
 
+    /// Give a watch-only address a new name; its receipts are kept.
+    pub(crate) async fn rename_watch_only(&self, id: i64, name: String) -> Result<()> {
+        let name = name.trim();
+        ensure!(!name.is_empty(), "A watch-only address must have a name.");
+        let renamed = sqlx::query("UPDATE watch_only_addresses SET label = ? WHERE id = ?")
+            .bind(name)
+            .bind(id)
+            .execute(&self.pool)
+            .await?
+            .rows_affected();
+        ensure!(
+            renamed == 1,
+            "This watch-only address is no longer watched."
+        );
+        Ok(())
+    }
+
     /// Sum of all received amounts for one watch-only address (ignores spends).
     async fn watch_only_total(&self, watch_only_id: i64) -> Result<NativeCurrencyAmount> {
         let rows = sqlx::query("SELECT amount FROM watch_only_utxos WHERE watch_only_id = ?")
@@ -982,6 +999,44 @@ mod tests {
 
         wallet.remove_watch_only(record.id).await.unwrap();
         assert!(wallet.known_watch_only().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn rename_changes_only_the_name() {
+        let wallet = test_devnet_wallet().await;
+        let encoded = devnet_viewing_address(0).to_bech32m(wallet.network);
+        let record = wallet
+            .add_watch_only("ViewingAddress", &encoded, None, "savings".to_string())
+            .await
+            .unwrap();
+        let amount = NativeCurrencyAmount::from_nau(3000);
+        let utxo = Utxo::new_native_currency(Digest::default(), amount);
+        insert_receipt(&wallet, record.id, 0, &utxo).await;
+
+        wallet
+            .rename_watch_only(record.id, "  cold storage ".to_string())
+            .await
+            .unwrap();
+        let listed = wallet.known_watch_only().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, record.id);
+        assert_eq!(listed[0].name, "cold storage");
+        assert_eq!(listed[0].address, encoded);
+        assert_eq!(listed[0].total_received, amount.display_lossless());
+
+        // A blank name and an unknown id are refused, and change nothing.
+        assert!(wallet
+            .rename_watch_only(record.id, " ".to_string())
+            .await
+            .is_err());
+        assert!(wallet
+            .rename_watch_only(record.id + 1, "other".to_string())
+            .await
+            .is_err());
+        assert_eq!(
+            wallet.known_watch_only().await.unwrap()[0].name,
+            "cold storage"
+        );
     }
 
     #[tokio::test]

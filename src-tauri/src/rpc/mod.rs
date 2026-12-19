@@ -267,6 +267,15 @@ pub(crate) trait WalletRpc {
         Ok(())
     }
 
+    async fn rename_watch_only_address(id: i64, name: String) -> Result<(), RestError> {
+        let wallet = &get_state::<Arc<SyncState>>().wallet;
+        wallet
+            .rename_watch_only(id, name)
+            .await
+            .map_err(|e| RestError(e.to_string()))?;
+        Ok(())
+    }
+
     async fn send_to_address(params: SendToAddressParams) -> Result<SendResponse, RestError> {
         trace!(
             "Sending to address: Accept lustrations: {}",

@@ -243,3 +243,10 @@ pub(crate) async fn remove_watch_only_address(id: i64) -> Result<()> {
         .await
         .into_tauri_result()
 }
+
+#[cfg_attr(feature = "gui", tauri::command)]
+pub(crate) async fn rename_watch_only_address(id: i64, name: String) -> Result<()> {
+    WalletRpcImpl::rename_watch_only_address(id, name)
+        .await
+        .into_tauri_result()
+}

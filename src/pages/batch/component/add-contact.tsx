@@ -76,9 +76,7 @@ export default function AddContact({ opened, close }: { opened: boolean; close: 
           }}
           value={contact.address ?? ""}
           {...fieldCheck(
-            addressKeyType && !isDuplicate && (
-              <Tag tone="positive">{addressTypeTitle(addressKeyType)}</Tag>
-            ),
+            addressKeyType && !isDuplicate && <Tag>{addressTypeTitle(addressKeyType)}</Tag>,
             isDuplicate
               ? "A contact with this address already exists"
               : isInvalidAddress

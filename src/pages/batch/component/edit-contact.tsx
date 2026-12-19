@@ -23,6 +23,8 @@ export default function EditContact({
 }) {
   const [aliasName, setAliasName] = useState("");
   const [address, setAddress] = useState("");
+  // Kept while the dialog fades out, after the table has let go of the contact.
+  const [ownAddress, setOwnAddress] = useState("");
   const [loading, setLoading] = useState(false);
   const dispatch = useAppDispatch();
   const contacts = useAllContacts();
@@ -32,7 +34,7 @@ export default function EditContact({
   const trimmedAddress = address.trim();
   const isDuplicate =
     trimmedAddress !== "" &&
-    trimmedAddress !== contact?.address &&
+    trimmedAddress !== ownAddress &&
     (contacts ?? []).some((c) => c.address === trimmedAddress);
   const { invalid: isInvalidAddress, keyType: addressKeyType } =
     useAddressValidation(trimmedAddress);
@@ -42,6 +44,7 @@ export default function EditContact({
     if (contact) {
       setAliasName(contact.aliasName);
       setAddress(contact.address);
+      setOwnAddress(contact.address);
     }
   }, [contact]);
 
@@ -55,6 +58,7 @@ export default function EditContact({
         address: address.trim(),
       };
       await updateContactAddress({ originalAddress: contact.address, contact: updated });
+      setOwnAddress(updated.address);
       notify.success("Contact updated");
       dispatch(queryAllContacts());
       close();
@@ -85,9 +89,7 @@ export default function EditContact({
           }}
           value={address}
           {...fieldCheck(
-            addressKeyType && !isDuplicate && (
-              <Tag tone="positive">{addressTypeTitle(addressKeyType)}</Tag>
-            ),
+            addressKeyType && !isDuplicate && <Tag>{addressTypeTitle(addressKeyType)}</Tag>,
             isDuplicate
               ? "A contact with this address already exists"
               : isInvalidAddress

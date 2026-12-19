@@ -211,20 +211,33 @@ strong {
   letter-spacing: 0.08em;
 }
 
-/* A label that edits on click, with a pencil that darkens on hover and focus. */
+/* A name that edits on click, with a pencil that darkens on hover and focus. */
 .label-edit {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-.label-edit > svg {
+.label-edit svg {
   flex: none;
   color: var(--ink-3);
 }
-.label-edit:hover > svg,
-.label-edit:focus-visible > svg {
+.label-edit:hover svg,
+.label-edit:focus-visible svg {
   color: var(--ink);
+}
+/* A wrapping name: the cell's line spacing, the pencil after the last word. */
+.label-edit[data-wrap] {
+  display: block;
+  font-size: inherit;
+  line-height: inherit;
+}
+.label-edit[data-wrap] svg {
+  margin-left: 6px;
+  vertical-align: -1px;
+}
+.label-edit-end {
+  white-space: nowrap;
 }
 
 /* Info hints: a 24 px target round the 14 px icon, taking no extra room. */
