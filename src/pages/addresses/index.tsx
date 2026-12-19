@@ -223,6 +223,14 @@ export default function AddressesPage() {
   }, []);
   useEffect(() => setFreshIndex(null), [activeTab, currentWalletID]);
 
+  // The label dialog also names a new address, before it is made.
+  const newAddress = () => {
+    setLabelKeyIndex(null);
+    setLabelInput("");
+    openLabelModal();
+  };
+  const naming = labelKeyIndex === null;
+
   const editLabel = (item: AddressRow) => {
     setLabelKeyIndex(item.key_index);
     setLabelInput(item.label ?? "");
@@ -244,22 +252,38 @@ export default function AddressesPage() {
     }
   };
 
-  // Handler for the generate button
   const handleGenerate = async () => {
-    if (!activeTab) return;
+    if (!activeTab || isGenerating) return;
     setIsGenerating(true);
     try {
       const keyType = keyTypeFromTab(activeTab);
-      const newAddress = await generateNewAddress(keyType);
-
+      const label = labelInput.trim();
+      let made = await generateNewAddress(keyType);
+      if (label !== "") {
+        try {
+          await setAddressLabel(keyType, made.key_index, label);
+          made = { ...made, label };
+        } catch (error) {
+          notify.error(
+            error,
+            "The address was made without it. Add it from its row.",
+            "Couldn't save label"
+          );
+        }
+      }
+      closeLabelModal();
       // Append the new address to the existing list without needing a full refetch
-      setAddresses((prev) => [...prev, newAddress]);
-      setFreshIndex(newAddress.key_index);
+      setAddresses((prev) => [...prev, made]);
+      setFreshIndex(made.key_index);
     } catch (error) {
       notify.error(error, "Please try again.", "Couldn't create address");
     } finally {
       setIsGenerating(false);
     }
+  };
+  // A closing dialog still takes Enter, which must not make a second address.
+  const submitLabel = () => {
+    if (labelModalOpened) (naming ? handleGenerate : handleSaveLabel)();
   };
 
   const qr_button = (item: AddressRecord) => {
@@ -284,28 +308,34 @@ export default function AddressesPage() {
       opened={labelModalOpened}
       onClose={closeLabelModal}
       title={
-        activeTab && labelKeyIndex !== null
-          ? `Label for ${addressNumber(keyTypeFromTab(activeTab), labelKeyIndex)}`
-          : "Label"
+        !activeTab
+          ? "Label"
+          : naming
+            ? BUTTON_LABELS[activeTab]
+            : `Label for ${addressNumber(keyTypeFromTab(activeTab), labelKeyIndex)}`
       }
     >
       <TextInput
         label="Label"
-        description="Only stored in this wallet. Leave blank to remove it."
+        description={
+          naming
+            ? "Optional, such as who it is for. Only stored in this wallet."
+            : "Only stored in this wallet. Leave blank to remove it."
+        }
         value={labelInput}
         maxLength={64}
         data-autofocus
         onChange={(e) => setLabelInput(e.currentTarget.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSaveLabel();
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) submitLabel();
         }}
       />
       <DialogFooter>
         <Button variant="default" onClick={closeLabelModal}>
           Cancel
         </Button>
-        <Button onClick={handleSaveLabel} loading={isSavingLabel}>
-          Save
+        <Button onClick={submitLabel} loading={naming ? isGenerating : isSavingLabel}>
+          {naming ? "Create" : "Save"}
         </Button>
       </DialogFooter>
     </Modal>
@@ -315,11 +345,7 @@ export default function AddressesPage() {
     <WithTitlePageHeader
       title="Receive"
       buttons={
-        <Button
-          leftSection={<IconPlus size={16} />}
-          onClick={handleGenerate}
-          loading={isGenerating}
-        >
+        <Button leftSection={<IconPlus size={16} />} onClick={newAddress}>
           {activeTab ? BUTTON_LABELS[activeTab] : "New address"}
         </Button>
       }
