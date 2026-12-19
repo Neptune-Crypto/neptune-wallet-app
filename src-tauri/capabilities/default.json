@@ -24,6 +24,7 @@
     "updater:default",
     "process:allow-restart",
     "fs:default",
+    "fs:allow-write-file",
     {
       "identifier": "fs:allow-app-write-recursive",
       "scope": ["$APP_CONFIG/**", "$APP_DATA/**"]

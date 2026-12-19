@@ -1,3 +1,4 @@
+import { readPaymentLink } from "@/commands/payment-link";
 import { AddressValidation, validateAddress } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import BottomBar from "@/components/bottom-bar";
@@ -46,7 +47,7 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconAlertTriangle, IconArrowUpRight, IconInfoCircle, IconPlus } from "@tabler/icons-react";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
 
 import {
   queryCurrentWalletID,
@@ -59,7 +60,9 @@ import { useHideAmounts } from "@/utils/hide-amounts";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { notify } from "@/utils/notify";
 import { Link, useLocation } from "react-router-dom";
+import AddContact from "./component/add-contact";
 import ExecutionCard from "./component/execution-card";
+import { LinkNote, LinkReviewLine, LinkStrip } from "./component/link-note";
 import SendProgress from "./component/send-progress";
 import classes from "./component/send.module.css";
 
@@ -70,6 +73,14 @@ const FEE_PRESETS = [
   { value: "0.5", label: "High · 0.5000" },
 ];
 const CUSTOM_FEE = "custom";
+// The decimal places Send works in.
+const AMOUNT_DECIMALS = 4;
+
+function omitRow<T>(record: Record<number, T>, row: number): Record<number, T> {
+  const next = { ...record };
+  delete next[row];
+  return next;
+}
 
 export default function BatchTranferPage() {
   const { serverUrl } = useSettingActionData();
@@ -88,6 +99,13 @@ export default function BatchTranferPage() {
   ] as SendInputItem[]);
   const [fee, setFee] = useState<string>(DEFAULT_FEE);
   const [customFee, setCustomFee] = useState(false);
+  // What pasted payment links said, and why one was refused, by recipient.
+  const [linkNotes, setLinkNotes] = useState<Record<number, LinkNote>>({});
+  const [linkErrors, setLinkErrors] = useState<Record<number, string>>({});
+  const [contactPrefill, setContactPrefill] = useState<{
+    address: string;
+    aliasName: string;
+  } | null>(null);
 
   const latestBlock = useLatestBlock();
   const currentWalletID = useCurrentWalledId();
@@ -240,6 +258,45 @@ export default function BatchTranferPage() {
     if (verdict && !verdict.valid) invalidAddressIndexes.add(i);
   });
 
+  function refuseLink(row: number, reason: string) {
+    setLinkNotes((prev) => omitRow(prev, row));
+    setSendInputs((prev) =>
+      prev.map((item) => (item.index === row ? { ...item, toAddress: "" } : item))
+    );
+    setLinkErrors((prev) => ({ ...prev, [row]: reason }));
+  }
+
+  // The link itself is never kept: only what it fills in.
+  async function fillFromLink(row: number, link: string) {
+    setLinkErrors((prev) => omitRow(prev, row));
+    let reading;
+    try {
+      reading = await readPaymentLink(link);
+    } catch (error) {
+      console.error("Failed to read a payment link:", error);
+      refuseLink(row, "Couldn't read this link. Please try again.");
+      return;
+    }
+    if (reading.kind === "refused") {
+      refuseLink(row, reading.reason);
+      return;
+    }
+    const { address, amount, label, message } = reading;
+    if (amount && (amount.split(".")[1] ?? "").length > AMOUNT_DECIMALS) {
+      refuseLink(
+        row,
+        `This link asks for ${amount} NPT, more exact than the ${AMOUNT_DECIMALS} decimal places the wallet sends.`
+      );
+      return;
+    }
+    setSendInputs((prev) =>
+      prev.map((item) =>
+        item.index === row ? { ...item, toAddress: address, amount: amount ?? item.amount } : item
+      )
+    );
+    setLinkNotes((prev) => ({ ...prev, [row]: { address, amount, label, message } }));
+  }
+
   // Max an individual recipient can receive: spendable minus fee and the other rows.
   function maxAmountFor(index: number) {
     let others = "0";
@@ -317,16 +374,24 @@ export default function BatchTranferPage() {
           {sendInputs.map((item, index) => {
             const name = contactDisplayName(contacts, item.toAddress);
             return (
-              <Flex key={index} direction="row" align="center" gap={12} py={9}>
-                <ContactAvatar name={name} />
-                <Box style={{ flex: 1, minWidth: 0 }}>
-                  <Text fw={560} c={name ? undefined : "var(--ink-2)"}>
-                    {name ?? "Not in your contacts"}
-                  </Text>
-                  <MonoText value={item.toAddress} copyLabel="Copy address" c="var(--ink-2)" />
-                </Box>
-                <Amount value={item.amount} shown fw={620} />
-              </Flex>
+              <Box key={index} py={9}>
+                <Flex direction="row" align="center" gap={12}>
+                  <ContactAvatar name={name} />
+                  <Box style={{ flex: 1, minWidth: 0 }}>
+                    <Text fw={560} c={name ? undefined : "var(--ink-2)"}>
+                      {name ?? "Not in your contacts"}
+                    </Text>
+                    <MonoText value={item.toAddress} copyLabel="Copy address" c="var(--ink-2)" />
+                  </Box>
+                  <Amount value={item.amount} shown fw={620} />
+                </Flex>
+                {/* Under the address and the amount both, for the room the link's text needs. */}
+                {linkNotes[item.index] && (
+                  <Box pl={44} mt={4}>
+                    <LinkReviewLine note={linkNotes[item.index]} amount={item.amount.toString()} />
+                  </Box>
+                )}
+              </Box>
             );
           })}
           <Box style={{ borderTop: "1px solid var(--line)" }} mt={6} pt={6}>
@@ -519,6 +584,8 @@ export default function BatchTranferPage() {
     setCustomFee(false);
     setSelectedInputs([]);
     setSelectedAmount("");
+    setLinkNotes({});
+    setLinkErrors({});
     dispatch(updateSendState(""));
   }
 
@@ -671,6 +738,11 @@ export default function BatchTranferPage() {
         </Box>
       }
     >
+      <AddContact
+        opened={contactPrefill !== null}
+        close={() => setContactPrefill(null)}
+        prefill={contactPrefill ?? undefined}
+      />
       <ScrollArea
         type="auto"
         scrollbarSize={8}
@@ -720,44 +792,74 @@ export default function BatchTranferPage() {
                 <div className="panel" style={{ padding: "14px 18px 10px" }}>
                   <Text fw={620}>To</Text>
                   {sendInputs.map((item, index) => (
-                    <TransferForm
-                      key={item.index}
-                      showRemove={sendInputs.length > 1}
-                      addressError={
-                        duplicateIndexes.has(index)
-                          ? "This address is already a recipient."
-                          : invalidAddressIndexes.has(index)
-                            ? "Not a valid address for this network."
+                    <Fragment key={item.index}>
+                      <TransferForm
+                        showRemove={sendInputs.length > 1}
+                        addressError={
+                          linkErrors[item.index] ??
+                          (duplicateIndexes.has(index)
+                            ? "This address is already a recipient."
+                            : invalidAddressIndexes.has(index)
+                              ? "Not a valid address for this network."
+                              : undefined)
+                        }
+                        addressKeyType={addressChecks[item.toAddress.trim()]?.keyType}
+                        amountError={
+                          zeroAmountIndexes.has(index)
+                            ? "Amount must be greater than 0."
                             : undefined
-                      }
-                      addressKeyType={addressChecks[item.toAddress.trim()]?.keyType}
-                      amountError={
-                        zeroAmountIndexes.has(index) ? "Amount must be greater than 0." : undefined
-                      }
-                      onMax={() => {
-                        const max = maxAmountFor(index);
-                        setSendInputs((prev) =>
-                          prev.map((item, i) => (i === index ? { ...item, amount: max } : item))
-                        );
-                      }}
-                      onChangeAmount={(amount) => {
-                        setSendInputs((prev) =>
-                          prev.map((item, i) => (i === index ? { ...item, amount: amount } : item))
-                        );
-                      }}
-                      onChangeToAddress={(address) => {
-                        setSendInputs((prev) =>
-                          prev.map((item, i) =>
-                            i === index ? { ...item, toAddress: address } : item
-                          )
-                        );
-                      }}
-                      onRemoveWallet={(removeIndex) => {
-                        const newItems = sendInputs.filter((input) => input.index !== removeIndex);
-                        setSendInputs(newItems);
-                      }}
-                      data={item}
-                    />
+                        }
+                        onMax={() => {
+                          const max = maxAmountFor(index);
+                          setSendInputs((prev) =>
+                            prev.map((item, i) => (i === index ? { ...item, amount: max } : item))
+                          );
+                        }}
+                        onChangeAmount={(amount) => {
+                          setSendInputs((prev) =>
+                            prev.map((item, i) =>
+                              i === index ? { ...item, amount: amount } : item
+                            )
+                          );
+                        }}
+                        onChangeToAddress={(address) => {
+                          setLinkErrors((prev) => omitRow(prev, item.index));
+                          setLinkNotes((prev) =>
+                            prev[item.index]?.address === address ? prev : omitRow(prev, item.index)
+                          );
+                          setSendInputs((prev) =>
+                            prev.map((item, i) =>
+                              i === index ? { ...item, toAddress: address } : item
+                            )
+                          );
+                        }}
+                        onLink={(link) => fillFromLink(item.index, link)}
+                        onRemoveWallet={(removeIndex) => {
+                          const newItems = sendInputs.filter(
+                            (input) => input.index !== removeIndex
+                          );
+                          setSendInputs(newItems);
+                          setLinkNotes((prev) => omitRow(prev, removeIndex));
+                          setLinkErrors((prev) => omitRow(prev, removeIndex));
+                        }}
+                        data={item}
+                      />
+                      {linkNotes[item.index] && (
+                        <LinkStrip
+                          note={linkNotes[item.index]}
+                          amount={item.amount}
+                          onAddContact={
+                            contactDisplayName(contacts, item.toAddress)
+                              ? undefined
+                              : () =>
+                                  setContactPrefill({
+                                    address: item.toAddress,
+                                    aliasName: linkNotes[item.index].label ?? "",
+                                  })
+                          }
+                        />
+                      )}
+                    </Fragment>
                   ))}
                   <Button
                     size="xs"

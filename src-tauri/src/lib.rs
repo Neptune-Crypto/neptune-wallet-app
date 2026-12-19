@@ -10,6 +10,7 @@ mod config;
 mod gui;
 mod logger;
 mod os;
+mod payment_link;
 pub(crate) mod prover;
 mod rpc;
 pub(crate) mod rpc_client;
@@ -82,6 +83,8 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         os::is_win11,
         os::os_info,
         os::platform,
+        payment_link::command::make_payment_link,
+        payment_link::command::read_payment_link,
         logger::clear_logs,
         logger::get_log_level,
         logger::get_logs,

@@ -1,3 +1,4 @@
+import { isPaymentLink } from "@/commands/payment-link";
 import ContactAvatar from "@/components/contact-avatar";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
@@ -30,6 +31,11 @@ interface Props {
   amountError?: string;
   onMax: () => void;
   onChangeToAddress: (address: string) => void;
+  /**
+   * Called with a payment link entered in the address field. The field then
+   * holds only the address.
+   */
+  onLink: (link: string) => void;
   onChangeAmount: (amount: string) => void;
   onRemoveWallet?: (index: number) => void;
 }
@@ -45,6 +51,7 @@ export default function TransferForm(props: Props) {
     onRemoveWallet,
     onChangeToAddress,
     onChangeAmount,
+    onLink,
   } = props;
   const [showSelectContactModal, setShowSelectContactModal] = useState(false);
   const [editingAddress, setEditingAddress] = useState(false);
@@ -93,12 +100,20 @@ export default function TransferForm(props: Props) {
         <TextInput
           className={classes.addressField}
           aria-label="Recipient address"
-          placeholder="Paste an address, or choose a contact"
+          placeholder="Paste an address or payment link"
           autoFocus={editingAddress}
           value={data.toAddress}
           onFocus={() => setEditingAddress(true)}
           onBlur={() => setEditingAddress(false)}
-          onChange={(event) => onChangeToAddress(event.target.value.trim())}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (isPaymentLink(value)) {
+              event.currentTarget.blur();
+              onLink(value);
+            } else {
+              onChangeToAddress(value.trim());
+            }
+          }}
           error={addressError}
           rightSectionPointerEvents="all"
           rightSection={

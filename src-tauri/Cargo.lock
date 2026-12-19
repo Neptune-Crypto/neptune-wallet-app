@@ -3822,6 +3822,7 @@ dependencies = [
  "arboard",
  "axum",
  "axum-extra",
+ "bech32",
  "bincode",
  "chrono",
  "clap",
