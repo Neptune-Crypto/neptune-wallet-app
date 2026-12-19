@@ -282,6 +282,10 @@ pub(crate) trait WalletRpc {
             params.accept_lustrations
         );
 
+        get_state::<Arc<Config>>()
+            .check_send_password(params.password.as_deref())
+            .await?;
+
         let mut outputs = Vec::with_capacity(params.outputs.len());
 
         let wallet = &get_state::<Arc<SyncState>>().wallet;
@@ -528,6 +532,9 @@ pub(crate) struct SendToAddressParams {
     #[serde(default)]
     pub(crate) inputs: Vec<i64>,
     pub(crate) accept_lustrations: bool,
+    /// The wallet password; needed unless "Password to send" is off in Settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) password: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]

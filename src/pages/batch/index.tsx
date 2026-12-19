@@ -2,9 +2,7 @@ import { amountRefusal, LinkReading, readPaymentLink } from "@/commands/payment-
 import { AddressValidation, validateAddress } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import BottomBar from "@/components/bottom-bar";
-import ContactAvatar from "@/components/contact-avatar";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader.tsx";
-import MonoText from "@/components/mono-text";
 import TransferForm from "@/pages/batch/component/transfer-form.tsx";
 import { useAllContacts } from "@/store/contact/hooks";
 import {
@@ -20,7 +18,8 @@ import {
   useSendState,
 } from "@/store/execution/hooks.ts";
 import { useAppDispatch } from "@/store/hooks.ts";
-import { useSettingActionData } from "@/store/settings/hooks.ts";
+import { useSendPassword, useSettingActionData } from "@/store/settings/hooks.ts";
+import { querySendPassword } from "@/store/settings/settings-slice.ts";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks.ts";
 import {
   useBalanceData,
@@ -46,7 +45,7 @@ import {
   Text,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconAlertTriangle, IconArrowUpRight, IconInfoCircle, IconPlus } from "@tabler/icons-react";
+import { IconInfoCircle, IconPlus } from "@tabler/icons-react";
 import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
 
 import {
@@ -62,7 +61,8 @@ import { notify } from "@/utils/notify";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AddContact from "./component/add-contact";
 import ExecutionCard from "./component/execution-card";
-import { LinkNote, LinkReviewLine, LinkStrip } from "./component/link-note";
+import { LinkNote, LinkStrip } from "./component/link-note";
+import ReviewSendModal from "./component/review-send-modal";
 import SendProgress from "./component/send-progress";
 import classes from "./component/send.module.css";
 import { setSendFilled } from "./send-filled";
@@ -124,13 +124,17 @@ export default function BatchTranferPage() {
   const [stopped, setStopped] = useState(false);
   const balanceData = useBalanceData();
   const balanceWalletId = useBalanceWalletId();
-  // For resolving recipient addresses to contact/account names in the confirm
-  // modal — a name is far easier to verify than a bech32m fragment.
   const contacts = useAllContacts();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  // Ask while the setting is still loading; the backend checks the send either way.
+  const askPassword = useSendPassword() !== false;
   useEffect(() => {
     dispatch(queryCurrentWalletID());
     dispatch(queryWalletBalance({ serverUrl }));
   }, [serverUrl]);
+  useEffect(() => {
+    dispatch(querySendPassword());
+  }, []);
   useEffect(() => {
     const state = location.state as { recipient?: string; paymentRequest?: LinkReading } | null;
     const recipient = state?.recipient;
@@ -140,6 +144,7 @@ export default function BatchTranferPage() {
       setLinkNotes({});
       setLinkErrors({});
       setStopped(false);
+      setReviewOpen(false);
       applyReading(0, state.paymentRequest);
       // So that going back to this page does not fill it in again.
       navigate(location.pathname, { replace: true, state: null });
@@ -371,65 +376,7 @@ export default function BatchTranferPage() {
       return;
     }
 
-    // Require explicit confirmation before broadcasting the irreversible transaction.
-    const totalOut = sendInputs.reduce(
-      (sum, item) => bigNumberPlusToString(sum, item.amount.toString() || "0"),
-      "0"
-    );
-    const grandTotal = bigNumberPlusToString(totalOut, fee.toString() || "0");
-
-    openConfirm({
-      title: "Review transaction",
-      children: (
-        <Box>
-          <Text fz={13} c="var(--ink-2)" mb={2}>
-            From {currentAccountName}
-          </Text>
-          {sendInputs.map((item, index) => {
-            const name = contactDisplayName(contacts, item.toAddress);
-            return (
-              <Box key={index} py={9}>
-                <Flex direction="row" align="center" gap={12}>
-                  <ContactAvatar name={name} />
-                  <Box style={{ flex: 1, minWidth: 0 }}>
-                    <Text fw={560} c={name ? undefined : "var(--ink-2)"}>
-                      {name ?? "Not in your contacts"}
-                    </Text>
-                    <MonoText value={item.toAddress} copyLabel="Copy address" c="var(--ink-2)" />
-                  </Box>
-                  <Amount value={item.amount} shown fw={620} />
-                </Flex>
-                {/* Under the address and the amount both, for the room the link's text needs. */}
-                {linkNotes[item.index] && (
-                  <Box pl={44} mt={4}>
-                    <LinkReviewLine note={linkNotes[item.index]} amount={item.amount.toString()} />
-                  </Box>
-                )}
-              </Box>
-            );
-          })}
-          <Box style={{ borderTop: "1px solid var(--line)" }} mt={6} pt={6}>
-            <div className="kv">
-              <Text c="var(--ink-2)">Network fee</Text>
-              <Amount value={fee} shown />
-            </div>
-            <div className="kv">
-              <Text fw={620}>Total</Text>
-              <Text fz={18} fw={650}>
-                <Amount value={grandTotal} unit shown />
-              </Text>
-            </div>
-          </Box>
-          <div className="note" data-tone="warning" style={{ marginTop: 8 }}>
-            <IconAlertTriangle size={18} />
-            <span>A sent transaction cannot be recalled. Check each address first.</span>
-          </div>
-        </Box>
-      ),
-      labels: { confirm: `Send ${formatAmount(grandTotal)} NPT`, cancel: "Back" },
-      confirmProps: { leftSection: <IconArrowUpRight size={16} /> },
-      onConfirm: () => sendTransaction(),
-    });
+    setReviewOpen(true);
   }
 
   function buildOutputs() {
@@ -445,7 +392,7 @@ export default function BatchTranferPage() {
   // then either prompts — if those inputs require lustration — or broadcasts. Pinning
   // means a new block can't change the selection between here and the broadcast: the
   // send reuses these exact coins, so the lustration decision stays authoritative.
-  async function sendTransaction() {
+  async function sendTransaction(password?: string) {
     const preCheckParam = {
       outputs: buildOutputs(),
       fee: fee.toString(),
@@ -465,7 +412,7 @@ export default function BatchTranferPage() {
         pinnedInputs = preCheck.input_ids;
       }
       if (preCheck && preCheck.requires_lustration === true) {
-        promptLustration(pinnedInputs);
+        promptLustration(pinnedInputs, password);
         return;
       }
     } catch (error) {
@@ -477,14 +424,14 @@ export default function BatchTranferPage() {
       setPreflighting(false);
     }
 
-    await broadcast(pinnedInputs, false);
+    await broadcast(pinnedInputs, false, password);
   }
 
   // Proves and broadcasts the transaction. `inputs` is passed as the must-include
   // set: the pinned selection covers the amount, so the backend spends exactly those;
   // only the pre-check-failed fallback (a partial selection) lets it auto-fill more.
   // `acceptLustrations` is true only after the user confirmed the prompt.
-  async function broadcast(inputs: number[], acceptLustrations: boolean) {
+  async function broadcast(inputs: number[], acceptLustrations: boolean, password?: string) {
     setStopped(false);
     const param = {
       outputs: buildOutputs(),
@@ -492,6 +439,7 @@ export default function BatchTranferPage() {
       input_rule: "maximum",
       inputs,
       accept_lustrations: acceptLustrations,
+      password,
     } as SendTransactionParam;
 
     const action = await dispatch(
@@ -511,7 +459,7 @@ export default function BatchTranferPage() {
     // below-barrier coin to cover the amount.
     const result = (action as any)?.payload?.data;
     if (!acceptLustrations && result && !result.transaction && result.requiresLustration) {
-      promptLustration(inputs);
+      promptLustration(inputs, password);
     }
   }
 
@@ -537,7 +485,7 @@ export default function BatchTranferPage() {
     }
   }
 
-  function promptLustration(pinnedInputs: number[]) {
+  function promptLustration(pinnedInputs: number[], password?: string) {
     openConfirm({
       title: "Reveal older coins to spend them?",
       children: (
@@ -562,7 +510,7 @@ export default function BatchTranferPage() {
         </Stack>
       ),
       labels: { confirm: "Reveal and send", cancel: "Cancel" },
-      onConfirm: () => broadcast(pinnedInputs, true),
+      onConfirm: () => broadcast(pinnedInputs, true, password),
     });
   }
 
@@ -756,6 +704,17 @@ export default function BatchTranferPage() {
         opened={contactPrefill !== null}
         close={() => setContactPrefill(null)}
         prefill={contactPrefill ?? undefined}
+      />
+      <ReviewSendModal
+        opened={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        accountName={currentAccountName}
+        recipients={sendInputs}
+        linkNotes={linkNotes}
+        fee={fee}
+        total={totalWithFee}
+        askPassword={askPassword}
+        onSend={sendTransaction}
       />
       <ScrollArea
         type="auto"

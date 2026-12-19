@@ -32,3 +32,16 @@ export async function try_password(): Promise<boolean> {
 export async function lock_wallet() {
   await invoke("lock_wallet", {});
 }
+
+export async function check_password(password: string): Promise<boolean> {
+  return await invoke("check_password", { password });
+}
+
+export async function get_send_password_required(): Promise<boolean> {
+  return await invoke("get_send_password_required", {});
+}
+
+/** Turning it off needs the wallet password; turning it on does not. */
+export async function set_send_password_required(required: boolean, password = "") {
+  await invoke("set_send_password_required", { required, password });
+}

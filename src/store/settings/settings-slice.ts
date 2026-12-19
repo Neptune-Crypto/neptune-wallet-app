@@ -8,6 +8,7 @@ import {
 } from "@/commands/config";
 import { get_log_level } from "@/commands/log";
 import { get_platform, os_info } from "@/commands/os";
+import { get_send_password_required } from "@/commands/password";
 import { AUTO_LOCK_NEVER } from "@/constant";
 import { handleServiceUrl } from "@/utils/url";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
@@ -36,6 +37,7 @@ const initialState: SettingsState = {
   // auto-locking, so a slow query can't lock a wallet the user set to "Never".
   autoLockMinutes: AUTO_LOCK_NEVER,
   diskCache: null,
+  sendPassword: null,
   dataDir: "",
 };
 
@@ -48,6 +50,9 @@ const settingsSlice = createSlice({
     },
     updateDiskCache: (state, action) => {
       state.diskCache = action.payload;
+    },
+    updateSendPassword: (state, action) => {
+      state.sendPassword = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -76,6 +81,9 @@ const settingsSlice = createSlice({
     // A failed first read shows the switch as off rather than not at all.
     builder.addCase(queryDiskCache.rejected, (state) => {
       state.diskCache ??= false;
+    });
+    builder.addCase(querySendPassword.fulfilled, (state, action) => {
+      state.sendPassword = action.payload.data;
     });
     builder.addCase(queryDataDir.fulfilled, (state, action) => {
       state.dataDir = action.payload.data;
@@ -189,6 +197,15 @@ export const queryDiskCache = createAsyncThunk<{ data: boolean }>(
   }
 );
 
+export const querySendPassword = createAsyncThunk<{ data: boolean }>(
+  "/api/settings/querySendPassword",
+  async () => {
+    return {
+      data: await get_send_password_required(),
+    };
+  }
+);
+
 export const queryDataDir = createAsyncThunk<{ data: string }>(
   "/api/settings/queryDataDir",
   async () => {
@@ -198,6 +215,6 @@ export const queryDataDir = createAsyncThunk<{ data: string }>(
   }
 );
 
-export const { updateAutoLockMinutes, updateDiskCache } = settingsSlice.actions;
+export const { updateAutoLockMinutes, updateDiskCache, updateSendPassword } = settingsSlice.actions;
 
 export default settingsSlice.reducer;

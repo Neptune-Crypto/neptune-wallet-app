@@ -30,6 +30,7 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
     let handler: fn(tauri::ipc::Invoke<R>) -> bool = tauri::generate_handler![
         command::commands::add_wallet,
         command::commands::block_height_at,
+        command::commands::check_password,
         command::commands::delete_cache,
         command::commands::export_wallet,
         command::commands::generate_snapshot_file,
@@ -38,6 +39,7 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         command::commands::get_block_interval,
         command::commands::get_network,
         command::commands::get_remote_rest,
+        command::commands::get_send_password_required,
         command::commands::get_wallet_id,
         command::commands::get_wallets,
         command::commands::has_password,
@@ -53,6 +55,7 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         command::commands::set_network,
         command::commands::set_password,
         command::commands::set_remote_rest,
+        command::commands::set_send_password_required,
         command::commands::set_wallet_id,
         command::commands::snapshot_dir,
         command::commands::try_password,

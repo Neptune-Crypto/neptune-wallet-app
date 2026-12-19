@@ -47,6 +47,7 @@ const PASSWORD_TEST_KEY: &str = "password_test";
 const AUTO_LOCK_MINUTES_KEY: &str = "auto_lock_minutes";
 const DEFAULT_AUTO_LOCK_MINUTES: u64 = 15;
 const PAYMENT_LINK_HANDLER_KEY: &str = "payment_link_handler";
+const SEND_PASSWORD_KEY: &str = "send_password";
 impl Config {
     pub(crate) async fn new(data_dir: &PathBuf) -> Result<Self> {
         DataDirectory::create_dir_if_not_exists(data_dir).await?;
@@ -178,26 +179,22 @@ impl Config {
             .unwrap_or("https://wallet.neptunefundamentals.org".to_string()))
     }
 
-    pub(crate) async fn decrypt_config(&self, password: &str) -> Result<()> {
+    pub(crate) async fn password_matches(&self, password: &str) -> Result<bool> {
         let pass_test = self
             .get_data::<Vec<u8>>(PASSWORD_TEST_KEY)
             .await?
             .context("password not set")?;
-        match password {
-            "" => {
-                if pass_test != PASSWORD_TEST.as_bytes().to_vec() {
-                    return Err(anyhow!("password is wrong"));
-                }
-            }
-            _ => {
-                let symmetric_key = hash_to_secret_key(password);
-                let decrypted = crate::rpc::tls::aes::aes_decode(&symmetric_key, &pass_test)
-                    .context("cant decode db")?;
-                if decrypted != PASSWORD_TEST.as_bytes() {
-                    return Err(anyhow!("password is wrong"));
-                }
-            }
-        };
+        Ok(match password {
+            "" => pass_test == PASSWORD_TEST.as_bytes(),
+            _ => tls::aes::aes_decode(&hash_to_secret_key(password), &pass_test)
+                .is_ok_and(|decrypted| decrypted == PASSWORD_TEST.as_bytes()),
+        })
+    }
+
+    pub(crate) async fn decrypt_config(&self, password: &str) -> Result<()> {
+        if !self.password_matches(password).await? {
+            return Err(anyhow!("password is wrong"));
+        }
 
         {
             let mut password_guard = self.password.lock().await;
@@ -384,6 +381,40 @@ impl Config {
             .unwrap_or(DEFAULT_AUTO_LOCK_MINUTES))
     }
 
+    /// On unless turned off in Settings, and never for a wallet whose password
+    /// is empty.
+    pub(crate) async fn send_password_required(&self) -> Result<bool> {
+        let on = self
+            .get_data::<bool>(SEND_PASSWORD_KEY)
+            .await?
+            .unwrap_or(true);
+        Ok(on && !matches!(self.password_matches("").await, Ok(true)))
+    }
+
+    /// Turning the requirement off needs the password, so whoever finds the
+    /// wallet unlocked cannot simply switch it off.
+    pub(crate) async fn set_send_password_required(
+        &self,
+        required: bool,
+        password: &str,
+    ) -> Result<()> {
+        if !required && !self.password_matches(password).await? {
+            return Err(anyhow!("password is wrong"));
+        }
+        self.set_data(SEND_PASSWORD_KEY, &required).await
+    }
+
+    pub(crate) async fn check_send_password(&self, password: Option<&str>) -> Result<()> {
+        if !self.send_password_required().await? {
+            return Ok(());
+        }
+        match password {
+            None | Some("") => Err(anyhow!("The wallet password is required to send.")),
+            Some(password) if self.password_matches(password).await? => Ok(()),
+            Some(_) => Err(anyhow!("password is wrong")),
+        }
+    }
+
     pub(crate) async fn set_log_level(&self, level: &str) -> Result<()> {
         self.set_data::<String>("log_level", &level.to_string())
             .await
@@ -446,6 +477,85 @@ mod tests {
 
         config.set_auto_lock_minutes(5).await.unwrap();
         assert_eq!(5, config.get_auto_lock_minutes().await.unwrap());
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn send_takes_the_password_by_default() {
+        let config = Config::new(&unit_test_dir()).await.unwrap();
+        config.set_password("", "right password").await.unwrap();
+
+        assert!(config.send_password_required().await.unwrap());
+        assert!(config.check_send_password(None).await.is_err());
+        assert!(config.check_send_password(Some("")).await.is_err());
+        assert!(config
+            .check_send_password(Some("wrong password"))
+            .await
+            .is_err());
+        assert!(config
+            .check_send_password(Some("right password"))
+            .await
+            .is_ok());
+
+        // Locking drops the password held in memory; the check still works.
+        config.lock().await;
+        assert!(config
+            .check_send_password(Some("right password"))
+            .await
+            .is_ok());
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn turning_the_send_password_off_takes_the_password() {
+        let config = Config::new(&unit_test_dir()).await.unwrap();
+        config.set_password("", "right password").await.unwrap();
+
+        assert!(config
+            .set_send_password_required(false, "wrong password")
+            .await
+            .is_err());
+        assert!(config.send_password_required().await.unwrap());
+
+        config
+            .set_send_password_required(false, "right password")
+            .await
+            .unwrap();
+        assert!(!config.send_password_required().await.unwrap());
+        assert!(config.check_send_password(None).await.is_ok());
+
+        config.set_send_password_required(true, "").await.unwrap();
+        assert!(config.check_send_password(None).await.is_err());
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn send_password_follows_a_password_change() {
+        let config = Config::new(&unit_test_dir()).await.unwrap();
+        config.set_password("", "first password").await.unwrap();
+        config
+            .set_password("first password", "second password")
+            .await
+            .unwrap();
+
+        assert!(config
+            .check_send_password(Some("first password"))
+            .await
+            .is_err());
+        assert!(config
+            .check_send_password(Some("second password"))
+            .await
+            .is_ok());
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn wallet_without_a_password_sends_without_one() {
+        let config = Config::new(&unit_test_dir()).await.unwrap();
+        config.set_password("", "").await.unwrap();
+
+        assert!(!config.send_password_required().await.unwrap());
+        assert!(config.check_send_password(None).await.is_ok());
     }
 
     fn devnet_mnemonic() -> Vec<String> {

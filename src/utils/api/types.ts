@@ -3,6 +3,7 @@ export interface SendTransactionParam {
   fee: string;
   inputs: number[];
   accept_lustrations: boolean;
+  password?: string;
 }
 
 // One on-chain output of a sent transaction. `is_change` marks outputs that
