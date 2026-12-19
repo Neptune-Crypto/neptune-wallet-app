@@ -10,8 +10,24 @@ import { qrFileName } from "@/utils/address-name";
 import { AddressRecord, NeptuneKeyType } from "@/utils/api/types";
 import { notify } from "@/utils/notify";
 import { addressTypeTag } from "@/utils/use-address-types";
-import { Box, Button, Flex, Modal, NumberInput, Text, TextInput } from "@mantine/core";
-import { IconCheck, IconCopy, IconDownload, IconLink } from "@tabler/icons-react";
+import {
+  Box,
+  Button,
+  Flex,
+  Modal,
+  NumberInput,
+  Text,
+  TextInput,
+  Tooltip,
+  UnstyledButton,
+} from "@mantine/core";
+import {
+  IconArrowsMinimize,
+  IconCheck,
+  IconCopy,
+  IconDownload,
+  IconLink,
+} from "@tabler/icons-react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { QRCodeSVG } from "qrcode.react";
@@ -27,6 +43,8 @@ const REDRAW_MS = 200;
 // dialog keeps 5% of the width each side and about 380 px for the column, and
 // above and below it about 130 px for its frame.
 const QR_SIZE = "min(540px, calc(90vw - 380px), calc(100vh - 130px))";
+// The large view fills the window, less the dialog's title row and padding.
+const LARGE_QR_SIZE = "min(calc(100vw - 40px), calc(100vh - 84px))";
 
 // Said at the moment of sharing: what each type exposes, or how to scan it.
 const FOOTNOTES: Record<NeptuneKeyType, string> = {
@@ -86,7 +104,11 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [large, setLarge] = useState(false);
   const codeRef = useRef<SVGSVGElement>(null);
+  const smallButton = useRef<HTMLButtonElement>(null);
+  const largeButton = useRef<HTMLButtonElement>(null);
+  const wasLarge = useRef(false);
 
   const amountError =
     amount !== "" && !(Number(amount) > 0 && Number(amount) <= MAX_AMOUNT)
@@ -166,8 +188,16 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
     }
   }
 
+  // Keyboard focus follows the code from one view to the other.
+  useEffect(() => {
+    if (large) largeButton.current?.focus();
+    else if (wasLarge.current) smallButton.current?.focus();
+    wasLarge.current = large;
+  }, [large]);
+
   function close() {
     onClose();
+    setLarge(false);
     setAmount("");
     setName("");
     setNote("");
@@ -192,19 +222,29 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
     const faded = asking && invalid;
     code = (
       <Box pos="relative" style={{ lineHeight: 0 }}>
-        {/* Lowest error-correction level, so a generation address leaves room
-            for a request's name and note. The margin is the spec's quiet zone;
-            the dialog background can be dark, so the code carries its own. */}
-        <QRCodeSVG
-          ref={codeRef}
-          value={segments}
-          level="L"
-          size={540}
-          marginSize={4}
-          bgColor="#ffffff"
-          fgColor="#000000"
-          style={{ width: QR_SIZE, height: QR_SIZE, opacity: faded ? 0.15 : 1 }}
-        />
+        <Tooltip label="Show larger" disabled={faded} openDelay={300}>
+          <UnstyledButton
+            ref={smallButton}
+            aria-label="Show the code larger"
+            disabled={faded}
+            onClick={() => setLarge(true)}
+            style={{ lineHeight: 0, cursor: faded ? "default" : "zoom-in" }}
+          >
+            {/* Lowest error-correction level, so a generation address leaves room
+                for a request's name and note. The margin is the spec's quiet zone;
+                the dialog background can be dark, so the code carries its own. */}
+            <QRCodeSVG
+              ref={codeRef}
+              value={segments}
+              level="L"
+              size={540}
+              marginSize={4}
+              bgColor="#ffffff"
+              fgColor="#000000"
+              style={{ width: QR_SIZE, height: QR_SIZE, opacity: faded ? 0.15 : 1 }}
+            />
+          </UnstyledButton>
+        </Tooltip>
         {faded && (
           <Flex pos="absolute" inset={0} align="center" justify="center" p="xl" lh={1.5}>
             <Text fw={560} ta="center">
@@ -216,10 +256,31 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
     );
   }
 
+  const largeView = (
+    <Flex justify="center">
+      <UnstyledButton
+        ref={largeButton}
+        aria-label="Close the large view"
+        onClick={() => setLarge(false)}
+        style={{ lineHeight: 0, cursor: "zoom-out" }}
+      >
+        <QRCodeSVG
+          value={segments}
+          level="L"
+          size={540}
+          marginSize={4}
+          bgColor="#ffffff"
+          fgColor="#000000"
+          style={{ width: LARGE_QR_SIZE, height: LARGE_QR_SIZE }}
+        />
+      </UnstyledButton>
+    </Flex>
+  );
+
   return (
     <Modal
       opened={opened}
-      onClose={close}
+      onClose={large ? () => setLarge(false) : close}
       title={
         // The label is the user's; the type and number are the wallet's, so they
         // always go in a tag beside it.
@@ -235,11 +296,18 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
         )
       }
       size="auto"
+      fullScreen={large}
+      // Arrows, not a cross, so it is not taken for the window's close button just above.
+      closeButtonProps={
+        large
+          ? { icon: <IconArrowsMinimize size={20} />, "aria-label": "Close the large view" }
+          : undefined
+      }
       // Mantine's default clearance caps the dialog just below what the code
       // needs in the app window, forcing a scrollbar.
       yOffset={8}
     >
-      <Flex gap="lg" align="center" wrap="nowrap">
+      <Flex gap="lg" align="center" wrap="nowrap" display={large ? "none" : undefined}>
         <Flex
           align="center"
           justify="center"
@@ -325,6 +393,7 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
           </Text>
         </Flex>
       </Flex>
+      {large && largeView}
     </Modal>
   );
 }
