@@ -388,7 +388,16 @@ impl Config {
             .get_data::<bool>(SEND_PASSWORD_KEY)
             .await?
             .unwrap_or(true);
-        Ok(on && !matches!(self.password_matches("").await, Ok(true)))
+        Ok(on && !self.password_is_empty().await?)
+    }
+
+    /// An empty password stores its check value unencrypted, so no password
+    /// is needed to recognise it.
+    async fn password_is_empty(&self) -> Result<bool> {
+        Ok(self
+            .get_data::<Vec<u8>>(PASSWORD_TEST_KEY)
+            .await?
+            .is_some_and(|check| check == PASSWORD_TEST.as_bytes()))
     }
 
     /// Turning the requirement off needs the password, so whoever finds the
