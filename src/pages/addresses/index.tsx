@@ -5,7 +5,6 @@ import {
   setAddressLabel,
 } from "@/commands/wallet";
 import Amount from "@/components/amount";
-import CopyedIcon from "@/components/copyed-icon";
 import DialogFooter from "@/components/dialog-footer";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
@@ -41,7 +40,7 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
+import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { IconAlertTriangle, IconPlus, IconQrcode, IconShieldCheck } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AddressQr from "./component/address-qr";
@@ -286,19 +285,24 @@ export default function AddressesPage() {
     if (labelModalOpened) (naming ? handleGenerate : handleSaveLabel)();
   };
 
+  // Narrow windows, as in app.css, show the button without its label.
+  const wide = useMediaQuery("(min-width: 1080px)", true, { getInitialValueInEffect: false });
   const qr_button = (item: AddressRecord) => {
+    const open = () => {
+      setQrRecord(item);
+      openQrModal();
+    };
     return (
-      <Tooltip label="Show QR code or request payment" position="top">
-        <ActionIcon
-          size={22}
-          aria-label="Show QR code or request payment"
-          onClick={() => {
-            setQrRecord(item);
-            openQrModal();
-          }}
-        >
-          <IconQrcode size={16} />
-        </ActionIcon>
+      <Tooltip label="Show the QR code, with an optional amount" position="top" openDelay={300}>
+        {wide ? (
+          <Button variant="default" size="xs" leftSection={<IconQrcode size={15} />} onClick={open}>
+            Request
+          </Button>
+        ) : (
+          <ActionIcon variant="default" size={30} aria-label="Request" onClick={open}>
+            <IconQrcode size={16} />
+          </ActionIcon>
+        )}
       </Tooltip>
     );
   };
@@ -429,7 +433,7 @@ export default function AddressesPage() {
                     <Table.Th w={138} ta="right">
                       Last received
                     </Table.Th>
-                    <Table.Th w={84} />
+                    <Table.Th w={wide ? 136 : 56} />
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -457,9 +461,7 @@ export default function AddressesPage() {
                             </span>
                           )}
                         </Flex>
-                        {/* Abbreviated on every tab; the QR and copy actions
-                            carry the full address, hence copy={false}. */}
-                        <MonoText value={item.address} copy={false} c="var(--ink-2)" />
+                        <MonoText value={item.address} c="var(--ink-2)" />
                       </Table.Td>
                       <Table.Td ta="right">
                         {neverReceived(item) ? unused : <Amount value={item.received} fw={620} />}
@@ -481,9 +483,8 @@ export default function AddressesPage() {
                         )}
                       </Table.Td>
                       <Table.Td>
-                        <Group gap={4} justify="flex-end" wrap="nowrap">
+                        <Group justify="flex-end" wrap="nowrap">
                           {qr_button(item)}
-                          <CopyedIcon size={16} value={item.address} tooltipLable="Copy address" />
                         </Group>
                       </Table.Td>
                     </Table.Tr>
