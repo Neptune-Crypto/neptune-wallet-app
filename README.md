@@ -127,6 +127,12 @@ computer or home network.
   them itself, so syncing doesn't tell the node which coins are yours. If the node can't be
   reached, the wallet can't sync or send, but your coins are safe and you can switch to another
   node in Settings.
+- Setting **Scan method** to **Fast** is the exception. You can do that when you import an
+  account or rescan: the wallet then asks the node which blocks hold your coins instead of
+  checking every block. The node learns which addresses and payments are yours, but not the
+  amounts. It can recognise later payments to those addresses even after you go back to
+  **Full**, and it can connect you with someone who uses the same node when one of you pays the
+  other. None of this matters with a node of your own.
 - When you send, the wallet asks the node for data about the coins you are spending and passes
   the payment to the network through it. The node learns only what the published payment would
   reveal, together with your IP address, even if you cancel the payment before it is sent.
