@@ -288,6 +288,25 @@ strong {
   min-height: 38px;
 }
 
+/* The scan method choice: its name and the control on one line, and under
+   them what the fast scan costs. */
+.scan-method {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.scan-about {
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.scan-about ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
 .tag[data-tone="accent"] {
   background: var(--accent-soft);
   color: var(--accent-deep);

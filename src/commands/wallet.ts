@@ -19,7 +19,9 @@ export async function addWallet(
   mnemonic: String,
   num_keys: number,
   start_height: number,
-  is_new: boolean
+  is_new: boolean,
+  // Restore through the node's coin index. An import only.
+  fast_restore: boolean = false
 ): Promise<number> {
   return await invoke("add_wallet", {
     name: name,
@@ -27,6 +29,7 @@ export async function addWallet(
     numKeys: num_keys,
     startHeight: start_height,
     isNew: is_new,
+    fastRestore: fast_restore,
   });
 }
 export async function setCurrentWallet(id: number) {
@@ -65,8 +68,8 @@ export async function sendInProgress(): Promise<boolean> {
   return await invoke("send_in_progress");
 }
 
-export async function resetToHeight(height: number): Promise<string[]> {
-  return await invoke("reset_to_height", { height });
+export async function resetToHeight(height: number, fast: boolean): Promise<string[]> {
+  return await invoke("reset_to_height", { height, fast });
 }
 
 export async function importIncomingRandomness(

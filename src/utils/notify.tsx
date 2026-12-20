@@ -49,11 +49,11 @@ export const notify = {
     });
   },
 
-  info(message: ReactNode, title?: string) {
+  info(message: ReactNode, title?: string, opts?: { sticky?: boolean }) {
     notifications.show({
       position: POSITION,
       ...headed(message, title),
-      autoClose: ERROR_AUTO_CLOSE,
+      autoClose: opts?.sticky ? false : ERROR_AUTO_CLOSE,
     });
   },
 

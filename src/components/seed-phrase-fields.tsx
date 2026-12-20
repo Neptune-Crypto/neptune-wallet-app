@@ -1,5 +1,6 @@
 import Disclosure from "@/components/disclosure";
 import InfoHint from "@/components/info-hint";
+import ScanMethodField from "@/components/scan-method-field";
 import StartBlockField, {
   describeScanFrom,
   SCAN_FROM_START,
@@ -17,6 +18,8 @@ export interface SeedPhraseInput {
   startFrom: ScanFrom;
   /** Null while the chosen month's block is being found, or could not be. */
   startHeight: number | null;
+  /** Restore through the node's coin index instead of scanning every block. */
+  fast: boolean;
 }
 
 export const EMPTY_SEED_PHRASE_INPUT: SeedPhraseInput = {
@@ -24,6 +27,7 @@ export const EMPTY_SEED_PHRASE_INPUT: SeedPhraseInput = {
   numKeys: 25,
   startFrom: SCAN_FROM_START,
   startHeight: 0,
+  fast: false,
 };
 
 // The backend rejects this too; checking here gives an inline error instead
@@ -107,6 +111,11 @@ export default function SeedPhraseFields({
           onChange((current) => ({ ...current, mnemonic: next }));
         }}
       />
+      <ScanMethodField
+        size={size}
+        fast={value.fast}
+        onChange={(fast) => onChange((current) => ({ ...current, fast }))}
+      />
       <Disclosure
         label="Advanced options"
         summary={`Scans ${value.numKeys.toLocaleString("en-US")} ${
@@ -141,6 +150,7 @@ export default function SeedPhraseFields({
               )}
               from={value.startFrom}
               height={value.startHeight}
+              fast={value.fast}
               latestBlock={latestBlock}
               onChange={(startFrom, startHeight) =>
                 onChange((current) => ({ ...current, startFrom, startHeight }))

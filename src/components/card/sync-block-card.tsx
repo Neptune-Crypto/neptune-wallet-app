@@ -1,8 +1,9 @@
 import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
-import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
+import { useLatestBlock, useRestoreProgress, useSyncedBlock } from "@/store/sync/hooks";
 import { queryLatestBlock } from "@/store/sync/sync-slice";
 import { formatAgo, formatDuration, formatPercent } from "@/utils/format";
+import { restoreLine } from "@/utils/restore";
 import { SyncSample, secondsLeft, syncStatus } from "@/utils/sync-status";
 import { useNow } from "@/utils/use-now";
 import { Progress } from "@mantine/core";
@@ -19,6 +20,7 @@ export default function SyncBlockCard() {
   const { serverUrl } = useSettingActionData();
   const syncedBlock = useSyncedBlock();
   const latestBlock = useLatestBlock();
+  const restore = useRestoreProgress();
   const dispatch = useAppDispatch();
   const now = useNow(30_000);
   const status = syncStatus(syncedBlock, latestBlock);
@@ -45,7 +47,8 @@ export default function SyncBlockCard() {
   const catchUp = useRef<SyncSample | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   useEffect(() => {
-    if (status.state !== "syncing") {
+    // A fast scan skips blocks, so its pace says nothing about the time left.
+    if (status.state !== "syncing" || restore) {
       catchUp.current = null;
       setTimeLeft(null);
       return;
@@ -57,13 +60,16 @@ export default function SyncBlockCard() {
       return;
     }
     setTimeLeft(secondsLeft(catchUp.current, sample, latestBlock));
-  }, [syncedBlock, latestBlock, status.state]);
+  }, [syncedBlock, latestBlock, status.state, restore !== null]);
 
   // Every state has the same shape: a title, a row for the bar and two lines,
   // so the links above the card stay where they are.
   let first: ReactNode = null;
   let second: ReactNode = null;
-  if (status.state === "syncing") {
+  if (status.state === "syncing" && restore) {
+    first = "Fast scan";
+    second = restoreLine(restore);
+  } else if (status.state === "syncing") {
     first = `${blocks(syncedBlock)} of ${blocks(latestBlock)} blocks`;
     if (timeLeft !== null) second = `About ${formatDuration(Math.max(60, timeLeft))} left`;
   } else if (status.state === "synced") {

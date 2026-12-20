@@ -222,6 +222,8 @@ pub(crate) async fn check_password(password: String) -> Result<bool> {
     config.password_matches(&password).await.into_tauri_result()
 }
 
+/// `fast_restore` asks for an imported account to be restored through the
+/// node's coin index. A new account has nothing to restore.
 #[cfg_attr(feature = "gui", tauri::command)]
 pub(crate) async fn add_wallet(
     name: String,
@@ -229,6 +231,7 @@ pub(crate) async fn add_wallet(
     num_keys: u64,
     mut start_height: u64,
     is_new: bool,
+    fast_restore: bool,
 ) -> Result<i64> {
     let phrase = mnemonic.split_whitespace().map(|s| s.to_string()).collect();
 
@@ -252,7 +255,7 @@ pub(crate) async fn add_wallet(
         num_keys,
         start_height,
         recover_from_sym_digest_keys: false,
-        fast_restore: false,
+        fast_restore: fast_restore && !is_new,
     };
 
     let config = crate::service::get_state::<Arc<Config>>();
@@ -475,7 +478,7 @@ pub(crate) fn send_in_progress() -> bool {
 
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
-pub(crate) async fn reset_to_height(height: u64) -> Result<()> {
+pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
     let tip: u64 = rpc_client::node_rpc_client()
         .get_tip_header()
         .await
@@ -497,7 +500,7 @@ pub(crate) async fn reset_to_height(height: u64) -> Result<()> {
     .await;
     let state = state.expect("State fetch of 'Arc<SyncState>' for reset_to_height must work.");
     state
-        .reset_to_height(height, false)
+        .reset_to_height(height, fast)
         .await
         .into_tauri_result()?;
     Ok(())

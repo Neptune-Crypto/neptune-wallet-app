@@ -42,7 +42,8 @@ export default function ImportCecret({
           checkSeedPhrase(importData.mnemonic).phrase,
           importData.numKeys,
           importData.startHeight || 0,
-          false
+          false,
+          importData.fast
         );
         walletCreated.current = true;
       }
