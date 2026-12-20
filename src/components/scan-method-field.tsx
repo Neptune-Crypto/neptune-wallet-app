@@ -6,19 +6,32 @@ const FULL = "full";
 const FAST = "fast";
 const LABEL = "Scan method";
 
+/** What the fast scan tells the node. */
+export const FAST_SHARES = [
+  "The node learns your addresses and payments.",
+  "It does not learn amounts.",
+];
+const FAST_MISSES = [
+  "Misses nothing, unless you have mined to this account.",
+  "Proof-of-work (guesser) rewards need a Full scan.",
+];
+
 /**
  * Picks how an account's blocks are scanned: every block, or only the blocks
  * the node's coin index names. What the fast scan costs shows once it is
- * picked.
+ * picked, unless `describedBy` names an element that says it.
  */
 export default function ScanMethodField({
   fast,
   onChange,
   size,
+  describedBy,
 }: {
   fast: boolean;
   onChange: (fast: boolean) => void;
   size?: MantineSize;
+  /** The id of an element that says what the choice costs. */
+  describedBy?: string;
 }) {
   const about = useId();
   return (
@@ -29,13 +42,13 @@ export default function ScanMethodField({
             {LABEL}
             <InfoHint
               topic={LABEL}
-              hint="Full checks every block: slowest, and it tells the node nothing about this account. Fast asks the node which blocks hold this account's coins and checks only those."
+              hint="Full checks every block: slowest, and it tells the node nothing about this account. Fast asks the node which blocks hold this account's coins and checks only those. With Fast, a node that leaves answers out can hide a payment. It cannot take funds."
             />
           </span>
         </Input.Label>
         <SegmentedControl
           aria-label={LABEL}
-          aria-describedby={about}
+          aria-describedby={describedBy ?? about}
           data={[
             { label: "Full", value: FULL },
             { label: "Fast", value: FAST },
@@ -44,18 +57,21 @@ export default function ScanMethodField({
           onChange={(next) => onChange(next === FAST)}
         />
       </div>
-      <div id={about} aria-live="polite">
-        {fast && (
-          <div className="scan-about">
-            Asks the node which blocks hold this account's coins and checks only those.
-            <ul>
-              <li>The node learns which addresses and coins belong to this account.</li>
-              <li>Proof-of-work (guesser) rewards are not found. Choose Full if you have mined.</li>
-              <li>A node that leaves answers out can hide a payment. It cannot take funds.</li>
+      {!describedBy && (
+        <div id={about} aria-live="polite">
+          {fast && (
+            <ul className="scan-about">
+              {[FAST_MISSES, FAST_SHARES].map((cost) => (
+                <li key={cost[0]}>
+                  {cost.map((line) => (
+                    <div key={line}>{line}</div>
+                  ))}
+                </li>
+              ))}
             </ul>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

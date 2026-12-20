@@ -1,20 +1,55 @@
 import { resetToHeight } from "@/commands/wallet";
 import DialogFooter from "@/components/dialog-footer";
-import ScanMethodField from "@/components/scan-method-field";
+import ScanMethodField, { FAST_SHARES } from "@/components/scan-method-field";
 import StartBlockField, { SCAN_FROM_START, ScanFrom } from "@/components/start-block-field";
 import { useLatestBlock } from "@/store/sync/hooks";
 import { notify } from "@/utils/notify";
 import { steadyDialog } from "@/utils/steady-dialog";
 import { Button, FocusTrap, Modal, Text } from "@mantine/core";
-import { IconInfoCircle } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { IconCheck, IconEraser, IconEye, IconRefresh } from "@tabler/icons-react";
+import { ReactNode, useEffect, useId, useState } from "react";
 
-export default function ResyncModal({ opened, close }: { opened: boolean; close: () => void }) {
+const lines = (text: string[]) => text.map((line) => <div key={line}>{line}</div>);
+
+/** A row of the summary: amber when it names a cost. */
+function Outcome({
+  icon,
+  name,
+  warning = false,
+  children,
+}: {
+  icon: ReactNode;
+  name: string;
+  warning?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="outcome-row" data-tone={warning ? "warning" : undefined}>
+      <span className="icon-disc" data-tone={warning ? "pending" : undefined} aria-hidden="true">
+        {icon}
+      </span>
+      <dt>{name}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+export default function ResyncModal({
+  opened,
+  close,
+  account,
+}: {
+  opened: boolean;
+  close: () => void;
+  /** The active account's name. */
+  account?: string;
+}) {
   const [from, setFrom] = useState<ScanFrom>(SCAN_FROM_START);
   const [height, setHeight] = useState<number | null>(0);
   const [fast, setFast] = useState(false);
   const [loading, setLoading] = useState(false);
   const latestBlock = useLatestBlock();
+  const outcome = useId();
   // The backend rejects this too; checking here keeps Rescan disabled while
   // the field shows why. Skipped while the tip is unknown (0).
   const aboveTip = latestBlock > 0 && (height ?? 0) > latestBlock;
@@ -48,36 +83,49 @@ export default function ResyncModal({ opened, close }: { opened: boolean; close:
       onClose={close}
       title="Rescan the blockchain"
       size={560}
-      {...steadyDialog(580)}
+      {...steadyDialog(600)}
     >
       <FocusTrap.InitialFocus />
-      <Text mb={10}>
-        Use this when the active account's balance or history looks wrong or incomplete: after
-        restoring with a start block that was too recent, say, or when a transaction seems to be
-        missing.
-      </Text>
-      <Text mb={14} c="var(--ink-2)">
-        The account's local records are rolled back to the block you pick and rebuilt by scanning
-        forward again. It can take as long as the first sync.
+      <Text mb={16}>
+        Use this when{" "}
+        {account ? <span style={{ fontWeight: 600 }}>{account}</span> : "the active account"}'s
+        balance or history looks wrong or incomplete.
       </Text>
       <StartBlockField
         label="Scan from"
         from={from}
         height={height}
-        fast={fast}
+        quiet
         latestBlock={latestBlock}
         onChange={(nextFrom, nextHeight) => {
           setFrom(nextFrom);
           setHeight(nextHeight);
         }}
       />
-      <div style={{ marginTop: 14 }}>
-        <ScanMethodField fast={fast} onChange={setFast} />
+      <div style={{ marginTop: 16 }}>
+        <ScanMethodField fast={fast} onChange={setFast} describedBy={outcome} />
       </div>
-      <div className="note" style={{ marginTop: 14 }}>
-        <IconInfoCircle size={18} />
-        <span>Your coins are never affected. Only this app's local view is rebuilt.</span>
-      </div>
+      <dl id={outcome} className="outcome" style={{ marginTop: 16 }} aria-live="polite">
+        <Outcome icon={<IconCheck size={15} />} name="Kept">
+          Your coins, contacts and address labels.
+        </Outcome>
+        <Outcome icon={<IconRefresh size={15} />} name="Rebuilt">
+          Balance and history, as the blocks are checked again.
+        </Outcome>
+        <Outcome icon={<IconEraser size={15} />} name="Lost" warning={fast}>
+          {fast
+            ? lines([
+                "Nothing, unless you have mined to this account.",
+                "Proof-of-work (guesser) rewards need a Full rescan.",
+              ])
+            : "Nothing."}
+        </Outcome>
+        {fast && (
+          <Outcome icon={<IconEye size={15} />} name="Shared" warning>
+            {lines(FAST_SHARES)}
+          </Outcome>
+        )}
+      </dl>
       <DialogFooter>
         <Button variant="default" onClick={close}>
           Cancel
