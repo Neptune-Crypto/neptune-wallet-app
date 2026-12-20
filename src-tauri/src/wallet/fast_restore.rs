@@ -34,6 +34,7 @@ use strum::IntoEnumIterator;
 
 use super::fake_archival_state::FakeArchivalState;
 use super::wallet_block::WalletBlock;
+use super::wallet_state_table::RollBack;
 use super::WalletState;
 use crate::rpc_client;
 use crate::rpc_client::IndexError;
@@ -604,7 +605,8 @@ impl WalletState {
 
         let _spend_guard = self.spend_lock.lock().await;
 
-        self.roll_back(&mut tx, height, digest).await?;
+        self.roll_back(&mut tx, height, digest, RollBack::Rescan)
+            .await?;
         self.set_restore_marker(&mut *tx, None).await?;
         tx.commit().await?;
         Ok(())
@@ -643,17 +645,23 @@ mod tests {
     use neptune_consensus::transaction::utxo::Utxo;
     use neptune_consensus::transaction::utxo_triple::UtxoTriple;
     use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
+    use neptune_mutator_set::ms_membership_proof::MsMembershipProof;
     use neptune_mutator_set::mutator_set_accumulator::MutatorSetAccumulator;
     use neptune_mutator_set::removal_record::chunk_dictionary::ChunkDictionary;
     use neptune_mutator_set::removal_record::RemovalRecord;
     use neptune_primitives::network::Network;
+    use neptune_primitives::timestamp::Timestamp;
     use neptune_rpc_api::model::wallet::block::RpcWalletBlock;
     use neptune_wallet::address::viewing_address::ViewingAddressKey;
     use neptune_wallet::address::ReceivingAddress;
     use neptune_wallet::secret_key_material::SecretKeyMaterial;
+    use neptune_wallet::transaction_details::TransactionDetails;
+    use neptune_wallet::transaction_output::TxOutputList;
     use neptune_wallet::twenty_first::math::b_field_element::BFieldElement;
     use neptune_wallet::twenty_first::math::x_field_element::XFieldElement;
     use neptune_wallet::twenty_first::tip5::Tip5;
+    use neptune_wallet::twenty_first::util_types::mmr::mmr_membership_proof::MmrMembershipProof;
+    use neptune_wallet::unlocked_utxo::UnlockedUtxo;
     use neptune_wallet::utxo_notification::UtxoNotificationPayload;
     use neptune_wallet::wallet_entropy::WalletEntropy;
 
@@ -664,6 +672,7 @@ mod tests {
     use crate::wallet::sync::SyncState;
     use crate::wallet::tests::block_announcing_utxo;
     use crate::wallet::tests::template_with_guesser_fee;
+    use crate::wallet::wallet_state_table::UtxoDbData;
     use crate::wallet::UtxoRecoveryData;
 
     const KINDS: [KeyType; 4] = [
@@ -1401,7 +1410,7 @@ mod tests {
         scan_to_tip(&wallet, &chain).await;
         let mut tx = wallet.pool.begin().await.unwrap();
         wallet
-            .roll_back(&mut tx, 20, chain.blocks[20].hash)
+            .roll_back(&mut tx, 20, chain.blocks[20].hash, RollBack::Rescan)
             .await
             .unwrap();
         wallet.request_restore(&mut *tx, true).await.unwrap();
@@ -1686,6 +1695,238 @@ mod tests {
         scan_to_tip(&wallet, &chain).await;
         wallet.begin_chosen_restore().await.unwrap();
         assert_eq!(None, wallet.restore_marker().await.unwrap());
+    }
+
+    /// Records a payment that spends `coin`, as a send leaves it.
+    async fn record_send(wallet: &WalletState, chain: &Chain, txid: &str, coin: &UtxoRecoveryData) {
+        let key = wallet.find_spending_key_for_utxo(&coin.utxo).unwrap();
+        let input = UnlockedUtxo::unlock(
+            coin.utxo.clone(),
+            key.lock_script_and_witness(),
+            MsMembershipProof {
+                sender_randomness: coin.sender_randomness,
+                receiver_preimage: coin.receiver_preimage,
+                auth_path_aocl: MmrMembershipProof::new(vec![]),
+                aocl_leaf_index: coin.aocl_index,
+                target_chunks: ChunkDictionary::empty(),
+            },
+        );
+        let details = TransactionDetails::new_without_coinbase(
+            vec![input],
+            TxOutputList::default(),
+            NativeCurrencyAmount::coins(0),
+            Timestamp::now(),
+            chain.mutator_set.clone(),
+            Network::Main,
+        );
+        let id = held(wallet, coin).await.id;
+        wallet
+            .updater
+            .add_transaction(txid.to_string(), details, vec![id])
+            .await
+            .unwrap();
+    }
+
+    /// The wallet's record of `coin`.
+    async fn held(wallet: &WalletState, coin: &UtxoRecoveryData) -> UtxoDbData {
+        let utxos = wallet.get_utxos().await.unwrap();
+        utxos
+            .into_iter()
+            .find(|utxo| utxo.recovery_data == *coin)
+            .expect("the wallet must hold the coin")
+    }
+
+    /// Rolls back to `height` and scans to the tip again, as a Rescan does.
+    async fn rescan(wallet: &WalletState, chain: &Chain, height: u64) {
+        roll_back(wallet, chain, height, RollBack::Rescan).await;
+        scan_to_tip(wallet, chain).await;
+    }
+
+    async fn roll_back(wallet: &WalletState, chain: &Chain, height: u64, cause: RollBack) {
+        let mut tx = wallet.pool.begin().await.unwrap();
+        let digest = chain.blocks[height as usize].hash;
+        wallet
+            .roll_back(&mut tx, height, digest, cause)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+    }
+
+    /// A chain that pays the owner a coin in block 3 and is 5 blocks long.
+    fn chain_with_a_coin(owner: &WalletEntropy) -> (Chain, UtxoRecoveryData) {
+        let mut chain = Chain::new();
+        chain.add_empty(2);
+        let payment = chain.payment(&owner.nth_spending_key(KeyType::Generation, 0));
+        let coin = chain.add_block(&[payment], &[]).remove(0);
+        chain.add_empty(2);
+        (chain, coin)
+    }
+
+    /// Appends a block that spends `coin` and pays change, then three more.
+    fn confirm_send(chain: &mut Chain, owner: &WalletEntropy, coin: &UtxoRecoveryData) {
+        let change = chain.payment(&owner.nth_spending_key(KeyType::Symmetric, 1));
+        chain.add_block(&[change], &[coin.abs_i()]);
+        chain.add_empty(3);
+    }
+
+    /// The ids of the coins held back for payments awaiting confirmation.
+    async fn held_back(wallet: &WalletState) -> Vec<i64> {
+        wallet.updater.get_pending_spent_utxos().await.unwrap()
+    }
+
+    async fn parked_inputs(wallet: &WalletState) -> i64 {
+        sqlx::query("SELECT COUNT(*) FROM wallet_state_pending_inputs")
+            .fetch_one(&wallet.pool)
+            .await
+            .unwrap()
+            .get(0)
+    }
+
+    /// A rescan finds the coins of a sent payment again as new records. The
+    /// payment must still be known as the one that spent them: History finds
+    /// its recipient and fees through that.
+    #[tokio::test]
+    async fn a_rescan_keeps_which_payment_spent_a_coin() {
+        let owner = entropy(121);
+        let mut chain = Chain::new();
+        chain.add_empty(2);
+        let payments =
+            [0, 1].map(|index| chain.payment(&owner.nth_spending_key(KeyType::Generation, index)));
+        let mut coins = chain.add_block(&payments, &[]);
+        let (other, coin) = (coins.remove(1), coins.remove(0));
+        chain.add_empty(2);
+
+        let wallet = new_wallet(&owner, 25).await;
+        scan_to_tip(&wallet, &chain).await;
+        record_send(&wallet, &chain, "payment", &coin).await;
+        confirm_send(&mut chain, &owner, &coin);
+        // Spent by a payment this wallet has no record of.
+        chain.add_block(&[], &[other.abs_i()]);
+        scan_to_tip(&wallet, &chain).await;
+        let sent = Some("payment".to_string());
+        assert_eq!(sent, held(&wallet, &coin).await.spent_txid);
+
+        // From above the coin's block its record stays, from below it is
+        // made anew.
+        for from in [4, 0] {
+            let id = held(&wallet, &coin).await.id;
+            rescan(&wallet, &chain, from).await;
+
+            assert_eq!(from == 4, id == held(&wallet, &coin).await.id);
+            assert_eq!(sent, held(&wallet, &coin).await.spent_txid);
+            assert_eq!(None, held(&wallet, &other).await.spent_txid);
+            assert!(held(&wallet, &other).await.spent_in_block.is_some());
+            assert!(wallet.get_pending_transactions().await.unwrap().is_empty());
+            assert_eq!(0, parked_inputs(&wallet).await);
+        }
+    }
+
+    /// A payment still awaiting confirmation stays through a rescan, holds
+    /// its coin back once that is found again, and ends when it confirms.
+    #[tokio::test]
+    async fn a_rescan_keeps_a_payment_awaiting_confirmation() {
+        let owner = entropy(122);
+        let (mut chain, coin) = chain_with_a_coin(&owner);
+        let wallet = new_wallet(&owner, 25).await;
+        scan_to_tip(&wallet, &chain).await;
+        record_send(&wallet, &chain, "payment", &coin).await;
+        let awaiting = vec!["payment".to_string()];
+
+        roll_back(&wallet, &chain, 0, RollBack::Rescan).await;
+        assert_eq!(awaiting, wallet.get_pending_transactions().await.unwrap());
+        assert!(held_back(&wallet).await.is_empty());
+
+        scan_to_tip(&wallet, &chain).await;
+        assert_eq!(awaiting, wallet.get_pending_transactions().await.unwrap());
+        assert_eq!(
+            vec![held(&wallet, &coin).await.id],
+            held_back(&wallet).await
+        );
+
+        confirm_send(&mut chain, &owner, &coin);
+        scan_to_tip(&wallet, &chain).await;
+        assert!(wallet.get_pending_transactions().await.unwrap().is_empty());
+        assert!(held_back(&wallet).await.is_empty());
+        assert_eq!(
+            awaiting.first(),
+            held(&wallet, &coin).await.spent_txid.as_ref()
+        );
+    }
+
+    /// After a fork a payment awaiting confirmation that spends a coin of the
+    /// blocks left behind is forgotten, and the coin is free when it returns.
+    #[tokio::test]
+    async fn a_fork_forgets_a_payment_awaiting_confirmation() {
+        let owner = entropy(123);
+        let (chain, coin) = chain_with_a_coin(&owner);
+        let wallet = new_wallet(&owner, 25).await;
+        scan_to_tip(&wallet, &chain).await;
+        record_send(&wallet, &chain, "payment", &coin).await;
+
+        roll_back(&wallet, &chain, 0, RollBack::Fork).await;
+        scan_to_tip(&wallet, &chain).await;
+
+        assert!(wallet.get_pending_transactions().await.unwrap().is_empty());
+        assert!(held_back(&wallet).await.is_empty());
+        assert_eq!(0, parked_inputs(&wallet).await);
+    }
+
+    /// Forgetting a payment while a rescan has its coin's record deleted
+    /// leaves the coin free when it is found again.
+    #[tokio::test]
+    async fn a_payment_forgotten_during_a_rescan_frees_its_coin() {
+        let owner = entropy(124);
+        let (chain, coin) = chain_with_a_coin(&owner);
+        let wallet = new_wallet(&owner, 25).await;
+        scan_to_tip(&wallet, &chain).await;
+        record_send(&wallet, &chain, "payment", &coin).await;
+
+        roll_back(&wallet, &chain, 0, RollBack::Rescan).await;
+        assert_eq!(1, parked_inputs(&wallet).await);
+        wallet.updater.delete_transaction("payment").await.unwrap();
+        assert_eq!(0, parked_inputs(&wallet).await);
+
+        scan_to_tip(&wallet, &chain).await;
+        assert!(held_back(&wallet).await.is_empty());
+    }
+
+    /// A payment whose link names a coin record that is gone gets the link
+    /// back from its own record at the next rescan.
+    #[tokio::test]
+    async fn a_rescan_restores_links_an_earlier_one_dropped() {
+        let owner = entropy(125);
+        let (mut chain, coin) = chain_with_a_coin(&owner);
+        let wallet = new_wallet(&owner, 25).await;
+        scan_to_tip(&wallet, &chain).await;
+        record_send(&wallet, &chain, "payment", &coin).await;
+        confirm_send(&mut chain, &owner, &coin);
+        scan_to_tip(&wallet, &chain).await;
+
+        // The coin found again as a new record, and the payment pointing at
+        // the old one.
+        let old_id = held(&wallet, &coin).await.id;
+        roll_back(&wallet, &chain, 0, RollBack::Rescan).await;
+        sqlx::query("DELETE FROM wallet_state_pending_inputs")
+            .execute(&wallet.pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO wallet_state_pending_ids (txid, utxo_id, finished) VALUES ('payment', ?, 1)",
+        )
+        .bind(old_id)
+        .execute(&wallet.pool)
+        .await
+        .unwrap();
+        scan_to_tip(&wallet, &chain).await;
+        assert_eq!(None, held(&wallet, &coin).await.spent_txid);
+
+        rescan(&wallet, &chain, 0).await;
+
+        assert_eq!(
+            Some("payment".to_string()),
+            held(&wallet, &coin).await.spent_txid
+        );
+        assert_eq!(0, parked_inputs(&wallet).await);
     }
 
     #[test]

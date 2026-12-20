@@ -39,6 +39,7 @@ use sqlx::SqliteConnection;
 use strum::IntoEnumIterator;
 use tracing::*;
 use wallet_file::wallet_dir_by_id;
+use wallet_state_table::RollBack;
 use wallet_state_table::UtxoBlockInfo;
 use wallet_state_table::UtxoDbData;
 
@@ -366,7 +367,7 @@ impl WalletState {
             info!(
                 "Fork detected! Reorganizing: reorganize_to_height: {luca_height} {luca_digest:x}"
             );
-            self.roll_back(&mut tx, luca_height, luca_digest)
+            self.roll_back(&mut tx, luca_height, luca_digest, RollBack::Fork)
                 .await
                 .context("reorganize_to_height")?;
             tx.commit().await.context("commit db")?;

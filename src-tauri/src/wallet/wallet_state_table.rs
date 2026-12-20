@@ -217,6 +217,17 @@ pub(crate) struct UtxoBlockInfo {
     pub(crate) timestamp: Timestamp,
 }
 
+/// Why the wallet is rolled back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RollBack {
+    /// The blocks above left the chain. A payment awaiting confirmation that
+    /// spends a coin of theirs is forgotten.
+    Fork,
+    /// The same chain is scanned again from there. Payments awaiting
+    /// confirmation stay.
+    Rescan,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Tip {
     pub(crate) height: u64,
@@ -250,7 +261,8 @@ impl UtxoDbData {
         })
     }
 
-    pub(crate) async fn create<'c, E>(&self, executor: E) -> anyhow::Result<()>
+    /// Returns the id of the new record.
+    pub(crate) async fn create<'c, E>(&self, executor: E) -> anyhow::Result<i64>
     where
         E: sqlx::Executor<'c, Database = Sqlite>,
     {
@@ -260,14 +272,14 @@ impl UtxoDbData {
 
         let confirmed_in_block = serde_json::to_string(&self.confirmed_in_block)?;
 
-        sqlx::query(query)
+        let created = sqlx::query(query)
             .bind(&self.hash)
             .bind(&data)
             .bind(&confirmed_in_block)
             .bind(self.confirm_height)
             .execute(executor)
             .await?;
-        Ok(())
+        Ok(created.last_insert_rowid())
     }
 }
 
@@ -438,9 +450,14 @@ impl WalletState {
         tx: &mut SqliteConnection,
         utxos: Vec<UtxoDbData>,
     ) -> Result<()> {
+        let parked = !utxos.is_empty() && self.updater.has_parked_inputs(&mut *tx).await?;
         for utxo in utxos {
-            let tx = &mut *tx;
-            utxo.create(&mut *tx).await?;
+            let id = utxo.create(&mut *tx).await?;
+            if parked {
+                self.updater
+                    .link_found_coin(&mut *tx, id, &utxo.recovery_data.abs_i())
+                    .await?;
+            }
         }
 
         Ok(())
@@ -597,20 +614,30 @@ impl WalletState {
         tx: &mut SqliteConnection,
         height: u64,
         digest: Digest,
+        cause: RollBack,
     ) -> Result<()> {
         let height_i64 = height as i64;
 
-        let ids = sqlx::query("SELECT id FROM wallet_state_utxos WHERE confirm_height > ?")
-            .bind(height_i64)
-            .fetch_all(&mut *tx)
-            .await?
-            .into_iter()
-            .map(|row| row.get::<i64, _>(0))
-            .collect::<Vec<_>>();
+        if cause == RollBack::Fork {
+            let ids = sqlx::query("SELECT id FROM wallet_state_utxos WHERE confirm_height > ?")
+                .bind(height_i64)
+                .fetch_all(&mut *tx)
+                .await?
+                .into_iter()
+                .map(|row| row.get::<i64, _>(0))
+                .collect::<Vec<_>>();
 
-        self.updater
-            .try_clean_pending_by_utxo(&mut *tx, ids)
-            .await?;
+            self.updater
+                .try_clean_pending_by_utxo(&mut *tx, ids)
+                .await?;
+        }
+
+        // The coins deleted below come back as new records if the scan finds
+        // them again. The payments that spent them must find them then.
+        self.updater.park_inputs_above(&mut *tx, height_i64).await?;
+        if cause == RollBack::Rescan {
+            self.updater.park_orphaned_inputs(&mut *tx).await?;
+        }
 
         sqlx::query("DELETE FROM wallet_state_utxos WHERE confirm_height > ?")
             .bind(height_i64)
@@ -776,7 +803,7 @@ mod tests {
         // the row must survive but be unspent again.
         let mut tx = wallet_state.pool.begin().await.unwrap();
         wallet_state
-            .roll_back(&mut tx, 11, Digest::default())
+            .roll_back(&mut tx, 11, Digest::default(), RollBack::Fork)
             .await
             .unwrap();
         tx.commit().await.unwrap();
@@ -789,7 +816,7 @@ mod tests {
         // Rolling back below the confirmation height deletes the row.
         let mut tx = wallet_state.pool.begin().await.unwrap();
         wallet_state
-            .roll_back(&mut tx, 9, Digest::default())
+            .roll_back(&mut tx, 9, Digest::default(), RollBack::Fork)
             .await
             .unwrap();
         tx.commit().await.unwrap();

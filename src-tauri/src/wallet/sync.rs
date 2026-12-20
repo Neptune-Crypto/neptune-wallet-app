@@ -36,6 +36,7 @@ use super::WalletState;
 use crate::config::Config;
 use crate::wallet::block_cache::BlockCacheImpl;
 use crate::wallet::wallet_state_table::ExpectedUtxoData;
+use crate::wallet::wallet_state_table::RollBack;
 
 const SYNC_STOPPED: i8 = 0;
 const SYNC_SYNCING: i8 = 1;
@@ -171,7 +172,9 @@ impl SyncState {
                 .await
                 .context("failed to get block by height")?
                 .context("block not found")?;
-            self.wallet.roll_back(&mut tx, height, block.hash).await?;
+            self.wallet
+                .roll_back(&mut tx, height, block.hash, RollBack::Rescan)
+                .await?;
             self.wallet.request_restore(&mut *tx, fast).await?;
             tx.commit().await?;
             self.fake_archival_state.reset_to_height(height).await?;
