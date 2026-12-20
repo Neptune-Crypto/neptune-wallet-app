@@ -52,6 +52,7 @@ mod address_balances;
 pub(crate) use address_balances::AddressBalances;
 pub(crate) mod balance;
 pub(crate) mod fake_archival_state;
+pub(crate) mod fast_restore;
 pub(crate) mod fork;
 pub(crate) mod incoming_randomness;
 mod input;
@@ -371,6 +372,41 @@ impl WalletState {
             tx.commit().await.context("commit db")?;
             return Ok(Some(luca_height));
         }
+
+        self.scan_block(&mut tx, block).await?;
+
+        tx.commit().await?;
+
+        self.clean_old_expected_utxos().await?;
+
+        if height.is_multiple_of(20) {
+            info!("sync finished: {}", height);
+        } else {
+            debug!("sync finished: {}", height);
+        }
+
+        Ok(None)
+    }
+
+    /// Scans `block` whether or not it follows the stored tip, for a restore
+    /// that skips blocks. The caller answers for the block being canonical.
+    pub(crate) async fn apply_block(&self, block: &WalletBlock) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+
+        let _spend_guard = self.spend_lock.lock().await;
+
+        self.scan_block(&mut tx, block).await?;
+
+        tx.commit().await?;
+
+        self.clean_old_expected_utxos().await
+    }
+
+    /// Records the coins this wallet receives and spends in `block`, and makes
+    /// the block the stored tip.
+    async fn scan_block(&self, tx: &mut SqliteConnection, block: &WalletBlock) -> Result<()> {
+        let height: u64 = block.kernel.header.height.into();
+
         debug!("update mutator set");
 
         let addition_records = block.all_addition_records();
@@ -447,10 +483,10 @@ impl WalletState {
             db_datas.push(db_data);
         }
 
-        self.append_utxos(&mut tx, db_datas).await?;
+        self.append_utxos(&mut *tx, db_datas).await?;
 
         debug!("scan for spent utxos");
-        let spents = self.scan_for_spent_utxos(&mut tx, block).await?;
+        let spents = self.scan_for_spent_utxos(&mut *tx, block).await?;
         debug!("Found {} spent UTXOs", spents.len());
 
         let block_info = UtxoBlockInfo {
@@ -465,7 +501,7 @@ impl WalletState {
             .collect_vec();
 
         debug!("update spent utxos");
-        self.update_spent_utxos(&mut tx, spent_updates).await?;
+        self.update_spent_utxos(&mut *tx, spent_updates).await?;
 
         debug!("scan for expected utxos");
         // update expected utxo with txid
@@ -480,31 +516,19 @@ impl WalletState {
             .collect_vec();
 
         debug!("update utxos with expected utxos");
-        self.update_utxos_with_expected_utxos(&mut tx, expected, height.try_into()?)
+        self.update_utxos_with_expected_utxos(&mut *tx, expected, height.try_into()?)
             .await?;
 
         debug!("scan watch-only addresses");
-        self.scan_watch_only(&mut tx, block).await?;
+        self.scan_watch_only(&mut *tx, block).await?;
 
         debug!(
             "set tip {} {:x}",
             block.kernel.header.height.value(),
             block.hash
         );
-        self.set_tip(&mut tx, (block.kernel.header.height.into(), block.hash))
-            .await?;
-
-        tx.commit().await?;
-
-        self.clean_old_expected_utxos().await?;
-
-        if height.is_multiple_of(20) {
-            info!("sync finished: {}", height);
-        } else {
-            debug!("sync finished: {}", height);
-        }
-
-        Ok(None)
+        self.set_tip(tx, (block.kernel.header.height.into(), block.hash))
+            .await
     }
 
     /// Return all UTXOs we *expect* to receive in the block.
@@ -916,7 +940,7 @@ mod tests {
             scan_config: ScanConfig {
                 num_keys: 100,
                 start_height: 0,
-                recover_from_sym_digest_keys: false,
+                ..Default::default()
             },
             network,
         };
@@ -983,6 +1007,7 @@ mod tests {
                 num_keys: 100,
                 start_height: 0,
                 recover_from_sym_digest_keys: true,
+                ..Default::default()
             },
             network,
         };
@@ -1010,7 +1035,7 @@ mod tests {
 
     /// Rebuild `template` so its transaction announces `utxo` to `address` and
     /// its outputs contain that UTXO's addition record.
-    fn block_announcing_utxo(
+    pub(crate) fn block_announcing_utxo(
         template: &WalletBlock,
         address: &GenerationReceivingAddress,
         utxo: &Utxo,

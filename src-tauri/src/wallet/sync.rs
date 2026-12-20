@@ -22,6 +22,16 @@ use tracing::*;
 
 use super::fake_archival_state::FakeArchivalState;
 use super::fake_archival_state::SnapshotReader;
+use super::fast_restore::Ending;
+use super::fast_restore::Fallback;
+use super::fast_restore::FastRestore;
+use super::fast_restore::NodeSource;
+use super::fast_restore::RestoreProgress;
+use super::fast_restore::RestoreStage;
+use super::fast_restore::Seeded;
+use super::fast_restore::SpentCheck;
+use super::fast_restore::SpentVerdict;
+use super::fast_restore::Step;
 use super::WalletState;
 use crate::config::Config;
 use crate::wallet::block_cache::BlockCacheImpl;
@@ -43,6 +53,12 @@ pub(crate) struct SyncState {
     /// Used to notify the sync task to wake up and check for new blocks.
     waker: Notify,
     handler: Mutex<Option<JoinHandle<()>>>,
+    /// The fast restore under way. Dropped on an error, and seeded again from
+    /// the stored tip.
+    restore: Mutex<Option<FastRestore>>,
+    restore_progress: std::sync::Mutex<Option<RestoreProgress>>,
+    restore_notice: std::sync::Mutex<Option<RestoreNotice>>,
+    spent_check: Mutex<SpentCheck>,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,6 +66,33 @@ pub(crate) struct SyncStatus {
     pub(crate) height: u64,
     pub(crate) syncing: bool,
     pub(crate) updated_to_tip: bool,
+    /// Set while a fast restore runs.
+    pub(crate) restore: Option<RestoreProgress>,
+    /// The last thing a fast restore had to tell, for a window that missed
+    /// the event.
+    pub(crate) restore_notice: Option<RestoreNotice>,
+}
+
+/// What the user is told about a fast restore that did not go as chosen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum RestoreNotice {
+    /// The node keeps no coin index. Every block is scanned.
+    NoIndex,
+    /// An address has payments in more blocks than the index lists. Every
+    /// block is scanned from where the restore stopped.
+    Capped,
+    /// The index did not report a spend. Blocks are scanned again from here.
+    MissedSpend { height: u64 },
+}
+
+impl From<Fallback> for RestoreNotice {
+    fn from(value: Fallback) -> Self {
+        match value {
+            Fallback::NoIndex => Self::NoIndex,
+            Fallback::Capped => Self::Capped,
+        }
+    }
 }
 
 static LAST_SYNC_EVENT_TIME: AtomicU64 = AtomicU64::new(0);
@@ -90,6 +133,10 @@ impl SyncState {
             cancel: AtomicI8::new(0),
             waker: Notify::new(),
             handler: Mutex::new(None),
+            restore: Mutex::new(None),
+            restore_progress: std::sync::Mutex::new(None),
+            restore_notice: std::sync::Mutex::new(None),
+            spent_check: Mutex::new(SpentCheck::default()),
         })
     }
 
@@ -98,10 +145,14 @@ impl SyncState {
             height: self.height.load(Ordering::SeqCst),
             syncing: self.syncing.load(Ordering::SeqCst) != 0,
             updated_to_tip: self.updated_to_tip.load(Ordering::SeqCst) != 0,
+            restore: *self.restore_progress.lock().unwrap(),
+            restore_notice: *self.restore_notice.lock().unwrap(),
         }
     }
 
-    pub(crate) async fn reset_to_height(&self, height: u64) -> Result<()> {
+    /// Rolls the wallet back to `height` and scans again from there: through
+    /// the node's coin index if `fast`, else block by block.
+    pub(crate) async fn reset_to_height(&self, height: u64, fast: bool) -> Result<()> {
         if self.syncing.load(Ordering::Relaxed) != SYNC_PAUSED {
             self.syncing.store(SYNC_WAIT_PAUSE, Ordering::Relaxed);
             loop {
@@ -121,9 +172,13 @@ impl SyncState {
                 .context("failed to get block by height")?
                 .context("block not found")?;
             self.wallet.roll_back(&mut tx, height, block.hash).await?;
+            self.wallet.request_restore(&mut *tx, fast).await?;
             tx.commit().await?;
             self.fake_archival_state.reset_to_height(height).await?;
             self.height.store(height + 1, Ordering::Relaxed);
+            *self.restore.lock().await = None;
+            *self.spent_check.lock().await = SpentCheck::default();
+            self.report_restore(None);
             Ok::<(), anyhow::Error>(())
         };
 
@@ -194,22 +249,18 @@ impl SyncState {
     }
 
     async fn sync_inner(&self) -> Result<()> {
+        self.wallet.begin_chosen_restore().await?;
+
         let start = self.wallet.start_height().await?;
         debug!("start set to: {start}");
 
         self.update(if start > 1 { start - 1 } else { start });
         self.height.store(start, Ordering::Relaxed);
 
-        if let Err(e) = self
-            .fake_archival_state
-            .prepare(
-                start - (start % SYNC_BLOCK_BATCH_SIZE),
-                SYNC_BLOCK_BATCH_SIZE,
-            )
-            .await
-        {
-            error!("prepare blocks error: {:?}", e);
-        };
+        // A fast restore reads few blocks, far apart.
+        if !self.wallet.restore_pending().await? {
+            self.prepare_from(start).await;
+        }
 
         self.syncing.store(1, Ordering::Relaxed);
 
@@ -256,10 +307,123 @@ impl SyncState {
             }
         }
     }
+
+    /// Downloads the batch of blocks around `start` ahead of their scan.
+    async fn prepare_from(&self, start: u64) {
+        if let Err(e) = self
+            .fake_archival_state
+            .prepare(
+                start - (start % SYNC_BLOCK_BATCH_SIZE),
+                SYNC_BLOCK_BATCH_SIZE,
+            )
+            .await
+        {
+            error!("prepare blocks error: {:?}", e);
+        };
+    }
+
+    /// One step of a fast restore: seeds it, or scans its next block.
+    async fn restore_step(&self) -> Result<Option<Duration>> {
+        let source = NodeSource {
+            blocks: &self.fake_archival_state,
+        };
+        let mut restore = self.restore.lock().await;
+
+        let step = match restore.as_mut() {
+            Some(running) => running.step(&self.wallet, &source).await,
+            None => match FastRestore::seed(&self.wallet, &source).await {
+                Ok(Seeded::Ready(seeded)) => {
+                    info!("fast restore: {} blocks to scan", seeded.progress().total);
+                    self.report_restore(Some(seeded.progress()));
+                    *restore = Some(seeded);
+                    return Ok(None);
+                }
+                Ok(Seeded::Ended(ending)) => Ok(Step::Ended(ending)),
+                Err(e) => Err(e),
+            },
+        };
+
+        match step {
+            Ok(Step::Scanned(height)) => {
+                self.report_restore(restore.as_ref().map(FastRestore::progress));
+                self.height.store(height + 1, Ordering::Relaxed);
+                self.update(height);
+            }
+            Ok(Step::Ended(ending)) => {
+                *restore = None;
+                self.report_restore(None);
+                let start = self.wallet.start_height().await?;
+                self.height.store(start, Ordering::Relaxed);
+                match ending {
+                    Ending::HandedOver => info!("fast restore done, scanning on from {start}"),
+                    Ending::Fallback(fallback) => {
+                        warn!("fast restore not possible ({fallback:?}), scanning every block from {start}");
+                        self.notify_restore(fallback.into());
+                        self.prepare_from(start).await;
+                    }
+                }
+            }
+            Err(e) => {
+                *restore = None;
+                return Err(e).context("fast restore error");
+            }
+        }
+
+        Ok(None)
+    }
+
+    /// Runs the spent check that a fast restore leaves owed. Returns whether
+    /// the wallet was rolled back to scan again.
+    async fn check_spends(&self) -> Result<bool> {
+        let marker = self.wallet.restore_marker().await?;
+        if marker.is_none_or(|marker| marker.stage != RestoreStage::Verify) {
+            return Ok(false);
+        }
+
+        let source = NodeSource {
+            blocks: &self.fake_archival_state,
+        };
+        let verdict = self
+            .spent_check
+            .lock()
+            .await
+            .at_tip(&self.wallet, &source)
+            .await?;
+        match verdict {
+            SpentVerdict::Waiting => Ok(false),
+            SpentVerdict::Clean => {
+                self.wallet.finish_spent_check().await?;
+                Ok(false)
+            }
+            SpentVerdict::RollBack { height, digest } => {
+                warn!("a spend was missing from the node's coin index, scanning again from block {height}");
+                self.wallet.roll_back_to_rescan(height, digest).await?;
+                self.height.store(height + 1, Ordering::Relaxed);
+                self.notify_restore(RestoreNotice::MissedSpend { height });
+                self.update(height);
+                Ok(true)
+            }
+        }
+    }
+
+    fn report_restore(&self, progress: Option<RestoreProgress>) {
+        *self.restore_progress.lock().unwrap() = progress;
+        let _ = crate::service::app::emit_event_to("main", "restore_progress", progress);
+    }
+
+    fn notify_restore(&self, notice: RestoreNotice) {
+        *self.restore_notice.lock().unwrap() = Some(notice);
+        let _ = crate::service::app::emit_event_to("main", "restore_notice", notice);
+    }
+
     async fn sync_height(&self) -> Result<Option<Duration>> {
         if self.syncing.load(Ordering::Relaxed) != SYNC_SYNCING {
             self.syncing.store(SYNC_PAUSED, Ordering::Relaxed);
             return Ok(Some(Duration::from_secs(1)));
+        }
+
+        if self.wallet.restore_pending().await? {
+            return self.restore_step().await;
         }
 
         let current_height = self.height.load(Ordering::Relaxed);
@@ -297,6 +461,9 @@ impl SyncState {
                     // spendability uses live UTXO queries, not this cached column, so
                     // persisting the total here is safe (no schema change).
                     self.store_balance().await?;
+                }
+                if self.check_spends().await.context("spent check error")? {
+                    return Ok(None);
                 }
                 if self.updated_to_tip.load(Ordering::Relaxed) == 0 {
                     info!("updated to tip, waiting for new block {}", current_height);

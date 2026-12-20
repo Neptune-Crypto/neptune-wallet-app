@@ -252,6 +252,7 @@ pub(crate) async fn add_wallet(
         num_keys,
         start_height,
         recover_from_sym_digest_keys: false,
+        fast_restore: false,
     };
 
     let config = crate::service::get_state::<Arc<Config>>();
@@ -495,7 +496,10 @@ pub(crate) async fn reset_to_height(height: u64) -> Result<()> {
     )
     .await;
     let state = state.expect("State fetch of 'Arc<SyncState>' for reset_to_height must work.");
-    state.reset_to_height(height).await.into_tauri_result()?;
+    state
+        .reset_to_height(height, false)
+        .await
+        .into_tauri_result()?;
     Ok(())
 }
 

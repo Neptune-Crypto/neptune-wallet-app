@@ -9,11 +9,13 @@ use neptune_consensus::transaction::Transaction;
 use neptune_mempool::transaction_kernel_id::Txid;
 use neptune_mutator_set::addition_record::AdditionRecord;
 use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
+use neptune_primitives::announcement_flag::AnnouncementFlag;
 use neptune_primitives::block_height::BlockHeight;
 use neptune_primitives::block_selector::BlockSelector;
 use neptune_rpc_api::api::rpc::RpcApi;
 use neptune_rpc_api::api::rpc::RpcError;
 use neptune_rpc_api::api::rpc::SubmitTransactionError;
+use neptune_rpc_api::model::json::JsonError;
 use neptune_rpc_api::model::wallet::mutator_set::RpcMsMembershipSnapshot;
 use neptune_rpc_api::model::wallet::transaction::RpcTransaction;
 use neptune_rpc_client::http::HttpClient;
@@ -245,6 +247,94 @@ impl NodeRpcClient {
 
         Ok(are_set)
     }
+
+    /// Whether all Bloom filter bits of each index set are set in the node's
+    /// mutator set, which is so once its coin is spent. The node takes at
+    /// most 1,000 in one call.
+    pub(crate) async fn batch_are_bloom_indices_set(
+        &self,
+        index_sets: Vec<AbsoluteIndexSet>,
+    ) -> Result<Vec<bool>> {
+        debug!(
+            "request: batch_are_bloom_indices_set of {} index sets",
+            index_sets.len()
+        );
+        let resp = self
+            .rest_server()
+            .batch_are_bloom_indices_set(index_sets)
+            .await?;
+
+        Ok(resp.are_set)
+    }
+
+    /// Heights of the blocks that hold an announcement with one of the flags.
+    /// Orphaned blocks are included, and the node lists only the first 10,000
+    /// blocks of each flag.
+    pub(crate) async fn block_heights_by_flags(
+        &self,
+        flags: Vec<AnnouncementFlag>,
+    ) -> Result<Vec<u64>, IndexError> {
+        debug!("request: block_heights_by_flags of {} flags", flags.len());
+        let resp = self.rest_server().block_heights_by_flags(flags).await?;
+
+        Ok(resp.block_heights.into_iter().map(u64::from).collect())
+    }
+
+    /// Heights of the canonical blocks that spend one of the index sets.
+    pub(crate) async fn block_heights_by_absolute_index_sets(
+        &self,
+        index_sets: Vec<AbsoluteIndexSet>,
+    ) -> Result<Vec<u64>, IndexError> {
+        debug!(
+            "request: block_heights_by_absolute_index_sets of {} index sets",
+            index_sets.len()
+        );
+        let resp = self
+            .rest_server()
+            .block_heights_by_absolute_index_sets(index_sets)
+            .await?;
+
+        Ok(resp.block_heights.into_iter().map(u64::from).collect())
+    }
+
+    /// Heights of the canonical blocks that hold one of the addition records.
+    pub(crate) async fn block_heights_by_addition_records(
+        &self,
+        addition_records: Vec<AdditionRecord>,
+    ) -> Result<Vec<u64>, IndexError> {
+        debug!(
+            "request: block_heights_by_addition_records of {} records",
+            addition_records.len()
+        );
+        let addition_records = addition_records.into_iter().map(Into::into).collect();
+        let resp = self
+            .rest_server()
+            .block_heights_by_addition_records(addition_records)
+            .await?;
+
+        Ok(resp.block_heights.into_iter().map(u64::from).collect())
+    }
+}
+
+/// Why the node's coin index gave no answer.
+#[derive(Error, Debug)]
+pub(crate) enum IndexError {
+    /// The node keeps no coin index, so it does not offer the index calls.
+    #[error("The node has no coin index.")]
+    NotPresent,
+    #[error("{0}")]
+    Other(anyhow::Error),
+}
+
+impl From<RpcError> for IndexError {
+    fn from(value: RpcError) -> Self {
+        match value {
+            RpcError::UtxoIndexNotPresent | RpcError::Server(JsonError::MethodNotFound) => {
+                Self::NotPresent
+            }
+            other => Self::Other(anyhow::Error::msg(other.to_string())),
+        }
+    }
 }
 
 #[derive(Error, Debug)]
@@ -312,6 +402,17 @@ mod tests {
         let err: BroadcastError =
             RpcError::SubmitTransaction(SubmitTransactionError::FeeNegative).into();
         assert!(matches!(err, BroadcastError::Server(_)));
+    }
+
+    #[test]
+    fn a_node_without_the_index_is_told_apart() {
+        let missing_call: IndexError = RpcError::Server(JsonError::MethodNotFound).into();
+        assert!(matches!(missing_call, IndexError::NotPresent));
+        let no_index: IndexError = RpcError::UtxoIndexNotPresent.into();
+        assert!(matches!(no_index, IndexError::NotPresent));
+
+        let other: IndexError = RpcError::Server(JsonError::InternalError).into();
+        assert!(matches!(other, IndexError::Other(_)));
     }
 
     #[test]
