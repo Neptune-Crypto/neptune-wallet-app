@@ -217,6 +217,8 @@ pub(crate) struct UtxoBlockInfo {
     pub(crate) timestamp: Timestamp,
 }
 
+const PARKED_UNTIL_ID: &str = "parked_until";
+
 /// Why the wallet is rolled back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RollBack {
@@ -430,8 +432,22 @@ impl WalletState {
     pub(crate) async fn persisted_tip_from_pool(
         pool: &Pool<Sqlite>,
     ) -> Result<Option<(u64, Digest)>> {
+        Self::read_tip(pool).await
+    }
+
+    /// The stored tip as `conn` sees it. A transaction that has written must
+    /// read through its own connection: any other may find the database
+    /// locked.
+    pub(crate) async fn tip_on(conn: &mut SqliteConnection) -> Result<Option<(u64, Digest)>> {
+        Self::read_tip(conn).await
+    }
+
+    async fn read_tip<'c, E>(executor: E) -> Result<Option<(u64, Digest)>>
+    where
+        E: sqlx::Executor<'c, Database = Sqlite>,
+    {
         let row = sqlx::query("SELECT value FROM wallet_state_keys WHERE id = 'tip'")
-            .fetch_one(pool)
+            .fetch_one(executor)
             .await;
 
         match row {
@@ -608,6 +624,75 @@ impl WalletState {
         Ok(())
     }
 
+    /// The unspent coins confirmed in the block at `height`.
+    pub(crate) async fn unspent_utxos_confirmed_at(&self, height: u64) -> Result<Vec<UtxoDbData>> {
+        let rows = sqlx::query(
+            "SELECT * FROM wallet_state_utxos WHERE spent_in_block IS NULL AND confirm_height = ?",
+        )
+        .bind(i64::try_from(height)?)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(UtxoDbData::from_row).collect()
+    }
+
+    /// The height a scan must reach before a payment whose coins are all
+    /// still parked counts as stranded.
+    async fn parked_until(tx: &mut SqliteConnection) -> Result<Option<u64>> {
+        let row = sqlx::query("SELECT value FROM wallet_state_keys WHERE id = ?")
+            .bind(PARKED_UNTIL_ID)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+        Ok(row.map(|row| row.get::<String, _>(0).parse()).transpose()?)
+    }
+
+    async fn raise_parked_until(&self, tx: &mut SqliteConnection, height: u64) -> Result<()> {
+        if Self::parked_until(&mut *tx)
+            .await?
+            .is_some_and(|until| until >= height)
+        {
+            return Ok(());
+        }
+        sqlx::query(
+            "INSERT INTO wallet_state_keys (id, value) VALUES (?1, ?2) \
+             ON CONFLICT(id) DO UPDATE SET value = ?2",
+        )
+        .bind(PARKED_UNTIL_ID)
+        .bind(height.to_string())
+        .execute(&mut *tx)
+        .await?;
+
+        Ok(())
+    }
+
+    /// Forgets the payments awaiting confirmation whose coins a rescan did
+    /// not find again, once the scan is past the blocks that could hold them.
+    /// Nothing links such a payment to a coin, so no block can end it.
+    pub(crate) async fn forget_stranded_payments(&self) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+        let Some(until) = Self::parked_until(&mut tx).await? else {
+            return Ok(());
+        };
+        let scanned_to = Self::tip_on(&mut tx).await?.map_or(0, |(tip, _)| tip);
+        if scanned_to < until {
+            return Ok(());
+        }
+
+        let forgotten = self.updater.forget_stranded(&mut tx).await?;
+        sqlx::query("DELETE FROM wallet_state_keys WHERE id = ?")
+            .bind(PARKED_UNTIL_ID)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+
+        for txid in forgotten {
+            info!("forgot payment {txid}: the rescan did not find its coins again");
+        }
+
+        Ok(())
+    }
+
     // Roll back state to a block defined by a height and a block hash.
     pub(crate) async fn roll_back(
         &self,
@@ -648,6 +733,14 @@ impl WalletState {
             .bind(height_i64)
             .execute(&mut *tx)
             .await?;
+
+        if cause == RollBack::Rescan {
+            self.updater.link_kept_coins(&mut *tx).await?;
+            // The coins of every payment known now were confirmed at or
+            // below the tip being left.
+            let scanned_to = Self::tip_on(&mut *tx).await?.map_or(0, |(tip, _)| tip);
+            self.raise_parked_until(&mut *tx, scanned_to).await?;
+        }
 
         // Drop watch-only receipts confirmed above the rollback height, and undo
         // spends recorded above it. The watch-only addresses themselves are

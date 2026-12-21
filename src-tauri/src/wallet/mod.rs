@@ -374,7 +374,7 @@ impl WalletState {
             return Ok(Some(luca_height));
         }
 
-        self.scan_block(&mut tx, block).await?;
+        self.scan_block(&mut tx, block, None).await?;
 
         tx.commit().await?;
 
@@ -391,12 +391,17 @@ impl WalletState {
 
     /// Scans `block` whether or not it follows the stored tip, for a restore
     /// that skips blocks. The caller answers for the block being canonical.
-    pub(crate) async fn apply_block(&self, block: &WalletBlock) -> Result<()> {
+    /// Fails if the stored tip is no longer `after`, the one the caller saw.
+    pub(crate) async fn apply_block(
+        &self,
+        block: &WalletBlock,
+        after: Option<(u64, Digest)>,
+    ) -> Result<()> {
         let mut tx = self.pool.begin().await?;
 
         let _spend_guard = self.spend_lock.lock().await;
 
-        self.scan_block(&mut tx, block).await?;
+        self.scan_block(&mut tx, block, Some(after)).await?;
 
         tx.commit().await?;
 
@@ -404,8 +409,14 @@ impl WalletState {
     }
 
     /// Records the coins this wallet receives and spends in `block`, and makes
-    /// the block the stored tip.
-    async fn scan_block(&self, tx: &mut SqliteConnection, block: &WalletBlock) -> Result<()> {
+    /// the block the stored tip. With `after` given, only if that is the
+    /// stored tip.
+    async fn scan_block(
+        &self,
+        tx: &mut SqliteConnection,
+        block: &WalletBlock,
+        after: Option<Option<(u64, Digest)>>,
+    ) -> Result<()> {
         let height: u64 = block.kernel.header.height.into();
 
         debug!("update mutator set");
@@ -522,6 +533,16 @@ impl WalletState {
 
         debug!("scan watch-only addresses");
         self.scan_watch_only(&mut *tx, block).await?;
+
+        if let Some(after) = after {
+            // Read last: from here to the commit no rollback can land. One
+            // that landed earlier would leave the blocks below this one
+            // unscanned.
+            ensure!(
+                Self::tip_on(&mut *tx).await? == after,
+                "the stored tip moved, block {height} is not applied"
+            );
+        }
 
         debug!(
             "set tip {} {:x}",

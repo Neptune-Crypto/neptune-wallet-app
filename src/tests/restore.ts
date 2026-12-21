@@ -18,6 +18,8 @@ test("Large counts are grouped", () => {
 test("Each notice says what happens next", () => {
   assert.match(restoreNoticeText({ kind: "no_index" }).message, /block by block/);
   assert.match(restoreNoticeText({ kind: "capped" }).message, /block by block/);
+  assert.match(restoreNoticeText({ kind: "index_behind" }).message, /block by block/);
+  assert.match(restoreNoticeText({ kind: "failing" }).message, /block by block/);
   assert.match(
     restoreNoticeText({ kind: "missed_spend", height: 61_234 }).message,
     /from 61,234 on is scanned again/

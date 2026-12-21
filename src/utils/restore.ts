@@ -6,7 +6,11 @@ export interface RestoreProgress {
 
 /** Why a fast restore gave way to scanning every block. */
 export type RestoreNotice =
-  { kind: "no_index" } | { kind: "capped" } | { kind: "missed_spend"; height: number };
+  | { kind: "no_index" }
+  | { kind: "capped" }
+  | { kind: "missed_spend"; height: number }
+  | { kind: "index_behind" }
+  | { kind: "failing" };
 
 const count = (n: number) => n.toLocaleString("en-US");
 
@@ -30,6 +34,18 @@ export function restoreNoticeText(notice: RestoreNotice): { title: string; messa
         title: "Fast scan stopped",
         message:
           "One of this account's addresses has payments in more blocks than the node's coin index lists. The rest is scanned block by block, so nothing is missed.",
+      };
+    case "index_behind":
+      return {
+        title: "Fast scan not available",
+        message:
+          "This node's coin index is not up to date yet, so the account is scanned block by block instead. That takes longer and finds the same coins.",
+      };
+    case "failing":
+      return {
+        title: "Fast scan stopped",
+        message:
+          "The fast scan kept failing on this node. The rest is scanned block by block, so nothing is missed.",
       };
     case "missed_spend":
       return {

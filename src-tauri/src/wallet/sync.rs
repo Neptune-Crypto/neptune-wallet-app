@@ -1,4 +1,6 @@
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicI8;
+use std::sync::atomic::AtomicU32;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -27,6 +29,7 @@ use super::fast_restore::Fallback;
 use super::fast_restore::FastRestore;
 use super::fast_restore::NodeSource;
 use super::fast_restore::RestoreProgress;
+use super::fast_restore::RestoreSource;
 use super::fast_restore::RestoreStage;
 use super::fast_restore::Seeded;
 use super::fast_restore::SpentCheck;
@@ -44,6 +47,11 @@ const SYNC_PAUSED: i8 = 2;
 const SYNC_WAIT_PAUSE: i8 = 3;
 
 pub(crate) const SYNC_BLOCK_BATCH_SIZE: u64 = 100;
+
+/// A fast restore that fails this many times in a row, with no block scanned
+/// in between, gives way to the normal scan if the node still answers.
+const RESTORE_RETRIES: u32 = 5;
+
 pub(crate) struct SyncState {
     height: AtomicU64,
     updated_to_tip: AtomicI8,
@@ -57,6 +65,10 @@ pub(crate) struct SyncState {
     /// The fast restore under way. Dropped on an error, and seeded again from
     /// the stored tip.
     restore: Mutex<Option<FastRestore>>,
+    restore_failures: AtomicU32,
+    /// Set when another node is chosen. What a restore under way learnt came
+    /// from the node before.
+    node_changed: AtomicBool,
     restore_progress: std::sync::Mutex<Option<RestoreProgress>>,
     restore_notice: std::sync::Mutex<Option<RestoreNotice>>,
     spent_check: Mutex<SpentCheck>,
@@ -85,6 +97,12 @@ pub(crate) enum RestoreNotice {
     Capped,
     /// The index did not report a spend. Blocks are scanned again from here.
     MissedSpend { height: u64 },
+    /// The index is not filled up to the chain's tip yet. Every block is
+    /// scanned.
+    IndexBehind,
+    /// The restore kept failing while the node answered. Every block is
+    /// scanned from where it stopped.
+    Failing,
 }
 
 impl From<Fallback> for RestoreNotice {
@@ -92,6 +110,7 @@ impl From<Fallback> for RestoreNotice {
         match value {
             Fallback::NoIndex => Self::NoIndex,
             Fallback::Capped => Self::Capped,
+            Fallback::Behind => Self::IndexBehind,
         }
     }
 }
@@ -135,6 +154,8 @@ impl SyncState {
             waker: Notify::new(),
             handler: Mutex::new(None),
             restore: Mutex::new(None),
+            restore_failures: AtomicU32::new(0),
+            node_changed: AtomicBool::new(false),
             restore_progress: std::sync::Mutex::new(None),
             restore_notice: std::sync::Mutex::new(None),
             spent_check: Mutex::new(SpentCheck::default()),
@@ -175,13 +196,15 @@ impl SyncState {
             self.wallet
                 .roll_back(&mut tx, height, block.hash, RollBack::Rescan)
                 .await?;
-            self.wallet.request_restore(&mut *tx, fast).await?;
+            self.wallet.request_restore(&mut tx, fast).await?;
             tx.commit().await?;
-            self.fake_archival_state.reset_to_height(height).await?;
             self.height.store(height + 1, Ordering::Relaxed);
             *self.restore.lock().await = None;
+            self.restore_failures.store(0, Ordering::Relaxed);
             *self.spent_check.lock().await = SpentCheck::default();
             self.report_restore(None);
+            self.withdraw_notice();
+            self.fake_archival_state.reset_to_height(height).await?;
             Ok::<(), anyhow::Error>(())
         };
 
@@ -331,6 +354,9 @@ impl SyncState {
             blocks: &self.fake_archival_state,
         };
         let mut restore = self.restore.lock().await;
+        if self.node_changed.swap(false, Ordering::Relaxed) {
+            *restore = None;
+        }
 
         let step = match restore.as_mut() {
             Some(running) => running.step(&self.wallet, &source).await,
@@ -348,12 +374,14 @@ impl SyncState {
 
         match step {
             Ok(Step::Scanned(height)) => {
+                self.restore_failures.store(0, Ordering::Relaxed);
                 self.report_restore(restore.as_ref().map(FastRestore::progress));
                 self.height.store(height + 1, Ordering::Relaxed);
                 self.update(height);
             }
             Ok(Step::Ended(ending)) => {
                 *restore = None;
+                self.restore_failures.store(0, Ordering::Relaxed);
                 self.report_restore(None);
                 let start = self.wallet.start_height().await?;
                 self.height.store(start, Ordering::Relaxed);
@@ -368,7 +396,20 @@ impl SyncState {
             }
             Err(e) => {
                 *restore = None;
-                return Err(e).context("fast restore error");
+                let failures = self.restore_failures.fetch_add(1, Ordering::Relaxed) + 1;
+                // A node that cannot be reached at all is waited for.
+                if failures < RESTORE_RETRIES || source.tip_height().await.is_err() {
+                    return Err(e).context("fast restore error");
+                }
+
+                self.restore_failures.store(0, Ordering::Relaxed);
+                self.wallet.end_restore().await?;
+                self.report_restore(None);
+                let start = self.wallet.start_height().await?;
+                self.height.store(start, Ordering::Relaxed);
+                warn!("fast restore failed {failures} times, scanning every block from {start}: {e:#}");
+                self.notify_restore(RestoreNotice::Failing);
+                self.prepare_from(start).await;
             }
         }
 
@@ -399,8 +440,10 @@ impl SyncState {
                 Ok(false)
             }
             SpentVerdict::RollBack { height, digest } => {
+                if !self.wallet.roll_back_to_rescan(height, digest).await? {
+                    return Ok(false);
+                }
                 warn!("a spend was missing from the node's coin index, scanning again from block {height}");
-                self.wallet.roll_back_to_rescan(height, digest).await?;
                 self.height.store(height + 1, Ordering::Relaxed);
                 self.notify_restore(RestoreNotice::MissedSpend { height });
                 self.update(height);
@@ -417,6 +460,18 @@ impl SyncState {
     fn notify_restore(&self, notice: RestoreNotice) {
         *self.restore_notice.lock().unwrap() = Some(notice);
         let _ = crate::service::app::emit_event_to("main", "restore_notice", notice);
+    }
+
+    /// Withdraws the last notice, so that the same one can be shown again.
+    fn withdraw_notice(&self) {
+        *self.restore_notice.lock().unwrap() = None;
+        let _ = crate::service::app::emit_event_to("main", "restore_notice", None::<RestoreNotice>);
+    }
+
+    /// To call when another node is chosen: a restore under way starts over
+    /// on it.
+    pub(crate) fn node_changed(&self) {
+        self.node_changed.store(true, Ordering::Relaxed);
     }
 
     async fn sync_height(&self) -> Result<Option<Duration>> {
@@ -463,10 +518,17 @@ impl SyncState {
                     // pending transactions) for display in the accounts list;
                     // spendability uses live UTXO queries, not this cached column, so
                     // persisting the total here is safe (no schema change).
+                    if let Err(e) = self.wallet.forget_stranded_payments().await {
+                        warn!("could not forget stranded payments: {e:#}");
+                    }
                     self.store_balance().await?;
                 }
-                if self.check_spends().await.context("spent check error")? {
-                    return Ok(None);
+                match self.check_spends().await {
+                    Ok(true) => return Ok(None),
+                    Ok(false) => {}
+                    // The check stays owed and runs again at the next look
+                    // for a block.
+                    Err(e) => warn!("spent check failed: {e:#}"),
                 }
                 if self.updated_to_tip.load(Ordering::Relaxed) == 0 {
                     info!("updated to tip, waiting for new block {}", current_height);

@@ -44,6 +44,9 @@ pub(crate) async fn set_remote_rest(rest: String) -> Result<()> {
     config.set_remote_rest(&rest).await.into_tauri_result()?;
 
     rpc_client::node_rpc_client().set_rest_server(rest);
+    if let Some(sync_state) = crate::service::try_get_state::<Arc<SyncState>>() {
+        sync_state.node_changed();
+    }
     Ok(())
 }
 

@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -256,13 +257,15 @@ impl TransactionUpdater {
         tx: &mut SqliteConnection,
         id: i64,
     ) -> Result<Option<String>> {
-        let txids = sqlx::query("SELECT txid FROM wallet_state_pending_ids WHERE utxo_id = ?")
-            .bind(id)
-            .fetch_all(&mut *tx)
-            .await?
-            .into_iter()
-            .map(|row| row.get::<String, _>(0))
-            .collect::<Vec<_>>();
+        // Oldest first: the payment linked last counts as the spender.
+        let txids =
+            sqlx::query("SELECT txid FROM wallet_state_pending_ids WHERE utxo_id = ? ORDER BY id")
+                .bind(id)
+                .fetch_all(&mut *tx)
+                .await?
+                .into_iter()
+                .map(|row| row.get::<String, _>(0))
+                .collect::<Vec<_>>();
 
         let mut remove = None;
         for txid in txids {
@@ -426,7 +429,8 @@ impl TransactionUpdater {
         sqlx::query(
             "INSERT INTO wallet_state_pending_ids (txid, utxo_id, finished) \
              SELECT p.id, ?, p.finished FROM wallet_state_pending_inputs i \
-             JOIN wallet_state_pending p ON p.id = i.txid WHERE i.index_set = ?",
+             JOIN wallet_state_pending p ON p.id = i.txid WHERE i.index_set = ? \
+             ORDER BY p.rowid",
         )
         .bind(utxo_id)
         .bind(&key)
@@ -439,5 +443,77 @@ impl TransactionUpdater {
             .await?;
 
         Ok(())
+    }
+
+    /// Links the parked inputs whose coin still has its record, which a
+    /// rollback from above the coin's block leaves in place. A coin that is
+    /// spent with no payment named gets its payment.
+    pub(crate) async fn link_kept_coins(&self, tx: &mut SqliteConnection) -> Result<()> {
+        let parked = sqlx::query("SELECT DISTINCT index_set FROM wallet_state_pending_inputs")
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .map(|row| row.get::<String, _>(0))
+            .collect::<HashSet<_>>();
+        if parked.is_empty() {
+            return Ok(());
+        }
+
+        let coins = sqlx::query(
+            "SELECT id, recovery_data, spent_in_block IS NOT NULL AND spent_txid IS NULL \
+             FROM wallet_state_utxos",
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        for coin in coins {
+            let id = coin.get::<i64, _>(0);
+            let data: UtxoRecoveryData = bincode::deserialize(&coin.get::<Vec<u8>, _>(1))?;
+            let index_set = data.abs_i();
+            if !parked.contains(&index_set_key(&index_set)) {
+                continue;
+            }
+
+            self.link_found_coin(&mut *tx, id, &index_set).await?;
+            if !coin.get::<bool, _>(2) {
+                continue;
+            }
+            if let Some(txid) = self.try_remove_pending_by_utxo_id(&mut *tx, id).await? {
+                sqlx::query("UPDATE wallet_state_utxos SET spent_txid = ? WHERE id = ?")
+                    .bind(&txid)
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Forgets the payments awaiting confirmation that have parked inputs
+    /// and no coin linked. Returns their ids.
+    pub(crate) async fn forget_stranded(&self, tx: &mut SqliteConnection) -> Result<Vec<String>> {
+        let stranded = sqlx::query(
+            "SELECT id FROM wallet_state_pending WHERE finished = 0 \
+             AND id IN (SELECT txid FROM wallet_state_pending_inputs) \
+             AND id NOT IN (SELECT txid FROM wallet_state_pending_ids)",
+        )
+        .fetch_all(&mut *tx)
+        .await?
+        .into_iter()
+        .map(|row| row.get::<String, _>(0))
+        .collect::<Vec<_>>();
+
+        for txid in &stranded {
+            sqlx::query("DELETE FROM wallet_state_pending WHERE id = ?")
+                .bind(txid)
+                .execute(&mut *tx)
+                .await?;
+            sqlx::query("DELETE FROM wallet_state_pending_inputs WHERE txid = ?")
+                .bind(txid)
+                .execute(&mut *tx)
+                .await?;
+        }
+
+        Ok(stranded)
     }
 }

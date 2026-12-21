@@ -159,7 +159,8 @@ const InitApp = (): null => {
     listen<RestoreProgress | null>(RESTORE_PROGRESS_EVENT, (event) => {
       dispatch(updateRestore(event.payload));
     });
-    listen<RestoreNotice>(RESTORE_NOTICE_EVENT, (event) => {
+    // Null withdraws the last notice, so that the same one can show again.
+    listen<RestoreNotice | null>(RESTORE_NOTICE_EVENT, (event) => {
       dispatch(updateRestoreNotice(event.payload));
     });
   }

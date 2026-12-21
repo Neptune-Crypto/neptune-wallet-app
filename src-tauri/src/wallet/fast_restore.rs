@@ -30,6 +30,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use sqlx::Row;
 use sqlx::Sqlite;
+use sqlx::SqliteConnection;
 use strum::IntoEnumIterator;
 
 use super::fake_archival_state::FakeArchivalState;
@@ -59,6 +60,9 @@ pub(crate) trait RestoreSource {
 
     /// The canonical block at `height`.
     async fn block(&self, height: u64) -> Result<Option<WalletBlock>>;
+
+    /// An addition record of the canonical block at `height`, if it has one.
+    async fn record_of(&self, height: u64) -> Result<Option<AdditionRecord>>;
 
     /// Heights of blocks with an announcement under one of `flags`, orphaned
     /// blocks included.
@@ -107,6 +111,14 @@ impl RestoreSource for NodeSource<'_> {
         }
         self.blocks.reset_to_height(height - 1).await?;
         self.blocks.get_block_by_height(height).await
+    }
+
+    async fn record_of(&self, height: u64) -> Result<Option<AdditionRecord>> {
+        let block = self
+            .block(height)
+            .await?
+            .with_context(|| format!("the node has no block {height}"))?;
+        Ok(block.all_addition_records().into_iter().next())
     }
 
     async fn heights_by_flags(&self, flags: &[AnnouncementFlag]) -> Result<Vec<u64>, IndexError> {
@@ -166,6 +178,10 @@ pub(crate) enum Fallback {
     NoIndex,
     /// An address has payments in more blocks than the index lists for it.
     Capped,
+    /// The index does not hold the chain up to the handover height. A node
+    /// that has just switched its index on answers before the index is
+    /// filled, and so would leave coins out without a sign.
+    Behind,
 }
 
 /// How a restore ended. Either way the normal scan goes on from the block
@@ -264,6 +280,18 @@ async fn ask_index<S: RestoreSource>(
     Ok(heights)
 }
 
+/// Whether the index holds the block at `height`, told by one of the block's
+/// own addition records.
+async fn index_holds<S: RestoreSource>(source: &S, height: u64) -> Result<bool, Unanswered> {
+    let record = source.record_of(height).await;
+    let Some(record) = record.map_err(Unanswered::Failed)? else {
+        return Ok(false);
+    };
+    let heights = source.heights_by_addition_records(&[record]).await?;
+
+    Ok(heights.contains(&height))
+}
+
 /// A restore under way. Kept in memory only: after an error or a restart a new
 /// one is seeded from the stored tip.
 pub(crate) struct FastRestore {
@@ -278,6 +306,9 @@ pub(crate) struct FastRestore {
     watched: HashSet<AnnouncementFlag>,
     /// The first height not scanned yet.
     position: u64,
+    /// The stored tip as this restore left it. A block is applied only on
+    /// top of it.
+    tip: Option<(u64, Digest)>,
     scanned: u64,
 }
 
@@ -285,7 +316,8 @@ impl FastRestore {
     /// Asks the index about everything the wallet knows now, and queues the
     /// heights between the wallet's position and the handover height.
     pub(crate) async fn seed<S: RestoreSource>(wallet: &WalletState, source: &S) -> Result<Seeded> {
-        let first = wallet.start_height().await?;
+        let tip = wallet.get_tip().await?;
+        let first = tip.map_or(wallet.scan_config.start_height, |(height, _)| height + 1);
         let handover = source.tip_height().await?.saturating_sub(HANDOVER_MARGIN);
         if first > handover {
             wallet.end_restore().await?;
@@ -298,8 +330,15 @@ impl FastRestore {
             asked: HashMap::new(),
             watched: HashSet::new(),
             position: first,
+            tip,
             scanned: 0,
         };
+        match index_holds(source, handover).await {
+            Ok(true) => {}
+            Ok(false) => return restore.give_way(wallet, Fallback::Behind).await,
+            Err(Unanswered::Fallback(fallback)) => return restore.give_way(wallet, fallback).await,
+            Err(Unanswered::Failed(e)) => return Err(e),
+        }
         let coins = wallet.held_coins(None).await?;
         let expected = wallet
             .expected_utxos()
@@ -354,7 +393,8 @@ impl FastRestore {
             block.kernel.header.height
         );
 
-        wallet.apply_block(&block).await?;
+        wallet.apply_block(&block, self.tip).await?;
+        self.tip = Some((height, block.hash));
         self.queue.remove(&height);
         self.position = height + 1;
         self.scanned += 1;
@@ -402,6 +442,12 @@ impl FastRestore {
             }
             Err(Unanswered::Failed(e)) => Err(e),
         }
+    }
+
+    /// Ends a restore that has not scanned a block.
+    async fn give_way(self, wallet: &WalletState, fallback: Fallback) -> Result<Seeded> {
+        wallet.end_restore().await?;
+        Ok(Seeded::Ended(Ending::Fallback(fallback)))
     }
 
     pub(crate) fn progress(&self) -> RestoreProgress {
@@ -516,9 +562,14 @@ impl SpentCheck {
 
 impl WalletState {
     pub(crate) async fn restore_marker(&self) -> Result<Option<RestoreMarker>> {
+        let mut conn = self.pool.acquire().await?;
+        Self::restore_marker_on(&mut conn).await
+    }
+
+    async fn restore_marker_on(conn: &mut SqliteConnection) -> Result<Option<RestoreMarker>> {
         let row = sqlx::query("SELECT value FROM wallet_state_keys WHERE id = ?")
             .bind(MARKER_ID)
-            .fetch_optional(&self.pool)
+            .fetch_optional(&mut *conn)
             .await?;
         let marker = row
             .map(|row| serde_json::from_str(&row.get::<String, _>(0)))
@@ -554,12 +605,16 @@ impl WalletState {
     }
 
     /// Asks for a fast restore from the wallet's position, or withdraws one.
-    /// The spent check stays owed for blocks skipped before.
-    pub(crate) async fn request_restore<'c, E>(&self, executor: E, fast: bool) -> Result<()>
-    where
-        E: sqlx::Executor<'c, Database = Sqlite>,
-    {
-        let skipped = self.restore_marker().await?.is_some_and(|m| m.skipped);
+    /// The spent check stays owed for blocks skipped before. Reads and writes
+    /// on `conn` alone, so it can run inside a transaction that has written.
+    pub(crate) async fn request_restore(
+        &self,
+        conn: &mut SqliteConnection,
+        fast: bool,
+    ) -> Result<()> {
+        let skipped = Self::restore_marker_on(&mut *conn)
+            .await?
+            .is_some_and(|m| m.skipped);
         let marker = if fast {
             Some(RestoreMarker {
                 stage: RestoreStage::Pending,
@@ -571,7 +626,7 @@ impl WalletState {
                 skipped,
             })
         };
-        self.set_restore_marker(executor, marker).await
+        self.set_restore_marker(&mut *conn, marker).await
     }
 
     /// Starts the fast restore chosen at import, on a wallet that has not
@@ -581,15 +636,17 @@ impl WalletState {
             && self.get_tip().await?.is_none()
             && self.restore_marker().await?.is_none()
         {
-            self.request_restore(&self.pool, true).await?;
+            let mut conn = self.pool.acquire().await?;
+            self.request_restore(&mut conn, true).await?;
         }
         Ok(())
     }
 
     /// Ends the restore stage, leaving the spent check owed if blocks were
-    /// skipped.
-    async fn end_restore(&self) -> Result<()> {
-        self.request_restore(&self.pool, false).await
+    /// skipped. The normal scan goes on from the stored tip.
+    pub(crate) async fn end_restore(&self) -> Result<()> {
+        let mut conn = self.pool.acquire().await?;
+        self.request_restore(&mut conn, false).await
     }
 
     /// Records that the spent check found nothing missing.
@@ -599,32 +656,42 @@ impl WalletState {
 
     /// Rolls back to the block of a coin whose spend was not reported, for
     /// the normal scan to find the spend. That scan reads every block from
-    /// there, so nothing is owed after it.
-    pub(crate) async fn roll_back_to_rescan(&self, height: u64, digest: Digest) -> Result<()> {
+    /// there, so nothing is owed after it. Returns whether it rolled back:
+    /// not if the stored tip is no longer above the block.
+    pub(crate) async fn roll_back_to_rescan(&self, height: u64, digest: Digest) -> Result<bool> {
         let mut tx = self.pool.begin().await?;
 
         let _spend_guard = self.spend_lock.lock().await;
+
+        // A rescan started since the check has the wallet below the block
+        // already, and a rollback must not move the tip up.
+        if Self::tip_on(&mut tx)
+            .await?
+            .is_none_or(|(tip, _)| tip <= height)
+        {
+            return Ok(false);
+        }
 
         self.roll_back(&mut tx, height, digest, RollBack::Rescan)
             .await?;
         self.set_restore_marker(&mut *tx, None).await?;
         tx.commit().await?;
-        Ok(())
+        Ok(true)
     }
 
     /// The coins held as unspent, of the wallet's own keys and of watch-only
     /// addresses with a known preimage. Only those confirmed at
     /// `confirmed_at`, if given.
     async fn held_coins(&self, confirmed_at: Option<u64>) -> Result<Vec<HeldCoin>> {
-        let own = {
-            let mut conn = self.pool.acquire().await?;
-            self.get_unspent_utxos(&mut conn).await?
+        let own = match confirmed_at {
+            Some(height) => self.unspent_utxos_confirmed_at(height).await?,
+            None => {
+                let mut conn = self.pool.acquire().await?;
+                self.get_unspent_utxos(&mut conn).await?
+            }
         };
         let mut coins = own
             .into_iter()
-            .filter(|utxo| {
-                confirmed_at.is_none_or(|height| utxo.confirmed_in_block.block_height == height)
-            })
             .map(|utxo| HeldCoin {
                 index_set: utxo.recovery_data.abs_i(),
                 confirm_height: utxo.confirmed_in_block.block_height,
@@ -719,6 +786,8 @@ mod tests {
         nonce: u64,
         /// Whether the node keeps a coin index.
         indexed: bool,
+        /// The last block the index holds, if it is not filled to the tip.
+        filled_to: Option<u64>,
         /// Heights the index lists for a flag beside those of the blocks here.
         padding: HashMap<AnnouncementFlag, Vec<u64>>,
         /// Spends the index does not report.
@@ -741,6 +810,7 @@ mod tests {
                 by_record: HashMap::new(),
                 nonce: 0,
                 indexed: true,
+                filled_to: None,
                 padding: HashMap::new(),
                 unreported: HashSet::new(),
                 fetched: std::sync::Mutex::new(vec![]),
@@ -873,6 +943,10 @@ mod tests {
             self.push(block)
         }
 
+        fn holds(&self, height: &u64) -> bool {
+            self.filled_to.is_none_or(|filled_to| *height <= filled_to)
+        }
+
         fn answer(&self, items: usize) -> Result<(), IndexError> {
             assert!(items <= INDEX_BATCH, "{items} items in one question");
             if self.indexed {
@@ -893,6 +967,11 @@ mod tests {
             Ok(self.blocks.get(height as usize).cloned())
         }
 
+        async fn record_of(&self, height: u64) -> Result<Option<AdditionRecord>> {
+            let block = &self.blocks[height as usize];
+            Ok(block.all_addition_records().into_iter().next())
+        }
+
         async fn heights_by_flags(
             &self,
             flags: &[AnnouncementFlag],
@@ -903,7 +982,7 @@ mod tests {
                 heights.extend(self.by_flag.get(flag).into_iter().flatten());
                 heights.extend(self.padding.get(flag).into_iter().flatten());
             }
-            Ok(heights.into_iter().collect())
+            Ok(heights.into_iter().filter(|h| self.holds(h)).collect())
         }
 
         async fn heights_by_index_sets(
@@ -915,6 +994,7 @@ mod tests {
                 .iter()
                 .filter(|index_set| !self.unreported.contains(index_set))
                 .filter_map(|index_set| self.by_spend.get(index_set).copied())
+                .filter(|height| self.holds(height))
                 .collect())
         }
 
@@ -926,6 +1006,7 @@ mod tests {
             Ok(records
                 .iter()
                 .flat_map(|record| self.by_record.get(record).into_iter().flatten().copied())
+                .filter(|height| self.holds(height))
                 .collect())
         }
 
@@ -1018,9 +1099,25 @@ mod tests {
         }
     }
 
+    /// Asks for a fast restore from the wallet's position.
+    async fn ask_fast(wallet: &WalletState) {
+        let mut conn = wallet.pool.acquire().await.unwrap();
+        wallet.request_restore(&mut conn, true).await.unwrap();
+    }
+
+    /// Applies the blocks from `from` to the tip without a look at the
+    /// blocks between, as a restore applies the ones it scans.
+    async fn apply_from(wallet: &WalletState, chain: &Chain, from: u64) {
+        for height in from..=chain.height() {
+            let tip = wallet.get_tip().await.unwrap();
+            let block = &chain.blocks[height as usize];
+            wallet.apply_block(block, tip).await.unwrap();
+        }
+    }
+
     /// Asks for a fast restore and runs it to its end.
     async fn restore(wallet: &WalletState, chain: &Chain) -> Ending {
-        wallet.request_restore(&wallet.pool, true).await.unwrap();
+        ask_fast(wallet).await;
         let mut running = match FastRestore::seed(wallet, chain).await.unwrap() {
             Seeded::Ready(running) => running,
             Seeded::Ended(ending) => return ending,
@@ -1354,7 +1451,7 @@ mod tests {
         let database = test_wallet_db().await;
         let fast = open_wallet(&owner, 3, 0, &database).await;
         watch(&fast, &watched).await;
-        fast.request_restore(&fast.pool, true).await.unwrap();
+        ask_fast(&fast).await;
         let Seeded::Ready(mut running) = FastRestore::seed(&fast, &chain).await.unwrap() else {
             panic!("the history must name blocks");
         };
@@ -1413,7 +1510,7 @@ mod tests {
             .roll_back(&mut tx, 20, chain.blocks[20].hash, RollBack::Rescan)
             .await
             .unwrap();
-        wallet.request_restore(&mut *tx, true).await.unwrap();
+        wallet.request_restore(&mut tx, true).await.unwrap();
         tx.commit().await.unwrap();
         assert!(wallet.restore_pending().await.unwrap());
         let kept = wallet.get_utxos().await.unwrap();
@@ -1456,7 +1553,7 @@ mod tests {
         scan_to_tip(&full, &chain).await;
 
         let fast = new_wallet(&owner, 25).await;
-        fast.request_restore(&fast.pool, true).await.unwrap();
+        ask_fast(&fast).await;
         let Seeded::Ready(mut running) = FastRestore::seed(&fast, &chain).await.unwrap() else {
             panic!("the first block must be queued");
         };
@@ -1632,7 +1729,7 @@ mod tests {
             verdict
         );
 
-        fast.roll_back_to_rescan(confirmed, digest).await.unwrap();
+        assert!(fast.roll_back_to_rescan(confirmed, digest).await.unwrap());
         assert_eq!(None, fast.restore_marker().await.unwrap());
         scan_to_tip(&fast, &chain).await;
         assert_eq!(snapshot(&full).await, snapshot(&fast).await);
@@ -1891,42 +1988,209 @@ mod tests {
     }
 
     /// A payment whose link names a coin record that is gone gets the link
-    /// back from its own record at the next rescan.
+    /// back from its own record at the next rescan, wherever that starts:
+    /// below the coin's block, between it and the spend, or above both.
     #[tokio::test]
     async fn a_rescan_restores_links_an_earlier_one_dropped() {
-        let owner = entropy(125);
-        let (mut chain, coin) = chain_with_a_coin(&owner);
-        let wallet = new_wallet(&owner, 25).await;
-        scan_to_tip(&wallet, &chain).await;
-        record_send(&wallet, &chain, "payment", &coin).await;
-        confirm_send(&mut chain, &owner, &coin);
-        scan_to_tip(&wallet, &chain).await;
+        for from in [0, 4, 9] {
+            let owner = entropy(125);
+            let (mut chain, coin) = chain_with_a_coin(&owner);
+            let wallet = new_wallet(&owner, 25).await;
+            scan_to_tip(&wallet, &chain).await;
+            record_send(&wallet, &chain, "payment", &coin).await;
+            confirm_send(&mut chain, &owner, &coin);
+            scan_to_tip(&wallet, &chain).await;
+            assert_eq!(9, chain.height());
 
-        // The coin found again as a new record, and the payment pointing at
-        // the old one.
-        let old_id = held(&wallet, &coin).await.id;
-        roll_back(&wallet, &chain, 0, RollBack::Rescan).await;
-        sqlx::query("DELETE FROM wallet_state_pending_inputs")
+            // The coin found again as a new record, and the payment pointing
+            // at the old one.
+            let old_id = held(&wallet, &coin).await.id;
+            roll_back(&wallet, &chain, 0, RollBack::Rescan).await;
+            sqlx::query("DELETE FROM wallet_state_pending_inputs")
+                .execute(&wallet.pool)
+                .await
+                .unwrap();
+            sqlx::query(
+                "INSERT INTO wallet_state_pending_ids (txid, utxo_id, finished) VALUES ('payment', ?, 1)",
+            )
+            .bind(old_id)
             .execute(&wallet.pool)
             .await
             .unwrap();
-        sqlx::query(
-            "INSERT INTO wallet_state_pending_ids (txid, utxo_id, finished) VALUES ('payment', ?, 1)",
-        )
-        .bind(old_id)
-        .execute(&wallet.pool)
-        .await
-        .unwrap();
+            scan_to_tip(&wallet, &chain).await;
+            assert_eq!(None, held(&wallet, &coin).await.spent_txid);
+
+            rescan(&wallet, &chain, from).await;
+
+            assert_eq!(
+                Some("payment".to_string()),
+                held(&wallet, &coin).await.spent_txid,
+                "rescan from {from}"
+            );
+            assert_eq!(0, parked_inputs(&wallet).await, "rescan from {from}");
+        }
+    }
+
+    /// A rescan whose rollback deletes many coin records still reaches the
+    /// restore marker: it reads the marker inside the rollback's transaction.
+    #[tokio::test]
+    async fn a_rescan_of_many_coins_can_ask_for_a_restore() {
+        let owner = entropy(126);
+        let (chain, coin) = chain_with_a_coin(&owner);
+        let wallet = new_wallet(&owner, 25).await;
         scan_to_tip(&wallet, &chain).await;
-        assert_eq!(None, held(&wallet, &coin).await.spent_txid);
+        let mut record = held(&wallet, &coin).await;
+        record.confirm_height = 4;
+        let mut tx = wallet.pool.begin().await.unwrap();
+        for _ in 0..12_000 {
+            record.create(&mut *tx).await.unwrap();
+        }
+        tx.commit().await.unwrap();
+
+        let mut tx = wallet.pool.begin().await.unwrap();
+        let digest = chain.blocks[3].hash;
+        wallet
+            .roll_back(&mut tx, 3, digest, RollBack::Rescan)
+            .await
+            .unwrap();
+        wallet.request_restore(&mut tx, true).await.unwrap();
+        tx.commit().await.unwrap();
+
+        assert!(wallet.restore_pending().await.unwrap());
+        assert_eq!(1, wallet.get_utxos().await.unwrap().len());
+    }
+
+    /// A payment awaiting confirmation whose coin a rescan does not find
+    /// again is forgotten once the scan is past the blocks scanned before.
+    /// One whose coin returns stays.
+    #[tokio::test]
+    async fn a_payment_whose_coin_does_not_return_is_forgotten() {
+        let owner = entropy(127);
+        let mut chain = Chain::new();
+        chain.add_empty(2);
+        let lost = chain.payment(&owner.nth_spending_key(KeyType::Generation, 0));
+        let lost = chain.add_block(&[lost], &[]).remove(0);
+        let kept = chain.payment(&owner.nth_spending_key(KeyType::Generation, 1));
+        let kept = chain.add_block(&[kept], &[]).remove(0);
+        chain.add_empty(2);
+        let wallet = new_wallet(&owner, 25).await;
+        scan_to_tip(&wallet, &chain).await;
+        record_send(&wallet, &chain, "lost", &lost).await;
+        record_send(&wallet, &chain, "kept", &kept).await;
+        let scanned_to = chain.height();
+
+        // Block 3, with the first coin, is not scanned again: so a fast scan
+        // passes by a block that holds only a mining reward.
+        roll_back(&wallet, &chain, 2, RollBack::Rescan).await;
+        let block = &chain.blocks[4];
+        let tip = wallet.get_tip().await.unwrap();
+        wallet.apply_block(block, tip).await.unwrap();
+        wallet.forget_stranded_payments().await.unwrap();
+        assert_eq!(2, wallet.get_pending_transactions().await.unwrap().len());
+
+        apply_from(&wallet, &chain, 5).await;
+        assert_eq!(scanned_to, wallet.get_tip().await.unwrap().unwrap().0);
+        wallet.forget_stranded_payments().await.unwrap();
+
+        let awaiting = vec!["kept".to_string()];
+        assert_eq!(awaiting, wallet.get_pending_transactions().await.unwrap());
+        assert_eq!(
+            vec![held(&wallet, &kept).await.id],
+            held_back(&wallet).await
+        );
+        assert_eq!(0, parked_inputs(&wallet).await);
+    }
+
+    /// When two payments name one coin, the one made last counts as its
+    /// spender, also after a rescan has made the coin's record anew.
+    #[tokio::test]
+    async fn the_later_of_two_payments_on_a_coin_stays_its_spender() {
+        let owner = entropy(128);
+        let (mut chain, coin) = chain_with_a_coin(&owner);
+        let wallet = new_wallet(&owner, 25).await;
+        scan_to_tip(&wallet, &chain).await;
+        // Named against the order they are made in.
+        record_send(&wallet, &chain, "b-earlier", &coin).await;
+        record_send(&wallet, &chain, "a-later", &coin).await;
+        confirm_send(&mut chain, &owner, &coin);
+        scan_to_tip(&wallet, &chain).await;
+        let later = Some("a-later".to_string());
+        assert_eq!(later, held(&wallet, &coin).await.spent_txid);
 
         rescan(&wallet, &chain, 0).await;
 
+        assert_eq!(later, held(&wallet, &coin).await.spent_txid);
+    }
+
+    /// A node that has just switched its index on answers before the index
+    /// is filled. The restore does not trust it, and the full scan runs.
+    #[tokio::test]
+    async fn an_index_not_filled_yet_gives_way_to_the_full_scan() {
+        let owner = entropy(129);
+        let mut chain = Chain::new();
+        chain.add_empty(3);
+        chain.pay_generation(&owner, 0);
+        chain.add_empty(20);
+        let handover = chain.height() - HANDOVER_MARGIN;
+
+        let full = new_wallet(&owner, 25).await;
+        scan_to_tip(&full, &chain).await;
+
+        // Only the first block is in the index.
+        chain.filled_to = Some(0);
+        let fast = new_wallet(&owner, 25).await;
         assert_eq!(
-            Some("payment".to_string()),
-            held(&wallet, &coin).await.spent_txid
+            Ending::Fallback(Fallback::Behind),
+            restore(&fast, &chain).await
         );
-        assert_eq!(0, parked_inputs(&wallet).await);
+        assert!(chain.fetched().is_empty());
+        assert_eq!(None, fast.restore_marker().await.unwrap());
+        scan_to_tip(&fast, &chain).await;
+        assert_eq!(snapshot(&full).await, snapshot(&fast).await);
+
+        // Filled to the handover height is enough: the blocks above it are
+        // scanned one by one.
+        chain.filled_to = Some(handover);
+        let fast = new_wallet(&owner, 25).await;
+        assert_eq!(Ending::HandedOver, restore(&fast, &chain).await);
+        scan_to_tip(&fast, &chain).await;
+        assert_eq!(snapshot(&full).await, snapshot(&fast).await);
+    }
+
+    /// A rollback under a running restore stops it: its next block would
+    /// leave the blocks between unscanned. A new restore then finds all.
+    #[tokio::test]
+    async fn a_rollback_under_a_restore_stops_it() {
+        let owner = entropy(130);
+        let mut chain = Chain::new();
+        chain.add_empty(2);
+        for key_index in 0..3 {
+            chain.pay_generation(&owner, key_index);
+            chain.add_empty(4);
+        }
+        chain.add_empty(20);
+
+        let full = new_wallet(&owner, 25).await;
+        scan_to_tip(&full, &chain).await;
+
+        let fast = new_wallet(&owner, 25).await;
+        ask_fast(&fast).await;
+        let Seeded::Ready(mut running) = FastRestore::seed(&fast, &chain).await.unwrap() else {
+            panic!("the payments must be named");
+        };
+        // Blocks 0, 3 and 8.
+        for _ in 0..3 {
+            running.step(&fast, &chain).await.unwrap();
+        }
+        assert_eq!(8, fast.get_tip().await.unwrap().unwrap().0);
+
+        roll_back(&fast, &chain, 5, RollBack::Rescan).await;
+        assert!(running.step(&fast, &chain).await.is_err());
+        assert_eq!(5, fast.get_tip().await.unwrap().unwrap().0);
+
+        assert_eq!(Ending::HandedOver, restore(&fast, &chain).await);
+        scan_to_tip(&fast, &chain).await;
+        assert_eq!(snapshot(&full).await, snapshot(&fast).await);
     }
 
     #[test]
