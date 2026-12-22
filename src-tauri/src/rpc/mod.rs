@@ -51,6 +51,7 @@ use crate::wallet::sync::SyncState;
 use crate::wallet::sync::SyncStatus;
 use crate::wallet::watch_only::WatchOnlyAddressRecord;
 use crate::wallet::AddressBalances;
+use crate::wallet::CoinsNeeded;
 use crate::wallet::InputSelectionRule;
 // mod middleware;
 mod block;
@@ -335,6 +336,12 @@ pub(crate) trait WalletRpc {
         crate::wallet::send_stop::SENDS.stop()
     }
 
+    async fn coins_needed(params: CoinsNeededParams) -> Result<CoinsNeeded, RestError> {
+        let wallet = &get_state::<Arc<SyncState>>().wallet;
+        let total = NativeCurrencyAmount::coins_from_str(&params.total)?;
+        Ok(wallet.coins_needed(total).await?)
+    }
+
     /// Cheap pre-check for the UI: would sending with these parameters require
     /// lustration, and which inputs would it spend? Runs the same input selection as
     /// [`Self::send_to_address`] but stops before proving, so the UI can prompt the
@@ -404,6 +411,7 @@ pub(crate) async fn start_rpc_server() -> Result<(), anyhow::Error> {
             .route("/rpc/send", post(send_to_address))
             .route("/rpc/send/stop", post(stop_send))
             .route("/rpc/requires_lustration", post(requires_lustration))
+            .route("/rpc/coins_needed", post(coins_needed))
             .route("/rpc/block/tip_height", get(get_tip_height));
 
         routes
@@ -588,6 +596,18 @@ async fn requires_lustration(
 ) -> Result<ErasedJson, RestError> {
     Ok(ErasedJson::pretty(
         WalletRpcImpl::requires_lustration(params).await?,
+    ))
+}
+
+#[derive(Deserialize)]
+pub(crate) struct CoinsNeededParams {
+    /// Amounts plus fee, in NPT.
+    pub(crate) total: String,
+}
+
+async fn coins_needed(Json(params): Json<CoinsNeededParams>) -> Result<ErasedJson, RestError> {
+    Ok(ErasedJson::pretty(
+        WalletRpcImpl::coins_needed(params).await?,
     ))
 }
 

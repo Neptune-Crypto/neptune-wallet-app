@@ -15,11 +15,28 @@ use neptune_wallet::address::SpendingKey;
 use neptune_wallet::twenty_first::tip5::Tip5;
 use neptune_wallet::unlocked_utxo::UnlockedUtxo;
 use rand::seq::SliceRandom;
+use serde::Deserialize;
+use serde::Serialize;
 use tracing::trace;
 
 use super::wallet_state_table::UtxoDbData;
 use super::UtxoRecoveryData;
 use crate::rpc_client;
+
+/// The most coins one send should spend.
+///
+/// A transaction has four fixed proofs, one per input and up to two for type
+/// scripts. By default, nodes upgrade transactions of at most 16 proofs; one
+/// that no node upgrades is never mined.
+pub(crate) const MAX_ADVISED_INPUTS: usize = 10;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct CoinsNeeded {
+    pub(crate) coins: usize,
+    pub(crate) limit: usize,
+    /// The highest total, fee included, that `limit` coins cover.
+    pub(crate) limit_total: String,
+}
 
 /// The tip a send is built against.
 ///
@@ -81,13 +98,9 @@ impl InputSelectionRule {
 }
 
 impl super::WalletState {
-    pub(crate) async fn create_input(
-        &self,
-        outputs: &[(ReceivingAddress, NativeCurrencyAmount)],
-        fee: NativeCurrencyAmount,
-        rule: InputSelectionRule,
-        must_include_inputs: Vec<i64>,
-    ) -> anyhow::Result<(Vec<UnlockedUtxo>, Vec<i64>, TipSnapshot)> {
+    /// The coins a new send can draw from: unspent, not held by a pending send
+    /// and not time-locked.
+    async fn spendable_utxos(&self) -> anyhow::Result<Vec<UtxoDbData>> {
         let utxos = {
             let mut tx = self.pool.begin().await?;
             self.get_unspent_utxos(&mut tx).await?
@@ -95,16 +108,65 @@ impl super::WalletState {
         trace!("Num unspent utxos (not mined): {}", utxos.len());
 
         let pending_ids = self.updater.get_pending_spent_utxos().await?;
+        let now = Timestamp::now();
         let utxos: Vec<_> = utxos
             .into_iter()
             .filter(|utxo| !pending_ids.contains(&utxo.id))
+            .filter(|utxo| {
+                utxo.recovery_data
+                    .utxo
+                    .release_date()
+                    .is_none_or(|release| release <= now)
+            })
             .collect();
         trace!(
-            "Num unspent utxos (not mined and not in mempool): {}",
+            "Num spendable utxos (not mined, not in mempool, not locked): {}",
             utxos.len()
         );
 
-        let utxos = rule.apply(utxos);
+        Ok(utxos)
+    }
+
+    /// How many coins a send of `total` (amounts plus fee) takes when it spends
+    /// the largest first. Counts every spendable coin if they fall short.
+    pub(crate) async fn coins_needed(
+        &self,
+        total: NativeCurrencyAmount,
+    ) -> anyhow::Result<CoinsNeeded> {
+        let amounts: Vec<i128> = InputSelectionRule::Maximum
+            .apply(self.spendable_utxos().await?)
+            .iter()
+            .map(|utxo| {
+                utxo.recovery_data
+                    .utxo
+                    .get_native_currency_amount()
+                    .to_nau()
+            })
+            .collect();
+
+        let mut coins = 0;
+        let mut covered = 0;
+        while covered < total.to_nau() && coins < amounts.len() {
+            covered += amounts[coins];
+            coins += 1;
+        }
+
+        let limit_total = amounts.iter().take(MAX_ADVISED_INPUTS).sum();
+        Ok(CoinsNeeded {
+            coins,
+            limit: MAX_ADVISED_INPUTS,
+            limit_total: NativeCurrencyAmount::from_nau(limit_total).display_lossless(),
+        })
+    }
+
+    pub(crate) async fn create_input(
+        &self,
+        outputs: &[(ReceivingAddress, NativeCurrencyAmount)],
+        fee: NativeCurrencyAmount,
+        rule: InputSelectionRule,
+        must_include_inputs: Vec<i64>,
+    ) -> anyhow::Result<(Vec<UnlockedUtxo>, Vec<i64>, TipSnapshot)> {
+        let utxos = rule.apply(self.spendable_utxos().await?);
         let unspent: Vec<_> = utxos
             .into_iter()
             .filter(|utxo| !must_include_inputs.contains(&utxo.id))
@@ -136,18 +198,11 @@ impl super::WalletState {
             .map(|input| input.utxo.get_native_currency_amount().to_nau())
             .sum::<i128>();
 
-        let now = Timestamp::now();
         let mut db_idxs = must_include_inputs.clone();
         for utxo in unspent {
             let recovery_data = utxo.recovery_data;
             if total_input_amount >= total_amount {
                 break;
-            }
-
-            if let Some(release) = recovery_data.utxo.release_date() {
-                if release > now {
-                    continue;
-                }
             }
 
             total_input_amount += recovery_data.utxo.get_native_currency_amount().to_nau();
@@ -268,5 +323,107 @@ impl super::WalletState {
         self.all_known_keys()
             .into_iter()
             .find(|k| k.lock_script_hash() == utxo.lock_script_hash())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use neptune_wallet::twenty_first::tip5::Digest;
+
+    use super::*;
+    use crate::tests::test_devnet_wallet;
+    use crate::wallet::wallet_state_table::UtxoBlockInfo;
+    use crate::wallet::WalletState;
+
+    fn npt(amount: &str) -> NativeCurrencyAmount {
+        NativeCurrencyAmount::coins_from_str(amount).unwrap()
+    }
+
+    async fn add_coin(wallet: &WalletState, utxo: Utxo) {
+        let row = UtxoDbData {
+            id: 0,
+            hash: Tip5::hash(&utxo).to_hex(),
+            recovery_data: UtxoRecoveryData {
+                utxo,
+                sender_randomness: Digest::default(),
+                receiver_preimage: Digest::default(),
+                aocl_index: 0,
+            },
+            spent_in_block: None,
+            confirmed_in_block: UtxoBlockInfo {
+                block_height: 1,
+                block_digest: Digest::default(),
+                timestamp: Timestamp::now(),
+            },
+            confirm_height: 1,
+            spent_height: None,
+            confirmed_txid: None,
+            spent_txid: None,
+        };
+        let mut conn = wallet.pool.acquire().await.unwrap();
+        row.create(&mut *conn).await.unwrap();
+    }
+
+    fn coin(amount: &str) -> Utxo {
+        Utxo::new_native_currency(Digest::default(), npt(amount))
+    }
+
+    async fn coins_for(wallet: &WalletState, total: &str) -> usize {
+        wallet.coins_needed(npt(total)).await.unwrap().coins
+    }
+
+    #[tokio::test]
+    async fn coins_needed_counts_the_largest_coins_first() {
+        let wallet = test_devnet_wallet().await;
+        // Added smallest first, so counting in that order gives other results.
+        for amount in 1..=12 {
+            add_coin(&wallet, coin(&amount.to_string())).await;
+        }
+
+        assert_eq!(0, coins_for(&wallet, "0").await);
+        assert_eq!(1, coins_for(&wallet, "12").await);
+        assert_eq!(2, coins_for(&wallet, "12.0001").await);
+
+        // The ten largest are 3 to 12, together 75.
+        let at_limit = wallet.coins_needed(npt("75")).await.unwrap();
+        assert_eq!(MAX_ADVISED_INPUTS, at_limit.coins);
+        assert_eq!(MAX_ADVISED_INPUTS, at_limit.limit);
+        assert_eq!(npt("75"), npt(&at_limit.limit_total));
+        assert_eq!(11, coins_for(&wallet, "75.0001").await);
+
+        // More than the account holds.
+        assert_eq!(12, coins_for(&wallet, "1000").await);
+    }
+
+    #[tokio::test]
+    async fn coins_needed_skips_locked_and_pending_coins() {
+        let wallet = test_devnet_wallet().await;
+        let now = Timestamp::now();
+        add_coin(&wallet, coin("1")).await;
+        add_coin(&wallet, coin("2").with_time_lock(now - Timestamp::hours(1))).await;
+        add_coin(
+            &wallet,
+            coin("50").with_time_lock(now + Timestamp::hours(1)),
+        )
+        .await;
+        add_coin(&wallet, coin("100")).await;
+
+        let pending_id = wallet
+            .get_utxos()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|c| c.recovery_data.utxo.get_native_currency_amount() == npt("100"))
+            .unwrap()
+            .id;
+        sqlx::query("INSERT INTO wallet_state_pending_ids (txid, utxo_id) VALUES ('tx', ?)")
+            .bind(pending_id)
+            .execute(&wallet.pool)
+            .await
+            .unwrap();
+
+        let needed = wallet.coins_needed(npt("2.5")).await.unwrap();
+        assert_eq!(2, needed.coins);
+        assert_eq!(npt("3"), npt(&needed.limit_total));
     }
 }

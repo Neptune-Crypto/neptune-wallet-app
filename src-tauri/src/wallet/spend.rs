@@ -30,6 +30,7 @@ use thiserror::Error;
 use tracing::*;
 
 use super::input::InputSelectionRule;
+use super::input::MAX_ADVISED_INPUTS;
 use super::send_stop::SendStopped;
 use super::send_stop::SENDS;
 use crate::config::Config;
@@ -191,14 +192,16 @@ impl super::WalletState {
 
             stop.check()?;
 
-            // Shown for minutes while proving; on a rebuild it says why.
+            // Shown for minutes while proving, so it says why that may take longer.
             let _ = crate::service::app::emit_event_to(
                 "main",
                 "send_state",
-                if attempt == 1 {
-                    "stmi: step 3. create tx."
-                } else {
+                if attempt > 1 {
                     "stmi: step 3. create tx, rebuild after new block."
+                } else if db_ids.len() > MAX_ADVISED_INPUTS {
+                    "stmi: step 3. create tx, many coins."
+                } else {
+                    "stmi: step 3. create tx."
                 },
             );
 

@@ -3,6 +3,7 @@ import { AddressValidation, validateAddress } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import BottomBar from "@/components/bottom-bar";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader.tsx";
+import CoinNote from "@/pages/batch/component/coin-note.tsx";
 import TransferForm from "@/pages/batch/component/transfer-form.tsx";
 import { useAllContacts } from "@/store/contact/hooks";
 import {
@@ -854,6 +855,16 @@ export default function BatchTranferPage() {
                     Add recipient
                   </Button>
                 </div>
+
+                {hasAnyAmount && !feeInvalid && !overBalance && (
+                  <CoinNote
+                    total={totalWithFee}
+                    fee={fee}
+                    selectedCoins={selectedInputs.length}
+                    single={sendInputs.length === 1}
+                    onUse={(amount) => setSendInputs((prev) => [{ ...prev[0], amount }])}
+                  />
+                )}
 
                 <div className="panel" style={{ padding: "14px 18px" }}>
                   <Text fw={620}>Network fee</Text>
