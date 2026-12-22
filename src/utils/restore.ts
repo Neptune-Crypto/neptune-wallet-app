@@ -4,7 +4,7 @@ export interface RestoreProgress {
   total: number;
 }
 
-/** Why a fast restore gave way to scanning every block. */
+/** Why a fast restore ended early, or why blocks are scanned again after one. */
 export type RestoreNotice =
   | { kind: "no_index" }
   | { kind: "capped" }

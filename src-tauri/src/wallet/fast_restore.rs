@@ -48,8 +48,8 @@ const FLAG_LIST_CAP: usize = 10_000;
 /// and takes at most 1,000 index sets in a spent check.
 const INDEX_BATCH: usize = 1_000;
 
-/// The restore ends this many blocks below the tip seen at its start, out of
-/// reach of a reorganisation while it runs.
+/// The restore ends this many blocks below the tip seen at its start: a
+/// reorganisation while it runs seldom reaches that deep.
 const HANDOVER_MARGIN: u64 = 10;
 
 const MARKER_ID: &str = "fast_restore";
@@ -61,8 +61,8 @@ pub(crate) trait RestoreSource {
     /// The canonical block at `height`.
     async fn block(&self, height: u64) -> Result<Option<WalletBlock>>;
 
-    /// An addition record of the canonical block at `height`, if it has one.
-    async fn record_of(&self, height: u64) -> Result<Option<AdditionRecord>>;
+    /// The addition records of the canonical block at `height`.
+    async fn records_of(&self, height: u64) -> Result<Vec<AdditionRecord>>;
 
     /// Heights of blocks with an announcement under one of `flags`, orphaned
     /// blocks included.
@@ -113,12 +113,12 @@ impl RestoreSource for NodeSource<'_> {
         self.blocks.get_block_by_height(height).await
     }
 
-    async fn record_of(&self, height: u64) -> Result<Option<AdditionRecord>> {
+    async fn records_of(&self, height: u64) -> Result<Vec<AdditionRecord>> {
         let block = self
             .block(height)
             .await?
             .with_context(|| format!("the node has no block {height}"))?;
-        Ok(block.all_addition_records().into_iter().next())
+        Ok(block.all_addition_records())
     }
 
     async fn heights_by_flags(&self, flags: &[AnnouncementFlag]) -> Result<Vec<u64>, IndexError> {
@@ -182,7 +182,8 @@ pub(crate) enum RescanError {
     /// The scan step in hand did not end in time.
     #[error("the scan is busy")]
     Busy,
-    /// The start block is above `scanned_to`, the last block scanned.
+    /// The block to roll back to is not scanned yet. `scanned_to` is the last
+    /// block that is.
     #[error("the start block is not scanned yet")]
     NotScanned { scanned_to: Option<u64> },
     /// The node cannot serve the fast scan that was asked for.
@@ -301,14 +302,19 @@ async fn ask_index<S: RestoreSource>(
     Ok(heights)
 }
 
-/// Whether the index holds the block at `height`, told by one of the block's
-/// own addition records.
+/// Whether the index holds the block at `height`, told by the block's own
+/// addition records. One of them alone can mislead: a record can be in many
+/// blocks, and the index lists only so many blocks for it.
 async fn index_holds<S: RestoreSource>(source: &S, height: u64) -> Result<bool, Unanswered> {
-    let record = source.record_of(height).await;
-    let Some(record) = record.map_err(Unanswered::Failed)? else {
+    let records = source.records_of(height).await;
+    let records = records.map_err(Unanswered::Failed)?;
+    // Taken from the end: a block's last records are the guesser's, made
+    // with its own hash, so no other block has them.
+    let asked = &records[records.len().saturating_sub(INDEX_BATCH)..];
+    if asked.is_empty() {
         return Ok(false);
-    };
-    let heights = source.heights_by_addition_records(&[record]).await?;
+    }
+    let heights = source.heights_by_addition_records(asked).await?;
 
     Ok(heights.contains(&height))
 }
@@ -691,8 +697,8 @@ impl WalletState {
     }
 
     /// Begins a transaction that holds the write lock from its start. One
-    /// that reads first is refused the lock without a wait if another
-    /// connection writes in between.
+    /// that reads first is refused the lock, without a wait, if another
+    /// connection is writing when it comes to its first write.
     async fn begin_write(&self) -> Result<sqlx::Transaction<'static, Sqlite>> {
         Ok(self.pool.begin_with("BEGIN IMMEDIATE").await?)
     }
@@ -778,8 +784,8 @@ impl WalletState {
         let _spend_guard = self.spend_lock.lock().await;
         let mut tx = self.begin_write().await?;
 
-        // A rescan started since the check has the wallet below the block
-        // already, and a rollback must not move the tip up.
+        // The tip as it is under the write lock: a rollback must not move
+        // it up.
         if Self::tip_on(&mut tx)
             .await?
             .is_none_or(|(tip, _)| tip <= height)
@@ -1082,9 +1088,8 @@ mod tests {
             Ok(self.blocks.get(height as usize).cloned())
         }
 
-        async fn record_of(&self, height: u64) -> Result<Option<AdditionRecord>> {
-            let block = &self.blocks[height as usize];
-            Ok(block.all_addition_records().into_iter().next())
+        async fn records_of(&self, height: u64) -> Result<Vec<AdditionRecord>> {
+            Ok(self.blocks[height as usize].all_addition_records())
         }
 
         async fn heights_by_flags(
@@ -2611,6 +2616,37 @@ mod tests {
         assert_eq!(Ending::HandedOver, restore(&fast, &chain).await);
         scan_to_tip(&fast, &chain).await;
         assert_eq!(snapshot(&full).await, snapshot(&fast).await);
+    }
+
+    /// The node lists only so many blocks for one addition record, the
+    /// earliest. A block whose first record is in more blocks than that is
+    /// still found in the index, by its other records.
+    #[tokio::test]
+    async fn a_record_listed_no_further_does_not_hide_its_block() {
+        let owner = entropy(141);
+        let (mut chain, _) = chain_with_a_coin(&owner);
+        chain.add_empty(20);
+        let handover = chain.height() - HANDOVER_MARGIN;
+        let records = chain.blocks[handover as usize].all_addition_records();
+        assert!(records.len() > 1);
+        assert!(chain
+            .by_record
+            .get_mut(&records[0])
+            .unwrap()
+            .remove(&handover));
+
+        assert_eq!(None, restore_obstacle(&chain, 1).await.unwrap());
+        let wallet = new_wallet(&owner, 25).await;
+        ask_fast(&wallet).await;
+        let seeded = FastRestore::seed(&wallet, &chain).await.unwrap();
+        assert!(matches!(seeded, Seeded::Ready(_)));
+
+        // With none of its records listed the block is not in the index.
+        for record in &records[1..] {
+            chain.by_record.get_mut(record).unwrap().remove(&handover);
+        }
+        let obstacle = restore_obstacle(&chain, 1).await.unwrap();
+        assert_eq!(Some(Fallback::Behind), obstacle);
     }
 
     /// A rescan asks this before it rolls anything back. Asked only by the

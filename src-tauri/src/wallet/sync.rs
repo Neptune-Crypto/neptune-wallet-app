@@ -103,8 +103,7 @@ pub(crate) enum RestoreNotice {
     Capped,
     /// The index did not report a spend. Blocks are scanned again from here.
     MissedSpend { height: u64 },
-    /// The index is not filled up to the chain's tip yet. Every block is
-    /// scanned.
+    /// The node's index is still being filled. Every block is scanned.
     IndexBehind,
     /// The restore kept failing while the node answered. Every block is
     /// scanned from where it stopped.
@@ -228,8 +227,8 @@ impl SyncState {
         self.withdraw_notice();
         // The window shows the scan as under way from here, not as synced.
         self.update(height);
-        // The rescan has begun by now. A block left in the cache is one the
-        // wallet has scanned, and is checked again like any other.
+        // The rescan has begun by now. A block left in the cache gets the
+        // same checks as a fetched one when the scan comes to it.
         if let Err(e) = self.fake_archival_state.reset_to_height(height).await {
             warn!("could not clear the block cache above block {height}: {e:#}");
         }
@@ -538,14 +537,14 @@ impl SyncState {
             None => {
                 debug!("block {current_height} not found");
                 {
+                    if let Err(e) = self.wallet.forget_stranded_payments().await {
+                        warn!("could not forget stranded payments: {e:#}");
+                    }
                     // Update the account's cached balance after sync. We store the
                     // TOTAL balance (available + time-locked + expected incoming from
                     // pending transactions) for display in the accounts list;
                     // spendability uses live UTXO queries, not this cached column, so
                     // persisting the total here is safe (no schema change).
-                    if let Err(e) = self.wallet.forget_stranded_payments().await {
-                        warn!("could not forget stranded payments: {e:#}");
-                    }
                     self.store_balance().await?;
                 }
                 match self.check_spends().await {
