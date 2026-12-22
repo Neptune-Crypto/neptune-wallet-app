@@ -1097,7 +1097,12 @@ mod tests {
                 heights.extend(self.by_flag.get(flag).into_iter().flatten());
                 heights.extend(self.padding.get(flag).into_iter().flatten());
             }
-            Ok(heights.into_iter().filter(|h| self.holds(h)).collect())
+            // The node gives them in no order.
+            Ok(heights
+                .into_iter()
+                .rev()
+                .filter(|h| self.holds(h))
+                .collect())
         }
 
         async fn heights_by_index_sets(
@@ -1320,7 +1325,9 @@ mod tests {
     /// to addresses used before, sends that pay change to the next change
     /// key, payments to a watched address and spends from it, blocks with
     /// nothing for the wallet, and in `strays` of a hundred a payment to an
-    /// address beyond the look-ahead.
+    /// address beyond the look-ahead. A `fork` of (shared, branch) makes the
+    /// blocks after the first `shared` depend on `branch`: two histories of
+    /// one seed then have those first blocks in common and no later one.
     fn random_history(
         seed: u64,
         owner: &WalletEntropy,
@@ -1328,6 +1335,7 @@ mod tests {
         look_ahead: u64,
         blocks: u64,
         strays: u64,
+        fork: Option<(u64, u64)>,
     ) -> Chain {
         enum Receiver {
             Wallet,
@@ -1344,7 +1352,11 @@ mod tests {
         let mut coins: Vec<UtxoRecoveryData> = vec![];
         let mut watched_coins: Vec<UtxoRecoveryData> = vec![];
 
-        for _ in 0..blocks {
+        for made in 0..blocks {
+            if let Some((_, branch)) = fork.filter(|(shared, _)| *shared == made) {
+                numbers = Numbers(seed ^ (branch << 20));
+                chain.nonce += branch << 32;
+            }
             let mut payments = vec![];
             let mut receivers = vec![];
             let mut spends = vec![];
@@ -1425,7 +1437,7 @@ mod tests {
             let watched = entropy(10 * seed + 5).nth_viewing_address_key(0);
             let look_ahead = 2 + seed % 4;
             let blocks = 60 + 15 * (seed % 4);
-            let chain = random_history(seed, &owner, &watched, look_ahead, blocks, 6);
+            let chain = random_history(seed, &owner, &watched, look_ahead, blocks, 6, None);
 
             let full = new_wallet(&owner, look_ahead).await;
             watch(&full, &watched).await;
@@ -1493,7 +1505,7 @@ mod tests {
             let watched = entropy(10 * seed + 5).nth_viewing_address_key(0);
             let look_ahead = 2 + seed % 4;
             let blocks = 60 + 15 * (seed % 4);
-            let chain = random_history(seed, &owner, &watched, look_ahead, blocks, 0);
+            let chain = random_history(seed, &owner, &watched, look_ahead, blocks, 0, None);
             let mut numbers = Numbers(500 + seed);
 
             let full = new_wallet(&owner, look_ahead).await;
@@ -1563,6 +1575,138 @@ mod tests {
                 snapshot(&wallet).await,
                 "history {seed}"
             );
+            let verdict = SpentCheck::default().at_tip(&wallet, &chain).await.unwrap();
+            assert_eq!(SpentVerdict::Clean, verdict, "history {seed}");
+            for (coin, txid) in &sent {
+                assert_eq!(
+                    Some(txid.clone()),
+                    held(&wallet, coin).await.spent_txid,
+                    "history {seed}, {txid}"
+                );
+            }
+            assert!(wallet.get_pending_transactions().await.unwrap().is_empty());
+            assert_eq!(0, parked_inputs(&wallet).await, "history {seed}");
+        }
+    }
+
+    /// A restart between any two steps of a scan, of a restore or of a
+    /// rescan, and a reorganisation no deeper than the handover margin, leave
+    /// the wallet as one scan of the blocks that stayed does.
+    #[tokio::test]
+    async fn restarts_and_a_reorganisation_end_as_one_full_scan_does() {
+        for seed in 0..3 {
+            let owner = entropy(10 * seed + 2);
+            let watched = entropy(10 * seed + 6).nth_viewing_address_key(0);
+            let look_ahead = 2 + seed % 4;
+            let shared = 50 + 10 * (seed % 3);
+            let depth = [1, HANDOVER_MARGIN, 4][seed as usize];
+            let history = |blocks, branch| {
+                let fork = Some((shared, branch));
+                random_history(seed, &owner, &watched, look_ahead, blocks, 0, fork)
+            };
+            let orphaned = history(shared + depth, 1);
+            let chain = history(shared + depth + 3 + 2 * seed, 2);
+            let last_shared = shared as usize;
+            assert_eq!(
+                orphaned.blocks[last_shared].hash,
+                chain.blocks[last_shared].hash
+            );
+            assert_ne!(
+                orphaned.blocks[last_shared + 1].hash,
+                chain.blocks[last_shared + 1].hash
+            );
+            let mut numbers = Numbers(900 + seed);
+
+            let full = new_wallet(&owner, look_ahead).await;
+            watch(&full, &watched).await;
+            scan_to_tip(&full, &chain).await;
+
+            let database = test_wallet_db().await;
+            let mut wallet = open_wallet(&owner, look_ahead, 0, &database).await;
+            let premine =
+                SyncState::check_premine_for_tests(Network::Main, &wallet.all_known_keys());
+            wallet.add_expected_utxo(premine).await.unwrap();
+            watch(&wallet, &watched).await;
+
+            // Scans part of the shared blocks, with a payment on record for
+            // some of the coins the next block spends.
+            let mut sent = vec![];
+            for height in 0..shared / 2 + numbers.below(shared / 2) {
+                let block = &orphaned.blocks[height as usize];
+                let inputs = &block.kernel.body.transaction_kernel().inputs;
+                let spent = inputs.iter().map(|input| input.absolute_indices);
+                let spent: HashSet<_> = spent.collect();
+                for utxo in wallet.get_utxos().await.unwrap() {
+                    let coin = utxo.recovery_data;
+                    if spent.contains(&coin.abs_i()) && numbers.chance(60) {
+                        let txid = format!("payment {}", sent.len());
+                        record_send(&wallet, &orphaned, &txid, &coin).await;
+                        sent.push((coin, txid));
+                    }
+                }
+                wallet.update_new_tip(block).await.unwrap();
+            }
+
+            let mut node = &orphaned;
+            let mut restore = None;
+            let (mut restarts, mut rescans) = (0, 0);
+            for round in 0..12 {
+                if round == 6 {
+                    // The node moves to the other branch, with the wallet on
+                    // a block of the first. A restore asked for that high is
+                    // above the handover height and ends at its first step.
+                    // The scan then rolls back to the last block they share.
+                    while wallet.get_tip().await.unwrap().unwrap().0 <= shared {
+                        assert!(turn(&wallet, node, &mut restore).await);
+                    }
+                    if wallet.restore_pending().await.unwrap() {
+                        turn(&wallet, node, &mut restore).await;
+                    }
+                    assert!(!wallet.restore_pending().await.unwrap());
+                    roll_back(&wallet, &chain, shared, RollBack::Fork).await;
+                    restore = None;
+                    node = &chain;
+                }
+
+                let (tip, _) = wallet.get_tip().await.unwrap().unwrap();
+                if numbers.chance(60) {
+                    let from = numbers.below(tip + 1);
+                    let digest = node.blocks[from as usize].hash;
+                    let fast = numbers.chance(50);
+                    wallet.rescan_from(from, digest, fast).await.unwrap();
+                    restore = None;
+                    rescans += u64::from(from < tip);
+                }
+                for _ in 0..numbers.below(25) {
+                    if numbers.chance(12) {
+                        // Nothing is kept but the database.
+                        wallet.pool.close().await;
+                        wallet = open_wallet(&owner, look_ahead, 0, &database).await;
+                        restore = None;
+                        restarts += 1;
+                    }
+                    turn(&wallet, node, &mut restore).await;
+                }
+            }
+            assert!(restarts > 2, "history {seed} must restart");
+            assert!(rescans > 2, "history {seed} must roll back");
+
+            let mut turns = 0;
+            while turn(&wallet, &chain, &mut restore).await {
+                turns += 1;
+                assert!(turns < 1_000, "history {seed}: the scan must end");
+            }
+
+            // A key index that an orphaned block raised stays raised.
+            let scanned_once = snapshot(&full).await;
+            let mut scanned = snapshot(&wallet).await;
+            let indices = scanned.key_indices.iter().zip(&scanned_once.key_indices);
+            for ((in_memory, stored), (once, _)) in indices {
+                assert_eq!(in_memory, stored, "history {seed}");
+                assert!(stored >= once, "history {seed}");
+            }
+            scanned.key_indices.clone_from(&scanned_once.key_indices);
+            assert_eq!(scanned_once, scanned, "history {seed}");
             let verdict = SpentCheck::default().at_tip(&wallet, &chain).await.unwrap();
             assert_eq!(SpentVerdict::Clean, verdict, "history {seed}");
             for (coin, txid) in &sent {
@@ -1683,7 +1827,7 @@ mod tests {
     async fn goes_on_after_a_restart() {
         let owner = entropy(31);
         let watched = entropy(35).nth_viewing_address_key(0);
-        let chain = random_history(77, &owner, &watched, 3, 90, 6);
+        let chain = random_history(77, &owner, &watched, 3, 90, 6, None);
 
         let full = new_wallet(&owner, 3).await;
         watch(&full, &watched).await;
@@ -2034,30 +2178,44 @@ mod tests {
 
     /// Records a payment that spends `coin`, as a send leaves it.
     async fn record_send(wallet: &WalletState, chain: &Chain, txid: &str, coin: &UtxoRecoveryData) {
-        let key = wallet.find_spending_key_for_utxo(&coin.utxo).unwrap();
-        let input = UnlockedUtxo::unlock(
-            coin.utxo.clone(),
-            key.lock_script_and_witness(),
-            MsMembershipProof {
-                sender_randomness: coin.sender_randomness,
-                receiver_preimage: coin.receiver_preimage,
-                auth_path_aocl: MmrMembershipProof::new(vec![]),
-                aocl_leaf_index: coin.aocl_index,
-                target_chunks: ChunkDictionary::empty(),
-            },
-        );
+        record_send_of(wallet, chain, txid, &[coin]).await;
+    }
+
+    /// Records a payment that spends `coins`, as a send leaves it.
+    async fn record_send_of(
+        wallet: &WalletState,
+        chain: &Chain,
+        txid: &str,
+        coins: &[&UtxoRecoveryData],
+    ) {
+        let mut inputs = vec![];
+        let mut ids = vec![];
+        for coin in coins {
+            let key = wallet.find_spending_key_for_utxo(&coin.utxo).unwrap();
+            inputs.push(UnlockedUtxo::unlock(
+                coin.utxo.clone(),
+                key.lock_script_and_witness(),
+                MsMembershipProof {
+                    sender_randomness: coin.sender_randomness,
+                    receiver_preimage: coin.receiver_preimage,
+                    auth_path_aocl: MmrMembershipProof::new(vec![]),
+                    aocl_leaf_index: coin.aocl_index,
+                    target_chunks: ChunkDictionary::empty(),
+                },
+            ));
+            ids.push(held(wallet, coin).await.id);
+        }
         let details = TransactionDetails::new_without_coinbase(
-            vec![input],
+            inputs,
             TxOutputList::default(),
             NativeCurrencyAmount::coins(0),
             Timestamp::now(),
             chain.mutator_set.clone(),
             Network::Main,
         );
-        let id = held(wallet, coin).await.id;
         wallet
             .updater
-            .add_transaction(txid.to_string(), details, vec![id])
+            .add_transaction(txid.to_string(), details, ids)
             .await
             .unwrap();
     }
@@ -2154,6 +2312,71 @@ mod tests {
             assert!(held(&wallet, &other).await.spent_in_block.is_some());
             assert!(wallet.get_pending_transactions().await.unwrap().is_empty());
             assert_eq!(0, parked_inputs(&wallet).await);
+        }
+    }
+
+    /// A payment that spends a coin below the start of a rescan and one above
+    /// it keeps both, awaiting confirmation and confirmed, also where a
+    /// second rescan starts before the first has ended.
+    #[tokio::test]
+    async fn a_rescan_between_the_coins_of_a_payment_keeps_both() {
+        let owner = entropy(127);
+        let mut chain = Chain::new();
+        chain.add_empty(2);
+        let payment = chain.payment(&owner.nth_spending_key(KeyType::Generation, 0));
+        let below = chain.add_block(&[payment], &[]).remove(0);
+        chain.add_empty(2);
+        let payment = chain.payment(&owner.nth_spending_key(KeyType::Generation, 1));
+        let above = chain.add_block(&[payment], &[]).remove(0);
+        chain.add_empty(2);
+
+        let wallet = new_wallet(&owner, 25).await;
+        scan_to_tip(&wallet, &chain).await;
+        record_send_of(&wallet, &chain, "payment", &[&below, &above]).await;
+        let awaiting = vec!["payment".to_string()];
+        let sent = Some("payment".to_string());
+
+        // Block 5 lies between the two coins.
+        roll_back(&wallet, &chain, 5, RollBack::Rescan).await;
+        assert_eq!(
+            vec![held(&wallet, &below).await.id],
+            held_back(&wallet).await
+        );
+        assert_eq!(1, parked_inputs(&wallet).await);
+        for from in [5, 0, 5] {
+            rescan(&wallet, &chain, from).await;
+
+            assert_eq!(awaiting, wallet.get_pending_transactions().await.unwrap());
+            let mut ids = vec![];
+            for coin in [&below, &above] {
+                ids.push(held(&wallet, coin).await.id);
+            }
+            ids.sort_unstable();
+            let mut kept = held_back(&wallet).await;
+            kept.sort_unstable();
+            assert_eq!(ids, kept, "from block {from}");
+            assert_eq!(0, parked_inputs(&wallet).await, "from block {from}");
+        }
+
+        let change = chain.payment(&owner.nth_spending_key(KeyType::Symmetric, 1));
+        chain.add_block(&[change], &[below.abs_i(), above.abs_i()]);
+        chain.add_empty(3);
+        scan_to_tip(&wallet, &chain).await;
+        let full = snapshot(&wallet).await;
+        for from in [5, 0, 5] {
+            // A rollback with no block scanned after it, then the rescan.
+            roll_back(&wallet, &chain, 7, RollBack::Rescan).await;
+            rescan(&wallet, &chain, from).await;
+
+            assert!(wallet.get_pending_transactions().await.unwrap().is_empty());
+            assert!(held_back(&wallet).await.is_empty());
+            for coin in [&below, &above] {
+                let record = held(&wallet, coin).await;
+                assert_eq!(sent, record.spent_txid, "from block {from}");
+                assert!(record.spent_in_block.is_some(), "from block {from}");
+            }
+            assert_eq!(0, parked_inputs(&wallet).await, "from block {from}");
+            assert_eq!(full, snapshot(&wallet).await, "from block {from}");
         }
     }
 
@@ -2682,6 +2905,106 @@ mod tests {
         chain.blocks.truncate(3);
         let verdict = SpentCheck::default().at_tip(&wallet, &chain).await;
         assert_eq!(SpentVerdict::Waiting, verdict.unwrap());
+    }
+
+    /// The index calls and a restore against a real node, with the chain's
+    /// public data and a wallet that holds nothing. Run by hand:
+    /// `FAST_RESTORE_NODE=<url> cargo test --lib -- --ignored against_a_node`
+    #[tokio::test]
+    #[ignore = "needs a node with the coin index"]
+    async fn the_index_calls_hold_against_a_node() {
+        use crate::wallet::block_cache::BlockCacheImpl;
+
+        let Ok(node) = std::env::var("FAST_RESTORE_NODE") else {
+            panic!("FAST_RESTORE_NODE names no node");
+        };
+        rpc_client::node_rpc_client().set_rest_server(node);
+        let blocks = FakeArchivalState::new(BlockCacheImpl::new_memory(100), Network::Main, None);
+        let source = NodeSource { blocks: &blocks };
+
+        let tip = source.tip_height().await.unwrap();
+        let handover = tip - HANDOVER_MARGIN;
+        assert_eq!(None, restore_obstacle(&source, 1).await.unwrap());
+
+        // What the chain itself shows of recent blocks is found by the index.
+        let (mut flags_seen, mut spends_seen, mut longest) = (0, 0, 0);
+        for height in (handover - 40..=handover).rev() {
+            let block = source.block(height).await.unwrap().unwrap();
+            assert_eq!(height, u64::from(block.kernel.header.height));
+            let kernel = block.kernel.body.transaction_kernel();
+
+            let records = block.all_addition_records();
+            for record in &records[..records.len().min(INDEX_BATCH)] {
+                let named = source.heights_by_addition_records(&[*record]).await;
+                let named = named.unwrap();
+                assert!(named.contains(&height), "a record of block {height}");
+                longest = longest.max(named.len());
+            }
+
+            let spends = kernel.inputs.iter().map(|input| input.absolute_indices);
+            let spends = spends.take(INDEX_BATCH).collect_vec();
+            if !spends.is_empty() {
+                let named = source.heights_by_index_sets(&spends).await.unwrap();
+                assert_eq!(vec![height], named, "spends of block {height}");
+                let spent = source.are_spent(&spends).await.unwrap();
+                assert_eq!(vec![true; spends.len()], spent);
+                spends_seen += spends.len();
+            }
+
+            let flags = kernel.announcements.iter();
+            let flags = flags.filter_map(|a| AnnouncementFlag::try_from(a).ok());
+            for flag in flags.take(2) {
+                let named = source.heights_by_flags(&[flag]).await.unwrap();
+                assert!(named.contains(&height), "a flag of block {height}");
+                longest = longest.max(named.len());
+                flags_seen += 1;
+            }
+            if flags_seen >= 6 && spends_seen >= 6 {
+                break;
+            }
+        }
+        assert!(flags_seen > 0 && spends_seen > 0);
+        eprintln!(
+            "tip {tip}: {flags_seen} flags and {spends_seen} spends found, \
+             the longest list names {longest} blocks"
+        );
+
+        // A coin that does not exist is neither spent nor named.
+        let nowhere = UtxoRecoveryData {
+            utxo: Utxo::new_native_currency(Digest::default(), NativeCurrencyAmount::coins(1)),
+            sender_randomness: Tip5::hash(&tip),
+            receiver_preimage: Tip5::hash(&(tip + 1)),
+            aocl_index: 7,
+        };
+        let nowhere = [nowhere.abs_i()];
+        assert_eq!(vec![false], source.are_spent(&nowhere).await.unwrap());
+        let named = source.heights_by_index_sets(&nowhere).await.unwrap();
+        assert!(named.is_empty());
+
+        // A wallet with nothing on chain restores to the handover height and
+        // passes the spent check.
+        let now = std::time::SystemTime::now();
+        let nanos = now
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let wallet = new_wallet(&entropy(nanos as u64 >> 8), 25).await;
+        ask_fast(&wallet).await;
+        let Seeded::Ready(mut running) = FastRestore::seed(&wallet, &source).await.unwrap() else {
+            panic!("the restore must start");
+        };
+        assert_eq!(2, running.progress().total);
+        assert_eq!(
+            Step::Scanned(0),
+            running.step(&wallet, &source).await.unwrap()
+        );
+        let ended = running.step(&wallet, &source).await.unwrap();
+        assert_eq!(Step::Ended(Ending::HandedOver), ended);
+        let (scanned_to, _) = wallet.get_tip().await.unwrap().unwrap();
+        assert!(scanned_to >= handover);
+        let verdict = SpentCheck::default().at_tip(&wallet, &source).await;
+        assert_eq!(SpentVerdict::Clean, verdict.unwrap());
+        eprintln!("an empty wallet restored to block {scanned_to}");
     }
 
     #[test]
