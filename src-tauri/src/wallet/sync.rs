@@ -24,6 +24,7 @@ use tracing::*;
 
 use super::fake_archival_state::FakeArchivalState;
 use super::fake_archival_state::SnapshotReader;
+use super::fast_restore::restore_obstacle;
 use super::fast_restore::Ending;
 use super::fast_restore::Fallback;
 use super::fast_restore::FastRestore;
@@ -201,6 +202,16 @@ impl SyncState {
     async fn rescan(&self, from: u64, fast: bool) -> Result<(), RescanError> {
         // The first block is the same on every chain and stays.
         let height = from.saturating_sub(1);
+        // Asked before anything is rolled back: the restore would find out
+        // only after it, and end as a full scan nobody chose.
+        if fast {
+            let source = NodeSource {
+                blocks: &self.fake_archival_state,
+            };
+            if let Some(fallback) = restore_obstacle(&source, height + 1).await? {
+                return Err(RescanError::NoFast(fallback));
+            }
+        }
         let block = self
             .fake_archival_state
             .get_block_by_height(height)
@@ -215,6 +226,8 @@ impl SyncState {
         *self.spent_check.lock().await = SpentCheck::default();
         self.report_restore(None);
         self.withdraw_notice();
+        // The window shows the scan as under way from here, not as synced.
+        self.update(height);
         // The rescan has begun by now. A block left in the cache is one the
         // wallet has scanned, and is checked again like any other.
         if let Err(e) = self.fake_archival_state.reset_to_height(height).await {

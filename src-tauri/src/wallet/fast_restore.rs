@@ -185,6 +185,9 @@ pub(crate) enum RescanError {
     /// The start block is above `scanned_to`, the last block scanned.
     #[error("the start block is not scanned yet")]
     NotScanned { scanned_to: Option<u64> },
+    /// The node cannot serve the fast scan that was asked for.
+    #[error("the node cannot serve a fast scan")]
+    NoFast(Fallback),
     #[error(transparent)]
     Failed(#[from] anyhow::Error),
 }
@@ -310,6 +313,30 @@ async fn index_holds<S: RestoreSource>(source: &S, height: u64) -> Result<bool, 
     Ok(heights.contains(&height))
 }
 
+/// What keeps the index from serving a restore that hands over at
+/// `handover`, if anything.
+async fn index_gap<S: RestoreSource>(source: &S, handover: u64) -> Result<Option<Fallback>> {
+    match index_holds(source, handover).await {
+        Ok(true) => Ok(None),
+        Ok(false) => Ok(Some(Fallback::Behind)),
+        Err(Unanswered::Fallback(fallback)) => Ok(Some(fallback)),
+        Err(Unanswered::Failed(e)) => Err(e),
+    }
+}
+
+/// What keeps the node from serving a restore of the blocks from `first` on,
+/// if anything. Nothing does where a restore has no block left to skip.
+pub(crate) async fn restore_obstacle<S: RestoreSource>(
+    source: &S,
+    first: u64,
+) -> Result<Option<Fallback>> {
+    let handover = source.tip_height().await?.saturating_sub(HANDOVER_MARGIN);
+    if first > handover {
+        return Ok(None);
+    }
+    index_gap(source, handover).await
+}
+
 /// A restore under way. Kept in memory only: after an error or a restart a new
 /// one is seeded from the stored tip.
 pub(crate) struct FastRestore {
@@ -351,11 +378,8 @@ impl FastRestore {
             tip,
             scanned: 0,
         };
-        match index_holds(source, handover).await {
-            Ok(true) => {}
-            Ok(false) => return restore.give_way(wallet, Fallback::Behind).await,
-            Err(Unanswered::Fallback(fallback)) => return restore.give_way(wallet, fallback).await,
-            Err(Unanswered::Failed(e)) => return Err(e),
+        if let Some(fallback) = index_gap(source, handover).await? {
+            return restore.give_way(wallet, fallback).await;
         }
         let coins = wallet.held_coins(None).await?;
         let expected = wallet
@@ -2364,6 +2388,30 @@ mod tests {
         assert_eq!(Ending::HandedOver, restore(&fast, &chain).await);
         scan_to_tip(&fast, &chain).await;
         assert_eq!(snapshot(&full).await, snapshot(&fast).await);
+    }
+
+    /// A rescan asks this before it rolls anything back. Asked only by the
+    /// restore itself, a node that cannot serve one would turn a fast rescan
+    /// into a full one after the rollback.
+    #[tokio::test]
+    async fn a_node_that_cannot_serve_a_restore_is_known_up_front() {
+        let mut chain = Chain::new();
+        chain.add_empty(30);
+        let handover = chain.height() - HANDOVER_MARGIN;
+        assert_eq!(None, restore_obstacle(&chain, 1).await.unwrap());
+
+        chain.filled_to = Some(handover - 1);
+        let behind = Some(Fallback::Behind);
+        assert_eq!(behind, restore_obstacle(&chain, 1).await.unwrap());
+        assert_eq!(behind, restore_obstacle(&chain, handover).await.unwrap());
+        // Above the handover height every block is scanned, and the index
+        // is not asked.
+        assert_eq!(None, restore_obstacle(&chain, handover + 1).await.unwrap());
+
+        chain.indexed = false;
+        let no_index = Some(Fallback::NoIndex);
+        assert_eq!(no_index, restore_obstacle(&chain, 1).await.unwrap());
+        assert_eq!(None, restore_obstacle(&chain, handover + 1).await.unwrap());
     }
 
     /// A rollback under a running restore stops it: its next block would

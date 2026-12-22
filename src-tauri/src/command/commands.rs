@@ -17,6 +17,7 @@ use crate::rpc_client;
 use crate::wallet::block_cache::BlockCacheFile;
 use crate::wallet::block_cache::PersistBlockCache;
 use crate::wallet::fake_archival_state::generate_snapshot;
+use crate::wallet::fast_restore::Fallback;
 use crate::wallet::fast_restore::RescanError;
 use crate::wallet::sync::SyncState;
 use crate::wallet::wallet_file;
@@ -525,6 +526,15 @@ fn rescan_error_text(error: RescanError) -> String {
         RescanError::NotScanned { scanned_to: None } => {
             "This account has not scanned a block yet. Try again in a moment.".to_string()
         }
+        RescanError::NoFast(Fallback::NoIndex) => {
+            "This node keeps no coin index, so Fast is not available. Use Full instead.".to_string()
+        }
+        RescanError::NoFast(Fallback::Behind) => {
+            "This node's coin index is not up to date yet, so Fast is not available. Use Full, or try again later.".to_string()
+        }
+        RescanError::NoFast(Fallback::Capped) => {
+            "Fast is not available for this account on this node. Use Full instead.".to_string()
+        }
         RescanError::Failed(e) => format!("{e:#?}"),
     }
 }
@@ -607,6 +617,10 @@ mod tests {
         assert!(rescan_error_text(fresh).contains("not scanned a block yet"));
         assert!(rescan_error_text(RescanError::Sending).contains("payment is being sent"));
         assert!(rescan_error_text(RescanError::Busy).contains("waiting for the node"));
+        let no_index = RescanError::NoFast(Fallback::NoIndex);
+        assert!(rescan_error_text(no_index).contains("keeps no coin index"));
+        let behind = RescanError::NoFast(Fallback::Behind);
+        assert!(rescan_error_text(behind).contains("not up to date yet"));
     }
 
     #[test]
