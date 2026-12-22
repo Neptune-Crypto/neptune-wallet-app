@@ -171,6 +171,18 @@ pub(crate) struct RestoreMarker {
     pub(crate) skipped: bool,
 }
 
+/// Why a rescan did not start.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum RescanError {
+    #[error("a payment is being sent")]
+    Sending,
+    /// The start block is above `scanned_to`, the last block scanned.
+    #[error("the start block is not scanned yet")]
+    NotScanned { scanned_to: Option<u64> },
+    #[error(transparent)]
+    Failed(#[from] anyhow::Error),
+}
+
 /// Why a restore gave way to the normal scan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Fallback {
@@ -652,6 +664,44 @@ impl WalletState {
     /// Records that the spent check found nothing missing.
     pub(crate) async fn finish_spent_check(&self) -> Result<()> {
         self.set_restore_marker(&self.pool, None).await
+    }
+
+    /// Rolls the wallet back to the block at `height` and sets how the scan
+    /// goes on from there: through the index if `fast`, else block by block.
+    /// Both happen or neither.
+    pub(crate) async fn rescan_from(
+        &self,
+        height: u64,
+        digest: Digest,
+        fast: bool,
+    ) -> Result<(), RescanError> {
+        // A send keeps the records of the coins it spends while it proves,
+        // and one begun meanwhile waits here.
+        let Ok(_send_guard) = self.send_lock.try_lock() else {
+            return Err(RescanError::Sending);
+        };
+        let _spend_guard = self.spend_lock.lock().await;
+
+        // A rollback sets the tip, and above the last block scanned it would
+        // leave the blocks between unscanned.
+        let scanned_to = self.get_tip().await?.map(|(tip, _)| tip);
+        let scanned = match scanned_to {
+            Some(tip) => height <= tip,
+            None => height < self.scan_config.start_height,
+        };
+        if !scanned {
+            return Err(RescanError::NotScanned { scanned_to });
+        }
+
+        let rolled_back = async {
+            let mut tx = self.pool.begin().await?;
+            self.roll_back(&mut tx, height, digest, RollBack::Rescan)
+                .await?;
+            self.request_restore(&mut tx, fast).await?;
+            tx.commit().await?;
+            anyhow::Ok(())
+        };
+        Ok(rolled_back.await?)
     }
 
     /// Rolls back to the block of a coin whose spend was not reported, for
@@ -1505,13 +1555,10 @@ mod tests {
         // As a Rescan from block 20 with the fast choice leaves the wallet.
         let wallet = new_wallet(&owner, 25).await;
         scan_to_tip(&wallet, &chain).await;
-        let mut tx = wallet.pool.begin().await.unwrap();
         wallet
-            .roll_back(&mut tx, 20, chain.blocks[20].hash, RollBack::Rescan)
+            .rescan_from(20, chain.blocks[20].hash, true)
             .await
             .unwrap();
-        wallet.request_restore(&mut tx, true).await.unwrap();
-        tx.commit().await.unwrap();
         assert!(wallet.restore_pending().await.unwrap());
         let kept = wallet.get_utxos().await.unwrap();
         assert_eq!(2, kept.len());
@@ -1835,7 +1882,8 @@ mod tests {
 
     /// Rolls back to `height` and scans to the tip again, as a Rescan does.
     async fn rescan(wallet: &WalletState, chain: &Chain, height: u64) {
-        roll_back(wallet, chain, height, RollBack::Rescan).await;
+        let digest = chain.blocks[height as usize].hash;
+        wallet.rescan_from(height, digest, false).await.unwrap();
         scan_to_tip(wallet, chain).await;
     }
 
@@ -2047,14 +2095,8 @@ mod tests {
         }
         tx.commit().await.unwrap();
 
-        let mut tx = wallet.pool.begin().await.unwrap();
         let digest = chain.blocks[3].hash;
-        wallet
-            .roll_back(&mut tx, 3, digest, RollBack::Rescan)
-            .await
-            .unwrap();
-        wallet.request_restore(&mut tx, true).await.unwrap();
-        tx.commit().await.unwrap();
+        wallet.rescan_from(3, digest, true).await.unwrap();
 
         assert!(wallet.restore_pending().await.unwrap());
         assert_eq!(1, wallet.get_utxos().await.unwrap().len());
@@ -2191,6 +2233,115 @@ mod tests {
         assert_eq!(Ending::HandedOver, restore(&fast, &chain).await);
         scan_to_tip(&fast, &chain).await;
         assert_eq!(snapshot(&full).await, snapshot(&fast).await);
+    }
+
+    /// A rollback that lands while the scan has a block in hand stops that
+    /// block: on top of the rolled back wallet it would leave the blocks
+    /// between unscanned.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_rollback_under_the_normal_scan_stops_its_block() {
+        let owner = entropy(131);
+        let (chain, _) = chain_with_a_coin(&owner);
+        let last = chain.height() as usize;
+        let full = new_wallet(&owner, 25).await;
+        scan_to_tip(&full, &chain).await;
+
+        let wallet = new_wallet(&owner, 25).await;
+        for block in &chain.blocks[..last] {
+            wallet.update_new_tip(block).await.unwrap();
+        }
+
+        // Not committed yet when the scan reads the tip.
+        let mut tx = wallet.pool.begin().await.unwrap();
+        let start = chain.blocks[0].hash;
+        wallet
+            .roll_back(&mut tx, 0, start, RollBack::Rescan)
+            .await
+            .unwrap();
+        let scan = wallet.update_new_tip(&chain.blocks[last]);
+        let commit = async {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            tx.commit().await.unwrap();
+        };
+        let (scanned, ()) = tokio::join!(scan, commit);
+
+        assert!(scanned.is_err());
+        assert_eq!(Some((0, start)), wallet.get_tip().await.unwrap());
+        scan_to_tip(&wallet, &chain).await;
+        assert_eq!(snapshot(&full).await, snapshot(&wallet).await);
+    }
+
+    /// A block is scanned only on top of the tip its caller decided on.
+    #[tokio::test]
+    async fn a_block_is_not_scanned_on_a_tip_that_moved() {
+        let owner = entropy(132);
+        let (chain, _) = chain_with_a_coin(&owner);
+        let last = chain.height() as usize;
+        let wallet = new_wallet(&owner, 25).await;
+        for block in &chain.blocks[..last] {
+            wallet.update_new_tip(block).await.unwrap();
+        }
+        let seen = wallet.get_tip().await.unwrap();
+        roll_back(&wallet, &chain, 2, RollBack::Rescan).await;
+        let rolled_back = wallet.get_tip().await.unwrap();
+
+        let mut tx = wallet.pool.begin().await.unwrap();
+        let scanned = wallet.scan_block(&mut tx, &chain.blocks[last], seen).await;
+        drop(tx);
+
+        assert!(scanned.is_err());
+        assert_eq!(rolled_back, wallet.get_tip().await.unwrap());
+    }
+
+    /// A rescan is refused where it would lose something: from a block the
+    /// scan has not reached, and while a payment is being sent.
+    #[tokio::test]
+    async fn a_rescan_is_refused_where_it_would_lose_something() {
+        let owner = entropy(133);
+        let (chain, _) = chain_with_a_coin(&owner);
+        let digest = |height: u64| chain.blocks[height as usize].hash;
+
+        // Nothing scanned yet, and the scan is to start at block 4.
+        let fresh = open_wallet(&owner, 25, 4, &test_wallet_db().await).await;
+        let refused = fresh.rescan_from(4, digest(4), false).await;
+        assert!(matches!(
+            refused,
+            Err(RescanError::NotScanned { scanned_to: None })
+        ));
+        assert_eq!(4, fresh.start_height().await.unwrap());
+        fresh.rescan_from(2, digest(2), false).await.unwrap();
+        assert_eq!(3, fresh.start_height().await.unwrap());
+
+        let wallet = new_wallet(&owner, 25).await;
+        for block in &chain.blocks[..=3] {
+            wallet.update_new_tip(block).await.unwrap();
+        }
+        let before = snapshot(&wallet).await;
+        let tip = wallet.get_tip().await.unwrap();
+
+        let refused = wallet.rescan_from(4, digest(4), true).await;
+        assert!(matches!(
+            refused,
+            Err(RescanError::NotScanned {
+                scanned_to: Some(3)
+            })
+        ));
+        {
+            let _sending = wallet.send_lock.lock().await;
+            let refused = wallet.rescan_from(0, digest(0), true).await;
+            assert!(matches!(refused, Err(RescanError::Sending)));
+        }
+        assert_eq!(before, snapshot(&wallet).await);
+        assert_eq!(tip, wallet.get_tip().await.unwrap());
+        assert_eq!(None, wallet.restore_marker().await.unwrap());
+
+        // The last block scanned is the highest start block.
+        wallet.rescan_from(3, digest(3), true).await.unwrap();
+        assert_eq!(tip, wallet.get_tip().await.unwrap());
+        assert!(wallet.restore_pending().await.unwrap());
+        wallet.rescan_from(0, digest(0), false).await.unwrap();
+        assert_eq!(1, wallet.start_height().await.unwrap());
+        assert!(!wallet.restore_pending().await.unwrap());
     }
 
     #[test]

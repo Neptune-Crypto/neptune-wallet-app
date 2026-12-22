@@ -17,6 +17,7 @@ use crate::rpc_client;
 use crate::wallet::block_cache::BlockCacheFile;
 use crate::wallet::block_cache::PersistBlockCache;
 use crate::wallet::fake_archival_state::generate_snapshot;
+use crate::wallet::fast_restore::RescanError;
 use crate::wallet::sync::SyncState;
 use crate::wallet::wallet_file;
 
@@ -505,8 +506,23 @@ pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
     state
         .reset_to_height(height, fast)
         .await
-        .into_tauri_result()?;
-    Ok(())
+        .map_err(rescan_error_text)
+}
+
+fn rescan_error_text(error: RescanError) -> String {
+    match error {
+        RescanError::Sending => "A payment is being sent. Rescan when it is done.".to_string(),
+        RescanError::NotScanned {
+            scanned_to: Some(tip),
+        } => format!(
+            "This account is scanned up to block {} so far. Use a start block at or below it.",
+            block_number(tip)
+        ),
+        RescanError::NotScanned { scanned_to: None } => {
+            "This account has not scanned a block yet. Try again in a moment.".to_string()
+        }
+        RescanError::Failed(e) => format!("{e:#?}"),
+    }
 }
 
 #[cfg_attr(feature = "gui", tauri::command)]
@@ -576,6 +592,17 @@ mod tests {
     use neptune_wallet::wallet_entropy::WalletEntropy;
 
     use super::*;
+
+    #[test]
+    fn a_refused_rescan_says_why() {
+        let above = RescanError::NotScanned {
+            scanned_to: Some(20_500),
+        };
+        assert!(rescan_error_text(above).contains("up to block 20,500"));
+        let fresh = RescanError::NotScanned { scanned_to: None };
+        assert!(rescan_error_text(fresh).contains("not scanned a block yet"));
+        assert!(rescan_error_text(RescanError::Sending).contains("payment is being sent"));
+    }
 
     #[test]
     fn block_numbers_are_grouped_by_thousands() {

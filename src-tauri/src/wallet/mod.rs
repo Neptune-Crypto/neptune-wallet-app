@@ -361,8 +361,11 @@ impl WalletState {
         let _spend_guard = self.spend_lock.lock().await;
 
         debug!("check fork");
-        if let Some((luca_height, luca_digest)) =
-            self.find_rollback_luca(block).await.context("check fork")?
+        let tip = self.get_tip().await.context("get tip")?;
+        if let Some((luca_height, luca_digest)) = self
+            .find_rollback_luca(block, tip)
+            .await
+            .context("check fork")?
         {
             info!(
                 "Fork detected! Reorganizing: reorganize_to_height: {luca_height} {luca_digest:x}"
@@ -374,7 +377,7 @@ impl WalletState {
             return Ok(Some(luca_height));
         }
 
-        self.scan_block(&mut tx, block, None).await?;
+        self.scan_block(&mut tx, block, tip).await?;
 
         tx.commit().await?;
 
@@ -401,7 +404,7 @@ impl WalletState {
 
         let _spend_guard = self.spend_lock.lock().await;
 
-        self.scan_block(&mut tx, block, Some(after)).await?;
+        self.scan_block(&mut tx, block, after).await?;
 
         tx.commit().await?;
 
@@ -409,13 +412,13 @@ impl WalletState {
     }
 
     /// Records the coins this wallet receives and spends in `block`, and makes
-    /// the block the stored tip. With `after` given, only if that is the
-    /// stored tip.
+    /// the block the stored tip. Fails if the stored tip is no longer `after`,
+    /// the one the caller decided on.
     async fn scan_block(
         &self,
         tx: &mut SqliteConnection,
         block: &WalletBlock,
-        after: Option<Option<(u64, Digest)>>,
+        after: Option<(u64, Digest)>,
     ) -> Result<()> {
         let height: u64 = block.kernel.header.height.into();
 
@@ -534,15 +537,12 @@ impl WalletState {
         debug!("scan watch-only addresses");
         self.scan_watch_only(&mut *tx, block).await?;
 
-        if let Some(after) = after {
-            // Read last: from here to the commit no rollback can land. One
-            // that landed earlier would leave the blocks below this one
-            // unscanned.
-            ensure!(
-                Self::tip_on(&mut *tx).await? == after,
-                "the stored tip moved, block {height} is not applied"
-            );
-        }
+        // Read last: from here to the commit no rollback can land. One that
+        // landed earlier would leave the blocks below this one unscanned.
+        ensure!(
+            Self::tip_on(&mut *tx).await? == after,
+            "the stored tip moved, block {height} is not applied"
+        );
 
         debug!(
             "set tip {} {:x}",

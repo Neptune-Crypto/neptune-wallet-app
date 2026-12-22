@@ -28,6 +28,7 @@ use super::fast_restore::Ending;
 use super::fast_restore::Fallback;
 use super::fast_restore::FastRestore;
 use super::fast_restore::NodeSource;
+use super::fast_restore::RescanError;
 use super::fast_restore::RestoreProgress;
 use super::fast_restore::RestoreSource;
 use super::fast_restore::RestoreStage;
@@ -39,12 +40,10 @@ use super::WalletState;
 use crate::config::Config;
 use crate::wallet::block_cache::BlockCacheImpl;
 use crate::wallet::wallet_state_table::ExpectedUtxoData;
-use crate::wallet::wallet_state_table::RollBack;
 
 const SYNC_STOPPED: i8 = 0;
 const SYNC_SYNCING: i8 = 1;
 const SYNC_PAUSED: i8 = 2;
-const SYNC_WAIT_PAUSE: i8 = 3;
 
 pub(crate) const SYNC_BLOCK_BATCH_SIZE: u64 = 100;
 
@@ -62,6 +61,9 @@ pub(crate) struct SyncState {
     /// Used to notify the sync task to wake up and check for new blocks.
     waker: Notify,
     handler: Mutex<Option<JoinHandle<()>>>,
+    /// Held for each step of the scan and for the whole of a rescan, so that
+    /// neither meets the other half done.
+    scan_lock: Mutex<()>,
     /// The fast restore under way. Dropped on an error, and seeded again from
     /// the stored tip.
     restore: Mutex<Option<FastRestore>>,
@@ -153,6 +155,7 @@ impl SyncState {
             cancel: AtomicI8::new(0),
             waker: Notify::new(),
             handler: Mutex::new(None),
+            scan_lock: Mutex::new(()),
             restore: Mutex::new(None),
             restore_failures: AtomicU32::new(0),
             node_changed: AtomicBool::new(false),
@@ -174,45 +177,34 @@ impl SyncState {
 
     /// Rolls the wallet back to `height` and scans again from there: through
     /// the node's coin index if `fast`, else block by block.
-    pub(crate) async fn reset_to_height(&self, height: u64, fast: bool) -> Result<()> {
-        if self.syncing.load(Ordering::Relaxed) != SYNC_PAUSED {
-            self.syncing.store(SYNC_WAIT_PAUSE, Ordering::Relaxed);
-            loop {
-                if self.syncing.load(Ordering::Relaxed) == SYNC_PAUSED {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-        }
-
-        let task = async {
-            let mut tx = self.wallet.pool.begin().await?;
-            let block = self
-                .fake_archival_state
-                .get_block_by_height(height)
-                .await
-                .context("failed to get block by height")?
-                .context("block not found")?;
-            self.wallet
-                .roll_back(&mut tx, height, block.hash, RollBack::Rescan)
-                .await?;
-            self.wallet.request_restore(&mut tx, fast).await?;
-            tx.commit().await?;
-            self.height.store(height + 1, Ordering::Relaxed);
-            *self.restore.lock().await = None;
-            self.restore_failures.store(0, Ordering::Relaxed);
-            *self.spent_check.lock().await = SpentCheck::default();
-            self.report_restore(None);
-            self.withdraw_notice();
-            self.fake_archival_state.reset_to_height(height).await?;
-            Ok::<(), anyhow::Error>(())
+    pub(crate) async fn reset_to_height(&self, height: u64, fast: bool) -> Result<(), RescanError> {
+        let result = {
+            let _scan_guard = self.scan_lock.lock().await;
+            self.rescan(height, fast).await
         };
-
-        let result = task.await;
-        self.syncing.store(SYNC_SYNCING, Ordering::Relaxed);
         self.waker.notify_one();
 
         result
+    }
+
+    async fn rescan(&self, height: u64, fast: bool) -> Result<(), RescanError> {
+        let block = self
+            .fake_archival_state
+            .get_block_by_height(height)
+            .await
+            .context("failed to get block by height")?
+            .context("block not found")?;
+        self.wallet.rescan_from(height, block.hash, fast).await?;
+
+        self.height.store(height + 1, Ordering::Relaxed);
+        *self.restore.lock().await = None;
+        self.restore_failures.store(0, Ordering::Relaxed);
+        *self.spent_check.lock().await = SpentCheck::default();
+        self.report_restore(None);
+        self.withdraw_notice();
+        self.fake_archival_state.reset_to_height(height).await?;
+
+        Ok(())
     }
 
     pub(crate) async fn sync(self: Arc<Self>) {
@@ -291,7 +283,11 @@ impl SyncState {
         self.syncing.store(1, Ordering::Relaxed);
 
         loop {
-            match self.sync_height().await {
+            let step = {
+                let _scan_guard = self.scan_lock.lock().await;
+                self.sync_height().await
+            };
+            match step {
                 Ok(duration) => {
                     if let Some(duration) = duration {
                         self.syncing.store(SYNC_PAUSED, Ordering::Relaxed);
@@ -475,11 +471,6 @@ impl SyncState {
     }
 
     async fn sync_height(&self) -> Result<Option<Duration>> {
-        if self.syncing.load(Ordering::Relaxed) != SYNC_SYNCING {
-            self.syncing.store(SYNC_PAUSED, Ordering::Relaxed);
-            return Ok(Some(Duration::from_secs(1)));
-        }
-
         if self.wallet.restore_pending().await? {
             return self.restore_step().await;
         }
