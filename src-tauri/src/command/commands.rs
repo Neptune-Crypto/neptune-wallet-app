@@ -503,6 +503,9 @@ pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
     )
     .await;
     let state = state.expect("State fetch of 'Arc<SyncState>' for reset_to_height must work.");
+    // Its own handle: a switch of account drops the managed one, and the
+    // rescan may still be waiting or running then.
+    let state: Arc<SyncState> = Arc::clone(&state);
     state
         .reset_to_height(height, fast)
         .await
@@ -512,6 +515,7 @@ pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
 fn rescan_error_text(error: RescanError) -> String {
     match error {
         RescanError::Sending => "A payment is being sent. Rescan when it is done.".to_string(),
+        RescanError::Busy => "The scan is waiting for the node. Try again in a moment.".to_string(),
         RescanError::NotScanned {
             scanned_to: Some(tip),
         } => format!(
@@ -602,6 +606,7 @@ mod tests {
         let fresh = RescanError::NotScanned { scanned_to: None };
         assert!(rescan_error_text(fresh).contains("not scanned a block yet"));
         assert!(rescan_error_text(RescanError::Sending).contains("payment is being sent"));
+        assert!(rescan_error_text(RescanError::Busy).contains("waiting for the node"));
     }
 
     #[test]

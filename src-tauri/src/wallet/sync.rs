@@ -51,6 +51,9 @@ pub(crate) const SYNC_BLOCK_BATCH_SIZE: u64 = 100;
 /// in between, gives way to the normal scan if the node still answers.
 const RESTORE_RETRIES: u32 = 5;
 
+/// How long a rescan waits for the scan step in hand.
+const RESCAN_WAIT: Duration = Duration::from_secs(30);
+
 pub(crate) struct SyncState {
     height: AtomicU64,
     updated_to_tip: AtomicI8,
@@ -175,19 +178,29 @@ impl SyncState {
         }
     }
 
-    /// Rolls the wallet back to `height` and scans again from there: through
-    /// the node's coin index if `fast`, else block by block.
-    pub(crate) async fn reset_to_height(&self, height: u64, fast: bool) -> Result<(), RescanError> {
-        let result = {
-            let _scan_guard = self.scan_lock.lock().await;
-            self.rescan(height, fast).await
+    /// Scans again from the block at `from`, with the wallet rolled back to
+    /// the block before it: through the node's coin index if `fast`, else
+    /// block by block.
+    pub(crate) async fn reset_to_height(&self, from: u64, fast: bool) -> Result<(), RescanError> {
+        // Said now, not after the wait below.
+        if self.wallet.is_sending() {
+            return Err(RescanError::Sending);
+        }
+        // A step that waits for the node has no end of its own, and a rescan
+        // left waiting would roll back long after it was asked for.
+        let Ok(scan_guard) = tokio::time::timeout(RESCAN_WAIT, self.scan_lock.lock()).await else {
+            return Err(RescanError::Busy);
         };
+        let result = self.rescan(from, fast).await;
+        drop(scan_guard);
         self.waker.notify_one();
 
         result
     }
 
-    async fn rescan(&self, height: u64, fast: bool) -> Result<(), RescanError> {
+    async fn rescan(&self, from: u64, fast: bool) -> Result<(), RescanError> {
+        // The first block is the same on every chain and stays.
+        let height = from.saturating_sub(1);
         let block = self
             .fake_archival_state
             .get_block_by_height(height)
@@ -202,7 +215,11 @@ impl SyncState {
         *self.spent_check.lock().await = SpentCheck::default();
         self.report_restore(None);
         self.withdraw_notice();
-        self.fake_archival_state.reset_to_height(height).await?;
+        // The rescan has begun by now. A block left in the cache is one the
+        // wallet has scanned, and is checked again like any other.
+        if let Err(e) = self.fake_archival_state.reset_to_height(height).await {
+            warn!("could not clear the block cache above block {height}: {e:#}");
+        }
 
         Ok(())
     }
@@ -392,9 +409,13 @@ impl SyncState {
             }
             Err(e) => {
                 *restore = None;
+                // A node that cannot be reached at all is waited for, and the
+                // wait does not count.
+                if source.tip_height().await.is_err() {
+                    return Err(e).context("fast restore error");
+                }
                 let failures = self.restore_failures.fetch_add(1, Ordering::Relaxed) + 1;
-                // A node that cannot be reached at all is waited for.
-                if failures < RESTORE_RETRIES || source.tip_height().await.is_err() {
+                if failures < RESTORE_RETRIES {
                     return Err(e).context("fast restore error");
                 }
 

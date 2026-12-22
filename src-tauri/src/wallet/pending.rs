@@ -417,7 +417,8 @@ impl TransactionUpdater {
         Ok(parked.is_some())
     }
 
-    /// Links a coin's new record to the payments parked as spending the coin.
+    /// Links a coin's record to the payments parked as spending the coin,
+    /// unless it is linked to them already.
     pub(crate) async fn link_found_coin(
         &self,
         tx: &mut SqliteConnection,
@@ -428,8 +429,10 @@ impl TransactionUpdater {
 
         sqlx::query(
             "INSERT INTO wallet_state_pending_ids (txid, utxo_id, finished) \
-             SELECT p.id, ?, p.finished FROM wallet_state_pending_inputs i \
-             JOIN wallet_state_pending p ON p.id = i.txid WHERE i.index_set = ? \
+             SELECT p.id, ?1, p.finished FROM wallet_state_pending_inputs i \
+             JOIN wallet_state_pending p ON p.id = i.txid WHERE i.index_set = ?2 \
+             AND NOT EXISTS (SELECT 1 FROM wallet_state_pending_ids l \
+             WHERE l.txid = p.id AND l.utxo_id = ?1) \
              ORDER BY p.rowid",
         )
         .bind(utxo_id)

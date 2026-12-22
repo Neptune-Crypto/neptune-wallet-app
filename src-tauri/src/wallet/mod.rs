@@ -476,6 +476,13 @@ impl WalletState {
             }
         }
 
+        // A coin from an imported randomness file can be on record before the
+        // scan reaches its block.
+        if !recovery_datas.is_empty() {
+            let held = self.index_sets_confirmed_at(&mut *tx, height).await?;
+            recovery_datas.retain(|coin| !held.contains(&coin.abs_i()));
+        }
+
         debug!("append utxos");
         let mut db_datas = vec![];
         for recovery_data in recovery_datas {

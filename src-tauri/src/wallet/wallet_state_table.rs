@@ -1,6 +1,9 @@
+use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 
+use anyhow::ensure;
 use anyhow::Result;
+use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
 use neptune_primitives::timestamp::Timestamp;
 use neptune_wallet::address::KeyType;
 use neptune_wallet::expected_utxo::ExpectedUtxo;
@@ -636,6 +639,27 @@ impl WalletState {
         rows.into_iter().map(UtxoDbData::from_row).collect()
     }
 
+    /// The index sets of the coins on record as confirmed in the block at
+    /// `height`, spent or not.
+    pub(crate) async fn index_sets_confirmed_at(
+        &self,
+        tx: &mut SqliteConnection,
+        height: u64,
+    ) -> Result<HashSet<AbsoluteIndexSet>> {
+        let rows =
+            sqlx::query("SELECT recovery_data FROM wallet_state_utxos WHERE confirm_height = ?")
+                .bind(i64::try_from(height)?)
+                .fetch_all(&mut *tx)
+                .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                let coin: UtxoRecoveryData = bincode::deserialize(&row.get::<Vec<u8>, _>(0))?;
+                Ok(coin.abs_i())
+            })
+            .collect()
+    }
+
     /// The height a scan must reach before a payment whose coins are all
     /// still parked counts as stranded.
     async fn parked_until(tx: &mut SqliteConnection) -> Result<Option<u64>> {
@@ -702,6 +726,15 @@ impl WalletState {
         cause: RollBack,
     ) -> Result<()> {
         let height_i64 = height as i64;
+
+        // Set above the last block scanned, the tip would leave the blocks
+        // between unscanned.
+        ensure!(
+            Self::tip_on(&mut *tx)
+                .await?
+                .is_none_or(|(tip, _)| height <= tip),
+            "a rollback to block {height} would move the tip up"
+        );
 
         if cause == RollBack::Fork {
             let ids = sqlx::query("SELECT id FROM wallet_state_utxos WHERE confirm_height > ?")
