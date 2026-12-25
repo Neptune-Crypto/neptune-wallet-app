@@ -16,7 +16,7 @@ import { useSending } from "@/store/execution/hooks";
 import { formatAmount } from "@/utils/format";
 import { notify } from "@/utils/notify";
 import { addressTypeTag } from "@/utils/use-address-types";
-import { Box, Button, Flex, Modal, Text } from "@mantine/core";
+import { Box, Button, Flex, getDefaultZIndex, Modal, Text } from "@mantine/core";
 import { IconAlertTriangle, IconInfoCircle } from "@tabler/icons-react";
 import { listen } from "@tauri-apps/api/event";
 import { ReactNode, useEffect, useRef, useState } from "react";
@@ -26,6 +26,8 @@ import { useNavigate } from "react-router-dom";
 const COALESCE_MS = 300;
 // A dialog that changed under the pointer takes no click until it has been seen.
 const SETTLE_MS = 700;
+// In front of other dialogs, since a link can arrive while one is open.
+const Z_INDEX = getDefaultZIndex("modal") + 1;
 
 function Row({ caption, children }: { caption: string; children: ReactNode }) {
   return (
@@ -143,7 +145,7 @@ export default function PaymentLinkDialog() {
 
   if (reading?.kind === "refused") {
     return (
-      <Modal opened onClose={close} title="Couldn't open payment link" size={460}>
+      <Modal zIndex={Z_INDEX} opened onClose={close} title="Couldn't open payment link" size={460}>
         <Flex direction="column" gap={12}>
           {replacedNote}
           <Text>{reading.reason}</Text>
@@ -158,7 +160,7 @@ export default function PaymentLinkDialog() {
   if (reading?.kind === "request") {
     const refusal = amountRefusal(reading.amount);
     return (
-      <Modal opened onClose={close} title="Payment request" size={520}>
+      <Modal zIndex={Z_INDEX} opened onClose={close} title="Payment request" size={520}>
         <Flex direction="column" gap={12}>
           {replacedNote}
           <Text c="var(--ink-2)">
@@ -225,7 +227,13 @@ export default function PaymentLinkDialog() {
   }
 
   return (
-    <Modal opened={lost} onClose={() => setLost(false)} title="Payment links" size={460}>
+    <Modal
+      zIndex={Z_INDEX}
+      opened={lost}
+      onClose={() => setLost(false)}
+      title="Payment links"
+      size={460}
+    >
       <Text>Another app now opens neptunecash: payment links. Open them in this wallet again?</Text>
       <DialogFooter>
         <Button variant="default" onClick={() => answerLost(false)} disabled={busy}>
