@@ -338,15 +338,7 @@ pub(crate) async fn set_wallet_id(id: i64) -> Result<()> {
         config.set_wallet_id(id).await.into_tauri_result()?;
     }
 
-    if let Some(sync_state) = crate::service::try_get_state::<Arc<SyncState>>() {
-        sync_state.cancel_sync().await;
-    };
-
-    let sync_state = Arc::new(SyncState::new(&config).await.into_tauri_result()?);
-    crate::service::manage_or_replace(sync_state.clone());
-    sync_state.sync().await;
-
-    Ok(())
+    SyncState::restart_scan(&config).await.into_tauri_result()
 }
 
 #[cfg_attr(feature = "gui", tauri::command)]
@@ -484,6 +476,8 @@ pub(crate) fn send_in_progress() -> bool {
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
 pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
+    // Taken before the node is asked anything, so that a switch of account
+    // cannot move the rescan to the other account.
     let state = crate::service::try_get_state_repeated::<Arc<SyncState>>(
         10,
         Duration::from_millis(300),
@@ -491,10 +485,6 @@ pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
     )
     .await;
     let state = state.expect("State fetch of 'Arc<SyncState>' for reset_to_height must work.");
-    // Its own handle, taken before the node is asked anything. A switch of
-    // account must not move the rescan to the other account, and it drops
-    // the managed handle while the rescan may still be waiting or running.
-    let state: Arc<SyncState> = Arc::clone(&state);
     let tip: u64 = rpc_client::node_rpc_client()
         .get_tip_header()
         .await
@@ -518,6 +508,9 @@ fn rescan_error_text(error: RescanError) -> String {
     match error {
         RescanError::Sending => "A payment is being sent. Rescan when it is done.".to_string(),
         RescanError::Busy => "The scan is waiting for the node. Try again in a moment.".to_string(),
+        RescanError::Stopped => {
+            "The active account changed before the rescan could start.".to_string()
+        }
         RescanError::NotScanned {
             scanned_to: Some(tip),
         } => format!(

@@ -91,7 +91,8 @@ pub(crate) struct NodeSource<'a> {
 
 impl RestoreSource for NodeSource<'_> {
     async fn tip_height(&self) -> Result<u64> {
-        let tip = rpc_client::node_rpc_client().get_tip_header().await?;
+        let request = rpc_client::node_rpc_client().get_tip_header();
+        let tip = self.blocks.unless_stopped(request).await??;
         Ok(tip.height.into())
     }
 
@@ -102,11 +103,8 @@ impl RestoreSource for NodeSource<'_> {
 
         // The cache can hold a block that has been orphaned since, and a
         // restore has no fork check to catch it.
-        if height == 0
-            || rpc_client::node_rpc_client()
-                .is_block_canonical(block.hash)
-                .await?
-        {
+        let request = rpc_client::node_rpc_client().is_block_canonical(block.hash);
+        if height == 0 || self.blocks.unless_stopped(request).await?? {
             return Ok(Some(block));
         }
         self.blocks.reset_to_height(height - 1).await?;
@@ -122,33 +120,41 @@ impl RestoreSource for NodeSource<'_> {
     }
 
     async fn heights_by_flags(&self, flags: &[AnnouncementFlag]) -> Result<Vec<u64>, IndexError> {
-        rpc_client::node_rpc_client()
-            .block_heights_by_flags(flags.to_vec())
+        let request = rpc_client::node_rpc_client().block_heights_by_flags(flags.to_vec());
+        self.blocks
+            .unless_stopped(request)
             .await
+            .map_err(IndexError::Other)?
     }
 
     async fn heights_by_index_sets(
         &self,
         index_sets: &[AbsoluteIndexSet],
     ) -> Result<Vec<u64>, IndexError> {
-        rpc_client::node_rpc_client()
-            .block_heights_by_absolute_index_sets(index_sets.to_vec())
+        let request =
+            rpc_client::node_rpc_client().block_heights_by_absolute_index_sets(index_sets.to_vec());
+        self.blocks
+            .unless_stopped(request)
             .await
+            .map_err(IndexError::Other)?
     }
 
     async fn heights_by_addition_records(
         &self,
         records: &[AdditionRecord],
     ) -> Result<Vec<u64>, IndexError> {
-        rpc_client::node_rpc_client()
-            .block_heights_by_addition_records(records.to_vec())
+        let request =
+            rpc_client::node_rpc_client().block_heights_by_addition_records(records.to_vec());
+        self.blocks
+            .unless_stopped(request)
             .await
+            .map_err(IndexError::Other)?
     }
 
     async fn are_spent(&self, index_sets: &[AbsoluteIndexSet]) -> Result<Vec<bool>> {
-        rpc_client::node_rpc_client()
-            .batch_are_bloom_indices_set(index_sets.to_vec())
-            .await
+        let request =
+            rpc_client::node_rpc_client().batch_are_bloom_indices_set(index_sets.to_vec());
+        self.blocks.unless_stopped(request).await?
     }
 }
 
@@ -182,6 +188,9 @@ pub(crate) enum RescanError {
     /// The scan step in hand did not end in time.
     #[error("the scan is busy")]
     Busy,
+    /// The scan was stopped first, as by a switch to another account.
+    #[error("the scan was stopped")]
+    Stopped,
     /// The block to roll back to is not scanned yet. `scanned_to` is the last
     /// block that is.
     #[error("the start block is not scanned yet")]
@@ -852,11 +861,13 @@ mod tests {
     use neptune_wallet::unlocked_utxo::UnlockedUtxo;
     use neptune_wallet::utxo_notification::UtxoNotificationPayload;
     use neptune_wallet::wallet_entropy::WalletEntropy;
+    use tokio_util::sync::CancellationToken;
 
     use super::*;
     use crate::config::wallet::ScanConfig;
     use crate::config::wallet::WalletConfig;
     use crate::tests::test_wallet_db;
+    use crate::wallet::block_cache::BlockCacheImpl;
     use crate::wallet::sync::SyncState;
     use crate::wallet::tests::block_announcing_utxo;
     use crate::wallet::tests::template_with_guesser_fee;
@@ -2943,19 +2954,46 @@ mod tests {
         assert_eq!(SpentVerdict::Waiting, verdict.unwrap());
     }
 
+    #[tokio::test]
+    async fn no_question_to_the_node_outlives_a_stop() {
+        let stop = CancellationToken::new();
+        stop.cancel();
+        let cache = BlockCacheImpl::new_memory(100);
+        let blocks = FakeArchivalState::new(cache, Network::Main, None, stop);
+        let source = NodeSource { blocks: &blocks };
+
+        let errors = [
+            blocks.prepare(1, 100).await.unwrap_err().to_string(),
+            source.tip_height().await.unwrap_err().to_string(),
+            source.block(1).await.unwrap_err().to_string(),
+            source.heights_by_flags(&[]).await.unwrap_err().to_string(),
+            source
+                .heights_by_index_sets(&[])
+                .await
+                .unwrap_err()
+                .to_string(),
+            source
+                .heights_by_addition_records(&[])
+                .await
+                .unwrap_err()
+                .to_string(),
+            source.are_spent(&[]).await.unwrap_err().to_string(),
+        ];
+        assert_eq!(["the scan was stopped"; 7], errors);
+    }
+
     /// The index calls and a restore against a real node, with the chain's
     /// public data and a wallet that holds nothing. Run by hand:
     /// `FAST_RESTORE_NODE=<url> cargo test --lib -- --ignored against_a_node`
     #[tokio::test]
     #[ignore = "needs a node with the coin index"]
     async fn the_index_calls_hold_against_a_node() {
-        use crate::wallet::block_cache::BlockCacheImpl;
-
         let Ok(node) = std::env::var("FAST_RESTORE_NODE") else {
             panic!("FAST_RESTORE_NODE names no node");
         };
         rpc_client::node_rpc_client().set_rest_server(node);
-        let blocks = FakeArchivalState::new(BlockCacheImpl::new_memory(100), Network::Main, None);
+        let cache = BlockCacheImpl::new_memory(100);
+        let blocks = FakeArchivalState::new(cache, Network::Main, None, CancellationToken::new());
         let source = NodeSource { blocks: &blocks };
 
         let tip = source.tip_height().await.unwrap();

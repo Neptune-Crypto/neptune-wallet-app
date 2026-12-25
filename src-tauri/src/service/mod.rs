@@ -8,7 +8,7 @@ use tracing::error;
 
 pub(crate) static STATE_MANAGER: Lazy<state::StateManager> = Lazy::new(state::StateManager::new);
 
-pub(crate) fn manage<T: Send + Sync + 'static>(value: T) -> Option<state::State<'static, T>> {
+pub(crate) fn manage<T: Send + Sync + 'static>(value: T) -> Option<state::State<T>> {
     if !STATE_MANAGER.set(value) {
         return Some(STATE_MANAGER.get());
     }
@@ -16,17 +16,14 @@ pub(crate) fn manage<T: Send + Sync + 'static>(value: T) -> Option<state::State<
 }
 
 pub(crate) fn manage_or_replace<T: Send + Sync + 'static>(value: T) {
-    unsafe {
-        STATE_MANAGER.unmanage::<T>();
-    }
-    STATE_MANAGER.set(value);
+    STATE_MANAGER.replace(value);
 }
 
-pub(crate) fn get_state<T: Send + Sync + 'static>() -> state::State<'static, T> {
+pub(crate) fn get_state<T: Send + Sync + 'static>() -> state::State<T> {
     STATE_MANAGER.get()
 }
 
-pub(crate) fn try_get_state<T: Send + Sync + 'static>() -> Option<state::State<'static, T>> {
+pub(crate) fn try_get_state<T: Send + Sync + 'static>() -> Option<state::State<T>> {
     STATE_MANAGER.try_get()
 }
 
@@ -34,7 +31,7 @@ pub(crate) async fn try_get_state_repeated<T: Send + Sync + 'static>(
     num_retries: usize,
     interval: Duration,
     caller: &str,
-) -> Option<state::State<'static, T>> {
+) -> Option<state::State<T>> {
     let mut fail_count = 0;
     let mut state = crate::service::try_get_state::<T>();
     while state.is_none() && num_retries <= 10 {

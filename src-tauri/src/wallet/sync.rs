@@ -20,6 +20,7 @@ use tokio::select;
 use tokio::sync::Mutex;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 use tracing::*;
 
 use super::fake_archival_state::FakeArchivalState;
@@ -55,13 +56,18 @@ const RESTORE_RETRIES: u32 = 5;
 /// How long a rescan waits for the scan step in hand.
 const RESCAN_WAIT: Duration = Duration::from_secs(30);
 
+/// Held while the scan is stopped or replaced, so that two switches at once
+/// leave one scan. Two of one account would write to the same database.
+static SCAN_SWAP: Mutex<()> = Mutex::const_new(());
+
 pub(crate) struct SyncState {
     height: AtomicU64,
     updated_to_tip: AtomicI8,
     syncing: AtomicI8,
     fake_archival_state: FakeArchivalState,
     pub(crate) wallet: super::WalletState,
-    cancel: AtomicI8,
+    /// Cancelled to stop the scan, for good.
+    stop: CancellationToken,
     /// Used to notify the sync task to wake up and check for new blocks.
     waker: Notify,
     handler: Mutex<Option<JoinHandle<()>>>,
@@ -144,6 +150,7 @@ impl SyncState {
             warn!("disk cache is disabled, this will cause performance issues");
             BlockCacheImpl::new_memory(200)
         };
+        let stop = CancellationToken::new();
 
         Ok(Self {
             height: AtomicU64::new(0),
@@ -153,9 +160,10 @@ impl SyncState {
                 block_cache,
                 wallet.network,
                 snapshot_reader,
+                stop.clone(),
             ),
             wallet,
-            cancel: AtomicI8::new(0),
+            stop,
             waker: Notify::new(),
             handler: Mutex::new(None),
             scan_lock: Mutex::new(()),
@@ -191,7 +199,10 @@ impl SyncState {
         let Ok(scan_guard) = tokio::time::timeout(RESCAN_WAIT, self.scan_lock.lock()).await else {
             return Err(RescanError::Busy);
         };
-        let result = self.rescan(from, fast).await;
+        let result = match self.rescan(from, fast).await {
+            Err(_) if self.stop.is_cancelled() => Err(RescanError::Stopped),
+            result => result,
+        };
         drop(scan_guard);
         self.waker.notify_one();
 
@@ -199,6 +210,11 @@ impl SyncState {
     }
 
     async fn rescan(&self, from: u64, fast: bool) -> Result<(), RescanError> {
+        // The account may have a new scan by now, which does not share the
+        // lock held here.
+        if self.stop.is_cancelled() {
+            return Err(RescanError::Stopped);
+        }
         // The first block is the same on every chain and stays.
         let height = from.saturating_sub(1);
         // Asked before anything is rolled back: the restore would find out
@@ -236,48 +252,60 @@ impl SyncState {
         Ok(())
     }
 
-    pub(crate) async fn sync(self: Arc<Self>) {
-        let self_clone = self.clone();
-        let premine_utxos = loop {
-            match self_clone.check_premine().await {
-                Ok(utxos) => break utxos,
-                Err(e) => {
-                    error!("sync error: {:?}", e);
-                    tokio::time::sleep(Duration::from_secs(5)).await;
-                }
-            }
-        };
-
-        if !premine_utxos.is_empty() {
-            self.wallet
-                .add_expected_utxo(premine_utxos)
-                .await
-                .expect("Must be able to add new expected UTXO for genesis block");
+    /// Stops the scan under way, if any, and starts that of the active account.
+    pub(crate) async fn restart_scan(config: &Config) -> Result<()> {
+        let _swap = SCAN_SWAP.lock().await;
+        if let Some(old) = crate::service::try_get_state::<Arc<Self>>() {
+            old.cancel_sync().await;
         }
 
+        let new = Arc::new(Self::new(config).await?);
+        crate::service::manage_or_replace(new.clone());
+        new.sync().await;
+
+        Ok(())
+    }
+
+    pub(crate) async fn stop_scan() {
+        let _swap = SCAN_SWAP.lock().await;
+        if let Some(current) = crate::service::try_get_state::<Arc<Self>>() {
+            current.cancel_sync().await;
+        }
+    }
+
+    async fn sync(self: Arc<Self>) {
+        let scan = self.clone();
         let task = tokio::spawn(async move {
-            while let Err(e) = self_clone.sync_inner().await {
+            while let Err(e) = scan.sync_inner().await {
                 error!("sync error: {:?}", e);
-                tokio::time::sleep(Duration::from_secs(5)).await;
+                let pause = tokio::time::sleep(Duration::from_secs(5));
+                if scan.stop.run_until_cancelled(pause).await.is_none() {
+                    break;
+                }
             }
         });
 
         self.handler.lock().await.replace(task);
     }
 
-    pub(crate) async fn cancel_sync(&self) {
-        self.cancel.store(1, Ordering::Relaxed);
-        self.waker.notify_waiters();
+    /// Stops the scan, and returns once neither it nor a rescan touches the
+    /// wallet any more.
+    async fn cancel_sync(&self) {
+        self.stop.cancel();
 
         if let Some(mut handler) = self.handler.lock().await.take() {
-            match tokio::time::timeout(Duration::from_secs(5), &mut handler).await {
-                Ok(_) => {}
-                Err(_) => {
-                    warn!("cancel timeout after 5s");
-                    handler.abort();
-                }
-            };
+            // Not every wait ends on the stop: a fork check waits for the node.
+            if tokio::time::timeout(Duration::from_secs(5), &mut handler)
+                .await
+                .is_err()
+            {
+                warn!("cancel timeout after 5s");
+                handler.abort();
+                // The task runs on until it next waits.
+                let _ = handler.await;
+            }
         }
+        drop(self.scan_lock.lock().await);
 
         // A scan stopped short of the tip would leave the accounts list with
         // an old balance, or none, for this account.
@@ -296,6 +324,14 @@ impl SyncState {
     }
 
     async fn sync_inner(&self) -> Result<()> {
+        let premine_utxos = self.check_premine().await?;
+        if !premine_utxos.is_empty() {
+            self.wallet
+                .add_expected_utxo(premine_utxos)
+                .await
+                .context("add the premine UTXOs")?;
+        }
+
         self.wallet.begin_chosen_restore().await?;
 
         let start = self.wallet.start_height().await?;
@@ -314,48 +350,32 @@ impl SyncState {
         loop {
             let step = {
                 let _scan_guard = self.scan_lock.lock().await;
+                if self.stop.is_cancelled() {
+                    info!("scan canceled");
+                    self.syncing.store(SYNC_STOPPED, Ordering::Relaxed);
+                    return Ok(());
+                }
                 self.sync_height().await
             };
-            match step {
-                Ok(duration) => {
-                    if let Some(duration) = duration {
-                        self.syncing.store(SYNC_PAUSED, Ordering::Relaxed);
-                        select! {
-                            _ = tokio::time::sleep(duration) => {
-                                self.syncing.store(SYNC_SYNCING, Ordering::Relaxed);
-                            },
-                            _ = self.waker.notified()=>{
-                                if self.cancel.load(Ordering::Relaxed) != 0 {
-                                    info!("scan canceled");
-                                    self.syncing.store(SYNC_STOPPED, Ordering::Relaxed);
-                                    return Ok(());
-                                }
-                                self.syncing.store(SYNC_SYNCING, Ordering::Relaxed);
-                            }
-                        }
-                    } else {
-                        if self.cancel.load(Ordering::Relaxed) != 0 {
-                            info!("scan canceled");
-                            self.syncing.store(SYNC_STOPPED, Ordering::Relaxed);
-                            return Ok(());
-                        }
-                    }
+            let pause = match step {
+                Ok(None) => continue,
+                Ok(Some(pause)) => {
+                    self.syncing.store(SYNC_PAUSED, Ordering::Relaxed);
+                    pause
                 }
+                // The stop cuts a request to the node short.
+                Err(_) if self.stop.is_cancelled() => continue,
                 Err(e) => {
                     error!("sync height error: {:?}", e);
-                    select! {
-                        _ = tokio::time::sleep(Duration::from_secs(5)) => {
-                        },
-                        _ = self.waker.notified()=>{
-                            if self.cancel.load(Ordering::Relaxed) != 0 {
-                                info!("scan canceled");
-                                self.syncing.store(SYNC_STOPPED, Ordering::Relaxed);
-                                return Ok(());
-                            }
-                        }
-                    }
+                    Duration::from_secs(5)
                 }
+            };
+            select! {
+                _ = tokio::time::sleep(pause) => {}
+                _ = self.waker.notified() => {}
+                _ = self.stop.cancelled() => {}
             }
+            self.syncing.store(SYNC_SYNCING, Ordering::Relaxed);
         }
     }
 
@@ -369,7 +389,9 @@ impl SyncState {
             )
             .await
         {
-            error!("prepare blocks error: {:?}", e);
+            if !self.stop.is_cancelled() {
+                error!("prepare blocks error: {:?}", e);
+            }
         };
     }
 
@@ -676,10 +698,180 @@ impl SyncState {
 
 #[cfg(test)]
 mod tests {
+    use std::net::TcpListener;
+    use std::sync::atomic::AtomicUsize;
+    use std::time::Instant;
+
     use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
+    use neptune_wallet::secret_key_material::SecretKeyMaterial;
     use neptune_wallet::wallet_entropy::WalletEntropy;
+    use tokio::sync::MutexGuard;
 
     use super::*;
+    use crate::command::commands::set_wallet_id;
+    use crate::config::wallet::ScanConfig;
+    use crate::rpc_client;
+    use crate::tests::unit_test_dir;
+
+    /// An app with one account, and a node that takes every request and never
+    /// answers. Both are global, so the tests that use them take turns.
+    struct SilentNode {
+        config: Arc<Config>,
+        requests: Arc<AtomicUsize>,
+        _turn: MutexGuard<'static, ()>,
+    }
+
+    impl SilentNode {
+        async fn new(fast_restore: bool) -> Self {
+            static TURN: Mutex<()> = Mutex::const_new(());
+            let turn = TURN.lock().await;
+
+            let config = Arc::new(Config::new(&unit_test_dir()).await.unwrap());
+            let mnemonic = SecretKeyMaterial::from(WalletEntropy::devnet_wallet()).to_phrase();
+            let scan_config = ScanConfig {
+                start_height: 1,
+                fast_restore,
+                ..Default::default()
+            };
+            let id = config
+                .add_wallet("test", mnemonic, scan_config)
+                .await
+                .unwrap();
+            config.set_wallet_id(id).await.unwrap();
+            crate::service::manage_or_replace(config.clone());
+
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            let requests = Arc::new(AtomicUsize::new(0));
+            let open = requests.clone();
+            std::thread::spawn(move || {
+                for mut stream in listener.incoming().flatten() {
+                    open.fetch_add(1, Ordering::SeqCst);
+                    let open = open.clone();
+                    std::thread::spawn(move || {
+                        // Reads until the wallet hangs up.
+                        let _ = std::io::copy(&mut stream, &mut std::io::sink());
+                        open.fetch_sub(1, Ordering::SeqCst);
+                    });
+                }
+            });
+            rpc_client::node_rpc_client().set_rest_server(url);
+
+            Self {
+                config,
+                requests,
+                _turn: turn,
+            }
+        }
+
+        /// Waits until this many requests are open, and checks that it stays so.
+        async fn holds(&self, count: usize) {
+            let open = || self.requests.load(Ordering::SeqCst);
+            for _ in 0..100 {
+                if open() == count {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert_eq!(count, open(), "requests the node holds");
+        }
+    }
+
+    impl Drop for SilentNode {
+        fn drop(&mut self) {
+            rpc_client::node_rpc_client().set_rest_server(String::new());
+        }
+    }
+
+    #[tokio::test]
+    async fn two_switches_at_once_leave_one_scan() {
+        let node = SilentNode::new(false).await;
+        set_wallet_id(-1).await.unwrap();
+        node.holds(1).await;
+
+        let (first, second) = tokio::join!(set_wallet_id(-1), set_wallet_id(-1));
+        first.unwrap();
+        second.unwrap();
+        node.holds(1).await;
+    }
+
+    #[tokio::test]
+    async fn a_stop_ends_the_wait_for_the_node() {
+        for fast_restore in [false, true] {
+            let node = SilentNode::new(fast_restore).await;
+            let state = Arc::new(SyncState::new(&node.config).await.unwrap());
+            state.clone().sync().await;
+            node.holds(1).await;
+
+            let asked = Instant::now();
+            state.cancel_sync().await;
+            assert!(asked.elapsed() < Duration::from_secs(2));
+            node.holds(0).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_stop_ends_the_pause_after_an_error() {
+        let node = SilentNode::new(false).await;
+        rpc_client::node_rpc_client().set_rest_server(String::new());
+        let state = Arc::new(SyncState::new(&node.config).await.unwrap());
+        state.clone().sync().await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+
+        let asked = Instant::now();
+        state.cancel_sync().await;
+        assert!(asked.elapsed() < Duration::from_secs(2));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_scan_that_ignores_the_stop_is_gone_afterwards() {
+        let node = SilentNode::new(false).await;
+        let state = SyncState::new(&node.config).await.unwrap();
+        let alive = Arc::new(());
+        let held = alive.clone();
+        let task = tokio::spawn(async move {
+            // Still busy when it is aborted.
+            std::thread::sleep(Duration::from_secs(6));
+            std::future::pending::<()>().await;
+            drop(held);
+        });
+        state.handler.lock().await.replace(task);
+
+        state.cancel_sync().await;
+        assert_eq!(1, Arc::strong_count(&alive));
+    }
+
+    #[tokio::test]
+    async fn a_stop_waits_for_a_rescan_and_ends_one_not_begun() {
+        let node = SilentNode::new(false).await;
+        let state = Arc::new(SyncState::new(&node.config).await.unwrap());
+
+        // Held here as by a rescan under way.
+        let under_way = state.scan_lock.lock().await;
+        let queued = state.clone();
+        let queued = tokio::spawn(async move { queued.reset_to_height(0, false).await });
+        let stopping = state.clone();
+        let stopping = tokio::spawn(async move { stopping.cancel_sync().await });
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!stopping.is_finished());
+
+        drop(under_way);
+        assert!(matches!(queued.await.unwrap(), Err(RescanError::Stopped)));
+        stopping.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_stop_ends_a_rescan_that_waits_for_the_node() {
+        let node = SilentNode::new(false).await;
+        let state = Arc::new(SyncState::new(&node.config).await.unwrap());
+        let rescan = state.clone();
+        let rescan = tokio::spawn(async move { rescan.reset_to_height(0, true).await });
+        node.holds(1).await;
+
+        state.cancel_sync().await;
+        assert!(matches!(rescan.await.unwrap(), Err(RescanError::Stopped)));
+    }
 
     #[test]
     fn identifies_devnet_premine_utxo() {

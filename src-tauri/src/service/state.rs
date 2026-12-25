@@ -2,34 +2,34 @@ use std::any::Any;
 use std::any::TypeId;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
-use std::pin::Pin;
+use std::sync::Arc;
 use std::sync::Mutex;
 
-/// A guard for a state value.
-pub(crate) struct State<'r, T: Send + Sync + 'static>(&'r T);
+/// A state value, kept alive for as long as this is held.
+pub(crate) struct State<T: Send + Sync + 'static>(Arc<T>);
 
-impl<T: Send + Sync + 'static> std::ops::Deref for State<'_, T> {
+impl<T: Send + Sync + 'static> std::ops::Deref for State<T> {
     type Target = T;
 
     #[inline(always)]
     fn deref(&self) -> &T {
-        self.0
+        &self.0
     }
 }
 
-impl<T: Send + Sync + 'static> Clone for State<'_, T> {
+impl<T: Send + Sync + 'static> Clone for State<T> {
     fn clone(&self) -> Self {
-        State(self.0)
+        State(self.0.clone())
     }
 }
 
-impl<T: Send + Sync + 'static + PartialEq> PartialEq for State<'_, T> {
+impl<T: Send + Sync + 'static + PartialEq> PartialEq for State<T> {
     fn eq(&self, other: &Self) -> bool {
         self.0 == other.0
     }
 }
 
-impl<T: Send + Sync + std::fmt::Debug> std::fmt::Debug for State<'_, T> {
+impl<T: Send + Sync + std::fmt::Debug> std::fmt::Debug for State<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple("State").field(&self.0).finish()
     }
@@ -63,10 +63,7 @@ impl std::hash::Hasher for IdentHash {
     }
 }
 
-/// Safety:
-/// - The `key` must equal to `(*value).type_id()`, see the safety doc in methods of [StateManager] for details.
-/// - Once you insert a value, you can't remove/mutated/move it anymore, see [StateManager::try_get] for details.
-type TypeIdMap = HashMap<TypeId, Pin<Box<dyn Any + Sync + Send>>, BuildHasherDefault<IdentHash>>;
+type TypeIdMap = HashMap<TypeId, Arc<dyn Any + Sync + Send>, BuildHasherDefault<IdentHash>>;
 
 /// The Tauri state manager.
 #[derive(Debug)]
@@ -86,52 +83,47 @@ impl StateManager {
         let type_id = TypeId::of::<T>();
         let already_set = map.contains_key(&type_id);
         if !already_set {
-            let ptr = Box::new(state) as Box<dyn Any + Sync + Send>;
-            let pinned_ptr = Box::into_pin(ptr);
-            map.insert(
-                type_id,
-                // SAFETY: keep the type of the key is the same as the type of the value，
-                // see [try_get] methods for details.
-                pinned_ptr,
-            );
+            map.insert(type_id, Arc::new(state));
         }
         !already_set
     }
 
-    /// SAFETY: Calling this method will move the `value`,
-    /// which will cause references obtained through [Self::try_get] to dangle.
-    pub(crate) unsafe fn unmanage<T: Send + Sync + 'static>(&self) -> Option<T> {
+    pub(crate) fn replace<T: Send + Sync + 'static>(&self, state: T) {
         let mut map = self.map.lock().unwrap();
-        let type_id = TypeId::of::<T>();
-        let pinned_ptr = map.remove(&type_id)?;
-        // SAFETY: The caller decides to break the immovability/safety here, then OK, just let it go.
-        let ptr = unsafe { Pin::into_inner_unchecked(pinned_ptr) };
-        let value = unsafe {
-            ptr.downcast::<T>()
-                // SAFETY: the type of the key is the same as the type of the value
-                .unwrap_unchecked()
-        };
-        Some(*value)
+        map.insert(TypeId::of::<T>(), Arc::new(state));
     }
 
     /// Gets the state associated with the specified type.
-    pub(crate) fn get<T: Send + Sync + 'static>(&self) -> State<'_, T> {
+    pub(crate) fn get<T: Send + Sync + 'static>(&self) -> State<T> {
         self.try_get()
             .unwrap_or_else(|| panic!("state not found for type {}", std::any::type_name::<T>()))
     }
 
     /// Gets the state associated with the specified type.
-    pub(crate) fn try_get<T: Send + Sync + 'static>(&self) -> Option<State<'_, T>> {
+    pub(crate) fn try_get<T: Send + Sync + 'static>(&self) -> Option<State<T>> {
         let map = self.map.lock().unwrap();
-        let type_id = TypeId::of::<T>();
-        let ptr = map.get(&type_id)?;
-        let value = unsafe {
-            ptr.downcast_ref::<T>()
-                // SAFETY: the type of the key is the same as the type of the value
-                .unwrap_unchecked()
-        };
-        // SAFETY: We ensure the lifetime of `value` is the same as [StateManager] and `value` will not be mutated/moved.
-        let v_ref = unsafe { &*(value as *const T) };
-        Some(State(v_ref))
+        let value = map.get(&TypeId::of::<T>())?.clone();
+        value.downcast().ok().map(State)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_replaced_value_lives_until_its_last_user_is_done() {
+        let manager = StateManager::new();
+        let first = Arc::new(1);
+        manager.replace(first.clone());
+
+        let in_use = manager.get::<Arc<i32>>();
+        manager.replace(Arc::new(2));
+        assert_eq!(**in_use, 1);
+        assert_eq!(**manager.get::<Arc<i32>>(), 2);
+        assert_eq!(Arc::strong_count(&first), 2);
+
+        drop(in_use);
+        assert_eq!(Arc::strong_count(&first), 1);
     }
 }

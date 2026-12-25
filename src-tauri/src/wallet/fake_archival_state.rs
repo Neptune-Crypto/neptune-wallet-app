@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 use std::collections::LinkedList;
+use std::future::Future;
 use std::io::Read;
 use std::io::SeekFrom;
 use std::io::Write;
@@ -22,6 +23,7 @@ use tokio::fs::File;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncSeekExt;
 use tokio::io::AsyncWriteExt;
+use tokio_util::sync::CancellationToken;
 use tracing::*;
 
 use crate::rpc_client;
@@ -34,6 +36,8 @@ pub(crate) struct FakeArchivalState {
     block_cache: Arc<BlockCacheImpl>,
     snapshot_reader: Arc<Option<SnapshotReader>>,
     network: Network,
+    /// Cancelled to stop the scan.
+    stop: CancellationToken,
 }
 
 impl FakeArchivalState {
@@ -41,12 +45,22 @@ impl FakeArchivalState {
         cache: BlockCacheImpl,
         network: Network,
         snapshot_reader: Option<SnapshotReader>,
+        stop: CancellationToken,
     ) -> Self {
         Self {
             block_cache: Arc::new(cache),
             snapshot_reader: Arc::new(snapshot_reader),
             network,
+            stop,
         }
+    }
+
+    /// Waits for an answer from the node. Fails once the scan is stopped.
+    pub(crate) async fn unless_stopped<T>(&self, request: impl Future<Output = T>) -> Result<T> {
+        self.stop
+            .run_until_cancelled(request)
+            .await
+            .context("the scan was stopped")
     }
 
     pub(crate) async fn prepare(&self, first_block: u64, batch_size: u64) -> Result<()> {
@@ -71,10 +85,14 @@ impl FakeArchivalState {
         }
 
         trace!("Requesting blocks from server");
-        let blocks = rpc_client::node_rpc_client()
-            .request_block_by_height_range(first_block, batch_size)
-            .await?;
-        self.block_cache.add_blocks(blocks.into_iter()).await?;
+        let request =
+            rpc_client::node_rpc_client().request_block_by_height_range(first_block, batch_size);
+        let blocks = self.unless_stopped(request).await??;
+        for block in blocks {
+            // Safe to stop here: a batch stored in part is requested again.
+            ensure!(!self.stop.is_cancelled(), "the scan was stopped");
+            self.block_cache.add_block(block).await?;
+        }
         Ok(())
     }
 
@@ -102,7 +120,8 @@ impl FakeArchivalState {
         }
 
         debug!("get_block_by_height: requesting block {height} from rest server");
-        let result = rpc_client::node_rpc_client().request_block(height).await?;
+        let request = rpc_client::node_rpc_client().request_block(height);
+        let result = self.unless_stopped(request).await??;
         if self.block_cache.is_persist() {
             if let Some(block) = &result {
                 self.block_cache.add_block(block.clone()).await?;
@@ -279,7 +298,7 @@ pub(crate) async fn generate_snapshot(
     metadata.write_metadata_and_place_holder(&mut file).await?;
 
     let cache = BlockCacheImpl::new_memory(200);
-    let state = FakeArchivalState::new(cache, network, None);
+    let state = FakeArchivalState::new(cache, network, None, CancellationToken::new());
     state.prepare(range.start, 100).await?;
     // Write block data and update positions
 
@@ -491,7 +510,12 @@ mod tests {
 
         let snapshot_reader = SnapshotReader::new(&temp_snapshot_file_path).await.unwrap();
         let cache = BlockCacheImpl::new_memory(25);
-        let state = FakeArchivalState::new(cache, Network::Main, Some(snapshot_reader));
+        let state = FakeArchivalState::new(
+            cache,
+            Network::Main,
+            Some(snapshot_reader),
+            CancellationToken::new(),
+        );
         rpc_client::node_rpc_client().set_rest_server("https:/".to_string());
 
         let instant = Instant::now();
