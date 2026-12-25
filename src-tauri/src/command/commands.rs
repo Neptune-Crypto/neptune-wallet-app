@@ -120,24 +120,25 @@ fn block_number(height: u64) -> String {
     out
 }
 
+/// Human-readable name of an address's key type.
+pub(crate) fn key_type_name(address: &ReceivingAddress) -> &'static str {
+    // The compiler requires the wildcard: the enum is non_exhaustive
+    // upstream. If it ever matches, the parser has already accepted the
+    // address, so it is valid; this build just has no name for its type.
+    match address {
+        ReceivingAddress::Generation(_) => "Generation",
+        ReceivingAddress::Symmetric(_) => "Symmetric",
+        ReceivingAddress::EcHybrid(_) => "EC hybrid",
+        ReceivingAddress::ViewingAddress(_) => "Viewing",
+        _ => "Unknown",
+    }
+}
+
 fn classify_address(address: &str, network: Network) -> AddressValidation {
     match ReceivingAddress::from_bech32m(address.trim(), network) {
         Ok(parsed) => AddressValidation {
             valid: true,
-            key_type: Some(
-                // The compiler requires the wildcard: the enum is
-                // non_exhaustive upstream. If it ever matches, the parser
-                // has already accepted the address, so it is valid; this
-                // build just has no name for its type.
-                match parsed {
-                    ReceivingAddress::Generation(_) => "Generation",
-                    ReceivingAddress::Symmetric(_) => "Symmetric",
-                    ReceivingAddress::EcHybrid(_) => "EC hybrid",
-                    ReceivingAddress::ViewingAddress(_) => "Viewing",
-                    _ => "Unknown",
-                }
-                .to_string(),
-            ),
+            key_type: Some(key_type_name(&parsed).to_string()),
             error: None,
         },
         Err(e) => AddressValidation {
