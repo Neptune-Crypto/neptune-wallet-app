@@ -476,6 +476,8 @@ pub(crate) fn send_in_progress() -> bool {
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
 pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
+    // Taken before the node is asked anything, so that a switch of account
+    // cannot move the rescan to the other account.
     let state = crate::service::try_get_state_repeated::<Arc<SyncState>>(
         10,
         Duration::from_millis(300),
@@ -483,10 +485,6 @@ pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
     )
     .await;
     let state = state.expect("State fetch of 'Arc<SyncState>' for reset_to_height must work.");
-    // Its own handle, taken before the node is asked anything. A switch of
-    // account must not move the rescan to the other account, and it drops
-    // the managed handle while the rescan may still be waiting.
-    let state: Arc<SyncState> = Arc::clone(&state);
     let tip: u64 = rpc_client::node_rpc_client()
         .get_tip_header()
         .await

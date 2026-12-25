@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use serde::Serialize;
-#[cfg(feature = "gui")]
+#[cfg(all(feature = "gui", not(test)))]
 use tauri::Emitter;
 #[cfg(all(feature = "gui", desktop))]
 use tauri_plugin_dialog::DialogExt;
@@ -76,20 +76,19 @@ pub(crate) fn error_dialog(app: &tauri::AppHandle, message: &str) {
     std::process::exit(1)
 }
 
-#[cfg(feature = "gui")]
+#[cfg(all(feature = "gui", not(test)))]
 pub(crate) fn emit_event_to<I, S>(target: I, event: &str, payload: S) -> anyhow::Result<()>
 where
     I: Into<tauri::EventTarget>,
     S: Serialize + Clone,
 {
-    // Unit tests have no app.
-    if let Some(app) = crate::service::try_get_state::<tauri::AppHandle>() {
-        let _ = app.emit_to(target, event, payload);
-    }
+    let app = crate::service::get_state::<tauri::AppHandle>();
+    let _ = app.emit_to(target, event, payload);
     Ok(())
 }
 
-#[cfg(not(feature = "gui"))]
+/// Unit tests have no app, and its code keeps them from starting on Windows.
+#[cfg(any(not(feature = "gui"), test))]
 pub(crate) fn emit_event_to<I, S>(_target: I, _event: &str, _payload: S) -> anyhow::Result<()> {
     Ok(())
 }
