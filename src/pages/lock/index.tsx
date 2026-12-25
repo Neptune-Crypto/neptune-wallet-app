@@ -4,6 +4,8 @@ import { checkAuthPassword } from "@/store/auth/auth-slice";
 import { useAuth } from "@/store/auth/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { useSyncedBlock } from "@/store/sync/hooks";
+import { passwordHint } from "@/utils/password-hint";
+import { useCapsLock } from "@/utils/use-caps-lock";
 import { Button, Flex, List, PasswordInput, Text } from "@mantine/core";
 import { IconLockOpen } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
@@ -14,7 +16,7 @@ function LockPage() {
   const [password, setPassword] = useState("");
   const [wrong, setWrong] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [capsLock, setCapsLock] = useState(false);
+  const capsLock = useCapsLock();
   const [help, setHelp] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const helpTitle = useRef<HTMLParagraphElement>(null);
@@ -31,21 +33,6 @@ function LockPage() {
       delete document.documentElement.dataset.ground;
     };
   }, [dark]);
-
-  // Keys and the pointer both carry the Caps Lock state; the window has no
-  // other way to read it.
-  useEffect(() => {
-    const read = (event: KeyboardEvent | MouseEvent) =>
-      setCapsLock(event.getModifierState?.("CapsLock") ?? false);
-    window.addEventListener("keydown", read);
-    window.addEventListener("keyup", read);
-    window.addEventListener("mousemove", read);
-    return () => {
-      window.removeEventListener("keydown", read);
-      window.removeEventListener("keyup", read);
-      window.removeEventListener("mousemove", read);
-    };
-  }, []);
 
   // The help and the form swap in place, so focus follows to the one shown.
   useEffect(() => {
@@ -106,14 +93,7 @@ function LockPage() {
                 setPassword(event.currentTarget.value);
                 setWrong(false);
               }}
-              error={
-                wrong
-                  ? capsLock
-                    ? "Incorrect password. Caps Lock is on."
-                    : "Incorrect password."
-                  : undefined
-              }
-              description={!wrong && capsLock ? "Caps Lock is on." : undefined}
+              {...passwordHint(wrong, capsLock)}
               inputWrapperOrder={["input", "description", "error"]}
               // Room for the error line from the start, so the card does not
               // grow and move when it appears.

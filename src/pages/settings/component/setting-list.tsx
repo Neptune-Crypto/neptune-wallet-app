@@ -1,4 +1,5 @@
 import { set_auto_lock_minutes, set_disk_cache, set_network } from "@/commands/config";
+import { set_send_password_required } from "@/commands/password";
 import { LinkHandler, paymentLinkHandler, setPaymentLinkHandler } from "@/commands/payment-link";
 import { AUTO_LOCK_NEVER, AUTO_LOCK_OPTIONS, NETWORKS } from "@/constant";
 import ExportWalletModal from "@/pages/wallet/component/export-wallet-modal";
@@ -9,6 +10,7 @@ import {
   useCurrentPlatform,
   useDataDir,
   useDiskCache,
+  useSendPassword,
   useSettingActionData,
 } from "@/store/settings/hooks";
 import {
@@ -16,8 +18,10 @@ import {
   queryDataDir,
   queryDiskCache,
   queryDiskCacheFiles,
+  querySendPassword,
   updateAutoLockMinutes,
   updateDiskCache,
+  updateSendPassword,
 } from "@/store/settings/settings-slice";
 import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { useCurrentWalledId, useWallets } from "@/store/wallet/hooks";
@@ -26,6 +30,7 @@ import { openConfirm } from "@/utils/confirm";
 import { notify } from "@/utils/notify";
 import { Button, CopyButton, Select, Switch, Text } from "@mantine/core";
 import {
+  IconArrowUpRight,
   IconCheck,
   IconClock,
   IconCopy,
@@ -48,6 +53,7 @@ import BlockCacheModal from "./block-cache-modal";
 import EditRemoteModal from "./edit-remote-modal";
 import ResetPasswordModal from "./reset-password-modal";
 import ResyncModal from "./resync-modal";
+import SendPasswordModal from "./send-password-modal";
 
 const SELECT_WIDTH = 132;
 
@@ -125,13 +131,14 @@ export default function SettingList() {
   const autoLockMinutes = useAutoLockMinutes();
   const cacheFiles = useCacheFiles();
   const diskCache = useDiskCache();
+  const sendPassword = useSendPassword();
   const dataDir = useDataDir();
   const [selectedNetwork, setSelectedNetwork] = useState<string | null>(network);
   const walletId = useCurrentWalledId();
   const account = useWallets().find((wallet) => wallet.id === walletId);
-  const [dialog, setDialog] = useState<"node" | "password" | "rescan" | "cache" | "seed" | null>(
-    null
-  );
+  const [dialog, setDialog] = useState<
+    "node" | "password" | "sendPassword" | "rescan" | "cache" | "seed" | null
+  >(null);
   const closeDialog = () => setDialog(null);
   const platform = useCurrentPlatform();
   const [linkHandler, setLinkHandler] = useState<LinkHandler | null>(null);
@@ -151,6 +158,7 @@ export default function SettingList() {
     dispatch(queryDiskCache());
     dispatch(queryDataDir());
     dispatch(queryAutoLockMinutes());
+    dispatch(querySendPassword());
     dispatch(queryDiskCacheFiles());
   }, []);
 
@@ -174,6 +182,20 @@ export default function SettingList() {
       );
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't change payment links");
+    }
+  }
+
+  async function changeSendPassword(on: boolean) {
+    if (!on) {
+      setDialog("sendPassword");
+      return;
+    }
+    try {
+      await set_send_password_required(true);
+      dispatch(updateSendPassword(true));
+      notify.success("Password to send turned on");
+    } catch (error: any) {
+      notify.error(error, "Please try again.", "Couldn't turn on the password to send");
     }
   }
 
@@ -236,6 +258,7 @@ export default function SettingList() {
     <div className={classes.columns}>
       <EditRemoteModal opened={dialog === "node"} close={closeDialog} value={remoteUrl} />
       <ResetPasswordModal opened={dialog === "password"} close={closeDialog} />
+      <SendPasswordModal opened={dialog === "sendPassword"} close={closeDialog} />
       <ResyncModal opened={dialog === "rescan"} close={closeDialog} />
       <BlockCacheModal opened={dialog === "cache"} close={closeDialog} />
       <ExportWalletModal id={walletId} opened={dialog === "seed"} closeModal={closeDialog} />
@@ -344,6 +367,23 @@ export default function SettingList() {
           <Button variant="default" size="xs" onClick={() => setDialog("password")}>
             Change
           </Button>
+        </BaseItem>
+        <BaseItem
+          icon={<IconArrowUpRight size={17} />}
+          label="Password to send"
+          description={
+            sendPassword === false
+              ? "Sends go ahead without it."
+              : "Each send asks for the wallet password."
+          }
+        >
+          {sendPassword !== null && (
+            <Switch
+              aria-label="Ask for the password to send"
+              checked={sendPassword}
+              onChange={(event) => changeSendPassword(event.currentTarget.checked)}
+            />
+          )}
         </BaseItem>
         <BaseItem
           icon={<IconClock size={17} />}

@@ -194,6 +194,34 @@ pub(crate) async fn get_auto_lock_minutes() -> Result<u64> {
     config.get_auto_lock_minutes().await.into_tauri_result()
 }
 
+/// Only tells the page whether to ask; the send checks the password itself.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn get_send_password_required() -> Result<bool> {
+    let config = crate::service::get_state::<Arc<Config>>();
+    config.send_password_required().await.into_tauri_result()
+}
+
+/// Turning it off needs the wallet password; turning it on does not.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn set_send_password_required(required: bool, password: String) -> Result<()> {
+    let config = crate::service::get_state::<Arc<Config>>();
+    config
+        .set_send_password_required(required, &password)
+        .await
+        .into_tauri_result()
+}
+
+/// Lets a dialog check the password before it closes, since a send answers
+/// only once its proof is done.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn check_password(password: String) -> Result<bool> {
+    let config = crate::service::get_state::<Arc<Config>>();
+    config.password_matches(&password).await.into_tauri_result()
+}
+
 #[cfg_attr(feature = "gui", tauri::command)]
 pub(crate) async fn add_wallet(
     name: String,

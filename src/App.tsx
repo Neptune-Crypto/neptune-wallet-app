@@ -27,6 +27,7 @@ import {
   queryCurrentPlatform,
   queryDataDir,
   queryDiskCache,
+  querySendPassword,
   querySettingActionData,
 } from "./store/settings/settings-slice";
 import {
@@ -81,6 +82,7 @@ const InitApp = (): null => {
     // Settings shows them from its first frame.
     dispatch(queryAutoLockMinutes());
     dispatch(queryDiskCache());
+    dispatch(querySendPassword());
     dispatch(queryDataDir());
   }, [dispatch]);
 

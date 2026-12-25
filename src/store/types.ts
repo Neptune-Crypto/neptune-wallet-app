@@ -148,6 +148,8 @@ export interface SettingsState {
   // Read at startup, so the Settings page shows them from its first frame.
   // The block cache choice is null until it is known.
   diskCache: boolean | null;
+  // Whether each send asks for the wallet password; null until known.
+  sendPassword: boolean | null;
   dataDir: string;
 }
 

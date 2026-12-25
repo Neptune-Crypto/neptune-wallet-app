@@ -23,6 +23,10 @@ export const useDiskCache = () => {
   return useAppSelector((state) => state.settings.diskCache);
 };
 
+export const useSendPassword = () => {
+  return useAppSelector((state) => state.settings.sendPassword);
+};
+
 export const useDataDir = () => {
   return useAppSelector((state) => state.settings.dataDir);
 };
