@@ -194,7 +194,7 @@ mod tests {
             scan_config: ScanConfig {
                 num_keys: num_future_keys,
                 start_height: 0,
-                recover_from_sym_digest_keys: false,
+                ..Default::default()
             },
             network,
         };

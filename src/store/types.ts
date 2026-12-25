@@ -7,6 +7,7 @@ import {
   SendTransactionResponse,
   WalletBalanceData,
 } from "@/utils/api/types";
+import { RestoreNotice, RestoreProgress } from "@/utils/restore";
 
 export interface WalletState {
   mnemonic: string;
@@ -201,12 +202,17 @@ export interface SyncState {
   syncedBlock: number;
   syncPercentage: number;
   syncingData: SyncingData;
+  /** Set while a fast restore runs. */
+  restore: RestoreProgress | null;
+  restoreNotice: RestoreNotice | null;
 }
 
 export interface SyncingData {
   height: number;
   syncing: boolean;
   updated_to_tip: boolean;
+  restore?: RestoreProgress | null;
+  restore_notice?: RestoreNotice | null;
 }
 
 export interface SendInFlight {

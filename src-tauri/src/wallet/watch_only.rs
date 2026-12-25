@@ -43,6 +43,7 @@ use neptune_consensus::transaction::utxo_triple::UtxoTriple;
 use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
 use neptune_mutator_set::addition_record::AdditionRecord;
 use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
+use neptune_primitives::announcement_flag::AnnouncementFlag;
 use neptune_primitives::network::Network;
 use neptune_primitives::timestamp::Timestamp;
 use neptune_wallet::address::elliptic_curve_hybrid::EcHybridAddress;
@@ -60,6 +61,7 @@ use tracing::debug;
 use tracing::error;
 use tracing::warn;
 
+use crate::wallet::fast_restore::HeldCoin;
 use crate::wallet::wallet_block::WalletBlock;
 use crate::wallet::UtxoRecoveryData;
 
@@ -210,6 +212,16 @@ impl WatchOnlyKey {
             Self::EcHybrid(vk) => vk.decrypt(ciphertext),
             Self::Generation(vk) => vk.decrypt(ciphertext),
         }
+    }
+
+    /// What the node's coin index files this address's announcements under.
+    fn announcement_flag(&self) -> AnnouncementFlag {
+        let address = match self {
+            Self::Viewing(a) => ReceivingAddress::from(*a),
+            Self::EcHybrid(vk) => ReceivingAddress::from(vk.to_address()),
+            Self::Generation(vk) => ReceivingAddress::from(vk.to_address()),
+        };
+        AnnouncementFlag::from(&address)
     }
 
     /// The block-header data that marks this address as a block's guesser
@@ -639,6 +651,58 @@ impl super::WalletState {
             }
         }
         Ok(keys)
+    }
+
+    /// The announcement flag of every watch-only address.
+    pub(crate) async fn watch_only_flags(&self) -> Result<Vec<AnnouncementFlag>> {
+        let mut conn = self.pool.acquire().await?;
+        let keys = self.watch_only_keys(&mut conn).await?;
+        Ok(keys
+            .iter()
+            .map(|(_, key, _)| key.announcement_flag())
+            .collect())
+    }
+
+    /// The unspent receipts whose spend can be recognised, which takes the
+    /// address's preimage. Only those confirmed at `confirmed_at`, if given.
+    pub(crate) async fn watch_only_held_coins(
+        &self,
+        confirmed_at: Option<u64>,
+    ) -> Result<Vec<HeldCoin>> {
+        let confirmed_at = confirmed_at.map(i64::try_from).transpose()?;
+        let rows = sqlx::query(
+            "SELECT u.aocl_index, u.utxo, u.sender_randomness, u.confirm_height, u.block_digest, a.receiver_preimage \
+             FROM watch_only_utxos u JOIN watch_only_addresses a ON a.id = u.watch_only_id \
+             WHERE u.spent_height IS NULL AND a.receiver_preimage IS NOT NULL \
+             AND u.utxo IS NOT NULL AND u.sender_randomness IS NOT NULL \
+             AND (?1 IS NULL OR u.confirm_height = ?1)",
+        )
+        .bind(confirmed_at)
+        .fetch_all(&self.pool)
+        .await?;
+
+        let mut coins = Vec::with_capacity(rows.len());
+        for row in rows {
+            let (Ok(sender_randomness), Ok(receiver_preimage), Ok(confirm_digest)) = (
+                Digest::try_from_hex(row.get::<String, _>("sender_randomness")),
+                Digest::try_from_hex(row.get::<String, _>("receiver_preimage")),
+                Digest::try_from_hex(row.get::<String, _>("block_digest")),
+            ) else {
+                continue;
+            };
+            let recovery = UtxoRecoveryData {
+                utxo: bincode::deserialize(&row.get::<Vec<u8>, _>("utxo"))?,
+                sender_randomness,
+                receiver_preimage,
+                aocl_index: row.get::<i64, _>("aocl_index").try_into()?,
+            };
+            coins.push(HeldCoin {
+                index_set: recovery.abs_i(),
+                confirm_height: row.get::<i64, _>("confirm_height").try_into()?,
+                confirm_digest,
+            });
+        }
+        Ok(coins)
     }
 
     /// Scan a block for incoming UTXOs to any watch-only address, persist the

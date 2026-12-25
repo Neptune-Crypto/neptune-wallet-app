@@ -30,7 +30,8 @@ export default function ImportWallet({
         checkSeedPhrase(seed.mnemonic).phrase,
         seed.numKeys,
         seed.startHeight || 0,
-        false
+        false,
+        seed.fast
       );
       await setCurrentWallet(walletID);
       onCreated();

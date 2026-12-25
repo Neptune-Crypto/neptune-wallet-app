@@ -380,6 +380,7 @@ mod tests {
                 num_keys: 100,
                 start_height: 0,
                 recover_from_sym_digest_keys,
+                ..Default::default()
             },
             network: Network::Main,
         };

@@ -64,6 +64,8 @@ export default function StartBlockField({
   "aria-label": ariaLabel,
   from,
   height,
+  fast = false,
+  quiet = false,
   latestBlock,
   onChange,
   size,
@@ -73,6 +75,10 @@ export default function StartBlockField({
   "aria-label"?: string;
   from: ScanFrom;
   height: number | null;
+  /** Whether the scan goes through the node's coin index. */
+  fast?: boolean;
+  /** Leaves out the line about the start of the chain, where the screen says it itself. */
+  quiet?: boolean;
   /** The newest block, or 0 while unknown. */
   latestBlock: number;
   onChange: (from: ScanFrom, height: number | null) => void;
@@ -106,7 +112,11 @@ export default function StartBlockField({
 
   let description: ReactNode;
   if (from === SCAN_FROM_START) {
-    description = "Every block is scanned: slowest, and always complete.";
+    if (!quiet) {
+      description = fast
+        ? "The whole chain is covered."
+        : "Every block is scanned: slowest, and always complete.";
+    }
   } else if (from !== SCAN_FROM_BLOCK && !error) {
     description =
       height === null

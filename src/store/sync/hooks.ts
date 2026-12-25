@@ -9,3 +9,9 @@ export const useSyncBlockData = () => {
 export const useLatestBlock = () => {
   return useAppSelector((state) => state.sync.latestBlock);
 };
+export const useRestoreProgress = () => {
+  return useAppSelector((state) => state.sync.restore);
+};
+export const useRestoreNotice = () => {
+  return useAppSelector((state) => state.sync.restoreNotice);
+};

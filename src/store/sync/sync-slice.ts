@@ -1,5 +1,6 @@
 import { requestLatestBlock, requestStartScanBlockStatus } from "@/utils/api/apis";
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { RestoreNotice, RestoreProgress } from "@/utils/restore";
+import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { SyncState } from "../types";
 
 const initialState: SyncState = {
@@ -12,6 +13,8 @@ const initialState: SyncState = {
     syncing: false,
     updated_to_tip: false,
   },
+  restore: null,
+  restoreNotice: null,
 };
 
 const syncSlice = createSlice({
@@ -30,6 +33,12 @@ const syncSlice = createSlice({
       state.syncedBlock = action.payload;
       state.latestBlock = action.payload;
     },
+    updateRestore: (state, action: PayloadAction<RestoreProgress | null>) => {
+      state.restore = action.payload;
+    },
+    updateRestoreNotice: (state, action: PayloadAction<RestoreNotice | null>) => {
+      state.restoreNotice = action.payload;
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(queryLatestBlock.fulfilled, (state, action) => {
@@ -38,6 +47,9 @@ const syncSlice = createSlice({
     builder.addCase(querySyncBlockStatus.fulfilled, (state, action) => {
       state.syncingData = action.payload.data;
       state.syncedBlock = action.payload.syncedBlock;
+      // A window opened after the events were sent gets these here.
+      state.restore = action.payload.data.restore ?? null;
+      state.restoreNotice = action.payload.data.restore_notice ?? null;
     });
     builder.addCase(handleFinishBlockStatus.fulfilled, (state, action) => {
       // syncedBlock comes from the event's cursor, never the node tip, so it
@@ -89,6 +101,12 @@ export const handleFinishBlockStatus = createAsyncThunk<
   };
 });
 
-export const { updateSyncedBlock, syncFinishBlock, raiseLatestBlock } = syncSlice.actions;
+export const {
+  updateSyncedBlock,
+  syncFinishBlock,
+  raiseLatestBlock,
+  updateRestore,
+  updateRestoreNotice,
+} = syncSlice.actions;
 
 export default syncSlice.reducer;

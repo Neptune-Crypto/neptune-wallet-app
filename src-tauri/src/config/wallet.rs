@@ -216,6 +216,11 @@ pub(crate) struct ScanConfig {
 
     #[serde(default)]
     pub(crate) recover_from_sym_digest_keys: bool,
+
+    /// Restore through the node's coin index, scanning only the blocks it
+    /// names, in place of every block from the start height.
+    #[serde(default)]
+    pub(crate) fast_restore: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -232,6 +237,7 @@ impl Default for ScanConfig {
             num_keys: default_num_keys(),
             start_height: 0,
             recover_from_sym_digest_keys: false,
+            fast_restore: false,
         }
     }
 }

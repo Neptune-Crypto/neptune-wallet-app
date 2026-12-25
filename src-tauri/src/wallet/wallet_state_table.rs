@@ -1,6 +1,9 @@
+use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 
+use anyhow::ensure;
 use anyhow::Result;
+use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
 use neptune_primitives::timestamp::Timestamp;
 use neptune_wallet::address::KeyType;
 use neptune_wallet::expected_utxo::ExpectedUtxo;
@@ -217,6 +220,19 @@ pub(crate) struct UtxoBlockInfo {
     pub(crate) timestamp: Timestamp,
 }
 
+const PARKED_UNTIL_ID: &str = "parked_until";
+
+/// Why the wallet is rolled back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RollBack {
+    /// The blocks above left the chain. A payment awaiting confirmation that
+    /// spends a coin of theirs is forgotten.
+    Fork,
+    /// The same chain is scanned again from there. Payments awaiting
+    /// confirmation stay.
+    Rescan,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Tip {
     pub(crate) height: u64,
@@ -250,7 +266,8 @@ impl UtxoDbData {
         })
     }
 
-    pub(crate) async fn create<'c, E>(&self, executor: E) -> anyhow::Result<()>
+    /// Returns the id of the new record.
+    pub(crate) async fn create<'c, E>(&self, executor: E) -> anyhow::Result<i64>
     where
         E: sqlx::Executor<'c, Database = Sqlite>,
     {
@@ -260,14 +277,14 @@ impl UtxoDbData {
 
         let confirmed_in_block = serde_json::to_string(&self.confirmed_in_block)?;
 
-        sqlx::query(query)
+        let created = sqlx::query(query)
             .bind(&self.hash)
             .bind(&data)
             .bind(&confirmed_in_block)
             .bind(self.confirm_height)
             .execute(executor)
             .await?;
-        Ok(())
+        Ok(created.last_insert_rowid())
     }
 }
 
@@ -418,8 +435,22 @@ impl WalletState {
     pub(crate) async fn persisted_tip_from_pool(
         pool: &Pool<Sqlite>,
     ) -> Result<Option<(u64, Digest)>> {
+        Self::read_tip(pool).await
+    }
+
+    /// The stored tip as `conn` sees it. A transaction that has written must
+    /// read through its own connection: any other may find the database
+    /// locked.
+    pub(crate) async fn tip_on(conn: &mut SqliteConnection) -> Result<Option<(u64, Digest)>> {
+        Self::read_tip(conn).await
+    }
+
+    async fn read_tip<'c, E>(executor: E) -> Result<Option<(u64, Digest)>>
+    where
+        E: sqlx::Executor<'c, Database = Sqlite>,
+    {
         let row = sqlx::query("SELECT value FROM wallet_state_keys WHERE id = 'tip'")
-            .fetch_one(pool)
+            .fetch_one(executor)
             .await;
 
         match row {
@@ -438,9 +469,14 @@ impl WalletState {
         tx: &mut SqliteConnection,
         utxos: Vec<UtxoDbData>,
     ) -> Result<()> {
+        let parked = !utxos.is_empty() && self.updater.has_parked_inputs(&mut *tx).await?;
         for utxo in utxos {
-            let tx = &mut *tx;
-            utxo.create(&mut *tx).await?;
+            let id = utxo.create(&mut *tx).await?;
+            if parked {
+                self.updater
+                    .link_found_coin(&mut *tx, id, &utxo.recovery_data.abs_i())
+                    .await?;
+            }
         }
 
         Ok(())
@@ -591,26 +627,135 @@ impl WalletState {
         Ok(())
     }
 
+    /// The unspent coins confirmed in the block at `height`.
+    pub(crate) async fn unspent_utxos_confirmed_at(&self, height: u64) -> Result<Vec<UtxoDbData>> {
+        let rows = sqlx::query(
+            "SELECT * FROM wallet_state_utxos WHERE spent_in_block IS NULL AND confirm_height = ?",
+        )
+        .bind(i64::try_from(height)?)
+        .fetch_all(&self.pool)
+        .await?;
+
+        rows.into_iter().map(UtxoDbData::from_row).collect()
+    }
+
+    /// The index sets of the coins on record as confirmed in the block at
+    /// `height`, spent or not.
+    pub(crate) async fn index_sets_confirmed_at(
+        &self,
+        tx: &mut SqliteConnection,
+        height: u64,
+    ) -> Result<HashSet<AbsoluteIndexSet>> {
+        let rows =
+            sqlx::query("SELECT recovery_data FROM wallet_state_utxos WHERE confirm_height = ?")
+                .bind(i64::try_from(height)?)
+                .fetch_all(&mut *tx)
+                .await?;
+
+        rows.into_iter()
+            .map(|row| {
+                let coin: UtxoRecoveryData = bincode::deserialize(&row.get::<Vec<u8>, _>(0))?;
+                Ok(coin.abs_i())
+            })
+            .collect()
+    }
+
+    /// The height a scan must reach before a payment whose coins are all
+    /// still parked counts as stranded.
+    async fn parked_until(tx: &mut SqliteConnection) -> Result<Option<u64>> {
+        let row = sqlx::query("SELECT value FROM wallet_state_keys WHERE id = ?")
+            .bind(PARKED_UNTIL_ID)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+        Ok(row.map(|row| row.get::<String, _>(0).parse()).transpose()?)
+    }
+
+    async fn raise_parked_until(&self, tx: &mut SqliteConnection, height: u64) -> Result<()> {
+        if Self::parked_until(&mut *tx)
+            .await?
+            .is_some_and(|until| until >= height)
+        {
+            return Ok(());
+        }
+        sqlx::query(
+            "INSERT INTO wallet_state_keys (id, value) VALUES (?1, ?2) \
+             ON CONFLICT(id) DO UPDATE SET value = ?2",
+        )
+        .bind(PARKED_UNTIL_ID)
+        .bind(height.to_string())
+        .execute(&mut *tx)
+        .await?;
+
+        Ok(())
+    }
+
+    /// Forgets the payments awaiting confirmation whose coins a rescan did
+    /// not find again, once the scan is past the blocks that could hold them.
+    /// Nothing links such a payment to a coin, so no block can end it.
+    pub(crate) async fn forget_stranded_payments(&self) -> Result<()> {
+        let mut tx = self.pool.begin().await?;
+        let Some(until) = Self::parked_until(&mut tx).await? else {
+            return Ok(());
+        };
+        let scanned_to = Self::tip_on(&mut tx).await?.map_or(0, |(tip, _)| tip);
+        if scanned_to < until {
+            return Ok(());
+        }
+
+        let forgotten = self.updater.forget_stranded(&mut tx).await?;
+        sqlx::query("DELETE FROM wallet_state_keys WHERE id = ?")
+            .bind(PARKED_UNTIL_ID)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+
+        for txid in forgotten {
+            info!("forgot payment {txid}: the rescan did not find its coins again");
+        }
+
+        Ok(())
+    }
+
     // Roll back state to a block defined by a height and a block hash.
     pub(crate) async fn roll_back(
         &self,
         tx: &mut SqliteConnection,
         height: u64,
         digest: Digest,
+        cause: RollBack,
     ) -> Result<()> {
         let height_i64 = height as i64;
 
-        let ids = sqlx::query("SELECT id FROM wallet_state_utxos WHERE confirm_height > ?")
-            .bind(height_i64)
-            .fetch_all(&mut *tx)
-            .await?
-            .into_iter()
-            .map(|row| row.get::<i64, _>(0))
-            .collect::<Vec<_>>();
+        // Set above the last block scanned, the tip would leave the blocks
+        // between unscanned.
+        ensure!(
+            Self::tip_on(&mut *tx)
+                .await?
+                .is_none_or(|(tip, _)| height <= tip),
+            "a rollback to block {height} would move the tip up"
+        );
 
-        self.updater
-            .try_clean_pending_by_utxo(&mut *tx, ids)
-            .await?;
+        if cause == RollBack::Fork {
+            let ids = sqlx::query("SELECT id FROM wallet_state_utxos WHERE confirm_height > ?")
+                .bind(height_i64)
+                .fetch_all(&mut *tx)
+                .await?
+                .into_iter()
+                .map(|row| row.get::<i64, _>(0))
+                .collect::<Vec<_>>();
+
+            self.updater
+                .try_clean_pending_by_utxo(&mut *tx, ids)
+                .await?;
+        }
+
+        // The coins deleted below come back as new records if the scan finds
+        // them again. The payments that spent them must find them then.
+        self.updater.park_inputs_above(&mut *tx, height_i64).await?;
+        if cause == RollBack::Rescan {
+            self.updater.park_orphaned_inputs(&mut *tx).await?;
+        }
 
         sqlx::query("DELETE FROM wallet_state_utxos WHERE confirm_height > ?")
             .bind(height_i64)
@@ -621,6 +766,14 @@ impl WalletState {
             .bind(height_i64)
             .execute(&mut *tx)
             .await?;
+
+        if cause == RollBack::Rescan {
+            self.updater.link_kept_coins(&mut *tx).await?;
+            // The coins of every payment known now were confirmed at or
+            // below the tip being left.
+            let scanned_to = Self::tip_on(&mut *tx).await?.map_or(0, |(tip, _)| tip);
+            self.raise_parked_until(&mut *tx, scanned_to).await?;
+        }
 
         // Drop watch-only receipts confirmed above the rollback height, and undo
         // spends recorded above it. The watch-only addresses themselves are
@@ -776,7 +929,7 @@ mod tests {
         // the row must survive but be unspent again.
         let mut tx = wallet_state.pool.begin().await.unwrap();
         wallet_state
-            .roll_back(&mut tx, 11, Digest::default())
+            .roll_back(&mut tx, 11, Digest::default(), RollBack::Fork)
             .await
             .unwrap();
         tx.commit().await.unwrap();
@@ -789,7 +942,7 @@ mod tests {
         // Rolling back below the confirmation height deletes the row.
         let mut tx = wallet_state.pool.begin().await.unwrap();
         wallet_state
-            .roll_back(&mut tx, 9, Digest::default())
+            .roll_back(&mut tx, 9, Digest::default(), RollBack::Fork)
             .await
             .unwrap();
         tx.commit().await.unwrap();

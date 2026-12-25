@@ -30,6 +30,8 @@ export const SYNC_HEIGHT_EVENT = "sync_height"; // Sync progress
 export const SYNC_STOP_EVENT = "sync_stop"; // Stop syncing
 export const SYNC_FINISH_EVENT = "sync_finish"; // Sync completed
 export const SYNC_NEW_BLOCK_EVENT = "syncing_new_block"; // A new block height is received
+export const RESTORE_PROGRESS_EVENT = "restore_progress"; // How far a fast restore is, null when it ends
+export const RESTORE_NOTICE_EVENT = "restore_notice"; // A fast restore did not go as chosen, null when that no longer holds
 
 export const SYNC_SENT_STATUS_EVENT = "send_state"; // Status when sending a transaction
 

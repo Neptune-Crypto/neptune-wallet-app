@@ -12,7 +12,7 @@ use crate::wallet::wallet_block::WalletBlock;
 
 impl super::WalletState {
     /// Return (height, digest) of the block that this wallet's state must be
-    /// rolled back to.
+    /// rolled back to. `tip` is the stored tip.
     ///
     /// Assume this wallet's tip is a block of height 12, and a reorganization
     /// of depth 2 has just happened, making the known blocks with height 12
@@ -28,6 +28,7 @@ impl super::WalletState {
     pub(crate) async fn find_rollback_luca(
         &self,
         new_block: &WalletBlock,
+        tip: Option<(u64, Digest)>,
     ) -> Result<Option<(u64, Digest)>> {
         debug!(
             "Checking fork for block {} {:x} {:x}",
@@ -36,7 +37,7 @@ impl super::WalletState {
             new_block.kernel.header.prev_block_digest
         );
 
-        let Some((old_tip_height, old_tip_hash)) = self.get_tip().await.context("get tip")? else {
+        let Some((old_tip_height, old_tip_hash)) = tip else {
             // If no tip is known, no rollback needed
             return Ok(None);
         };

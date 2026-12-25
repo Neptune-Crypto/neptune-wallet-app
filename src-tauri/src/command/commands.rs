@@ -17,6 +17,8 @@ use crate::rpc_client;
 use crate::wallet::block_cache::BlockCacheFile;
 use crate::wallet::block_cache::PersistBlockCache;
 use crate::wallet::fake_archival_state::generate_snapshot;
+use crate::wallet::fast_restore::Fallback;
+use crate::wallet::fast_restore::RescanError;
 use crate::wallet::sync::SyncState;
 use crate::wallet::wallet_file;
 
@@ -44,6 +46,9 @@ pub(crate) async fn set_remote_rest(rest: String) -> Result<()> {
     config.set_remote_rest(&rest).await.into_tauri_result()?;
 
     rpc_client::node_rpc_client().set_rest_server(rest);
+    if let Some(sync_state) = crate::service::try_get_state::<Arc<SyncState>>() {
+        sync_state.node_changed();
+    }
     Ok(())
 }
 
@@ -222,6 +227,8 @@ pub(crate) async fn check_password(password: String) -> Result<bool> {
     config.password_matches(&password).await.into_tauri_result()
 }
 
+/// `fast_restore` asks for an imported account to be restored through the
+/// node's coin index. A new account has nothing to restore.
 #[cfg_attr(feature = "gui", tauri::command)]
 pub(crate) async fn add_wallet(
     name: String,
@@ -229,6 +236,7 @@ pub(crate) async fn add_wallet(
     num_keys: u64,
     mut start_height: u64,
     is_new: bool,
+    fast_restore: bool,
 ) -> Result<i64> {
     let phrase = mnemonic.split_whitespace().map(|s| s.to_string()).collect();
 
@@ -252,6 +260,7 @@ pub(crate) async fn add_wallet(
         num_keys,
         start_height,
         recover_from_sym_digest_keys: false,
+        fast_restore: fast_restore && !is_new,
     };
 
     let config = crate::service::get_state::<Arc<Config>>();
@@ -474,7 +483,18 @@ pub(crate) fn send_in_progress() -> bool {
 
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
-pub(crate) async fn reset_to_height(height: u64) -> Result<()> {
+pub(crate) async fn reset_to_height(height: u64, fast: bool) -> Result<()> {
+    let state = crate::service::try_get_state_repeated::<Arc<SyncState>>(
+        10,
+        Duration::from_millis(300),
+        "reset_to_height",
+    )
+    .await;
+    let state = state.expect("State fetch of 'Arc<SyncState>' for reset_to_height must work.");
+    // Its own handle, taken before the node is asked anything. A switch of
+    // account must not move the rescan to the other account, and it drops
+    // the managed handle while the rescan may still be waiting or running.
+    let state: Arc<SyncState> = Arc::clone(&state);
     let tip: u64 = rpc_client::node_rpc_client()
         .get_tip_header()
         .await
@@ -488,15 +508,36 @@ pub(crate) async fn reset_to_height(height: u64) -> Result<()> {
             block_number(tip)
         ));
     }
-    let state = crate::service::try_get_state_repeated::<Arc<SyncState>>(
-        10,
-        Duration::from_millis(300),
-        "reset_to_height",
-    )
-    .await;
-    let state = state.expect("State fetch of 'Arc<SyncState>' for reset_to_height must work.");
-    state.reset_to_height(height).await.into_tauri_result()?;
-    Ok(())
+    state
+        .reset_to_height(height, fast)
+        .await
+        .map_err(rescan_error_text)
+}
+
+fn rescan_error_text(error: RescanError) -> String {
+    match error {
+        RescanError::Sending => "A payment is being sent. Rescan when it is done.".to_string(),
+        RescanError::Busy => "The scan is waiting for the node. Try again in a moment.".to_string(),
+        RescanError::NotScanned {
+            scanned_to: Some(tip),
+        } => format!(
+            "This account is scanned up to block {} so far. Use a start block at or below it.",
+            block_number(tip)
+        ),
+        RescanError::NotScanned { scanned_to: None } => {
+            "This account has not scanned a block yet. Try again in a moment.".to_string()
+        }
+        RescanError::NoFast(Fallback::NoIndex) => {
+            "This node keeps no coin index, so Fast is not available. Use Full instead.".to_string()
+        }
+        RescanError::NoFast(Fallback::Behind) => {
+            "This node's coin index is not up to date yet, so Fast is not available. Use Full, or try again later.".to_string()
+        }
+        RescanError::NoFast(Fallback::Capped) => {
+            "Fast is not available for this account on this node. Use Full instead.".to_string()
+        }
+        RescanError::Failed(e) => format!("{e:#?}"),
+    }
 }
 
 #[cfg_attr(feature = "gui", tauri::command)]
@@ -566,6 +607,22 @@ mod tests {
     use neptune_wallet::wallet_entropy::WalletEntropy;
 
     use super::*;
+
+    #[test]
+    fn a_refused_rescan_says_why() {
+        let above = RescanError::NotScanned {
+            scanned_to: Some(20_500),
+        };
+        assert!(rescan_error_text(above).contains("up to block 20,500"));
+        let fresh = RescanError::NotScanned { scanned_to: None };
+        assert!(rescan_error_text(fresh).contains("not scanned a block yet"));
+        assert!(rescan_error_text(RescanError::Sending).contains("payment is being sent"));
+        assert!(rescan_error_text(RescanError::Busy).contains("waiting for the node"));
+        let no_index = RescanError::NoFast(Fallback::NoIndex);
+        assert!(rescan_error_text(no_index).contains("keeps no coin index"));
+        let behind = RescanError::NoFast(Fallback::Behind);
+        assert!(rescan_error_text(behind).contains("not up to date yet"));
+    }
 
     #[test]
     fn block_numbers_are_grouped_by_thousands() {

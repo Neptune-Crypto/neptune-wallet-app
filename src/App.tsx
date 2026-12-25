@@ -1,4 +1,5 @@
 import { notify } from "@/utils/notify";
+import { RestoreNotice, RestoreProgress, restoreNoticeText } from "@/utils/restore";
 import { useAutoLock } from "@/utils/use-auto-lock";
 import "@mantine/charts/styles.css";
 import "@mantine/core/styles.css";
@@ -10,6 +11,8 @@ import { UpdateProvider } from "./components/update/update-context";
 import { UpdateHandler } from "./components/UpdateHandler"; // Path to the new component
 import WindowTitlebarCard from "./components/windowTitlebarCard";
 import {
+  RESTORE_NOTICE_EVENT,
+  RESTORE_PROGRESS_EVENT,
   SYNC_FINISH_EVENT,
   SYNC_HEIGHT_EVENT,
   SYNC_NEW_BLOCK_EVENT,
@@ -30,11 +33,14 @@ import {
   querySendPassword,
   querySettingActionData,
 } from "./store/settings/settings-slice";
+import { useRestoreNotice } from "./store/sync/hooks";
 import {
   handleFinishBlockStatus,
   queryLatestBlock,
   querySyncBlockStatus,
   raiseLatestBlock,
+  updateRestore,
+  updateRestoreNotice,
   updateSyncedBlock,
 } from "./store/sync/sync-slice";
 import { useCurrentWalledId } from "./store/wallet/hooks";
@@ -75,6 +81,19 @@ const InitApp = (): null => {
     // so the guard resets whenever the active account changes.
     lastSyncedHeight.current = null;
   }, [currentWalletID]);
+  // A notice arrives as an event and again with each status request. It is
+  // shown once.
+  const restoreNotice = useRestoreNotice();
+  const shownNotice = useRef("");
+  useEffect(() => {
+    const key = restoreNotice ? JSON.stringify(restoreNotice) : "";
+    if (restoreNotice && key !== shownNotice.current) {
+      const { title, message } = restoreNoticeText(restoreNotice);
+      // Sticky: it can come long after the scan was started.
+      notify.info(message, title, { sticky: true });
+    }
+    shownNotice.current = key;
+  }, [restoreNotice]);
   useEffect(() => {
     dispatch(queryCurrentPlatform());
     dispatch(checkAuthPassword());
@@ -136,6 +155,13 @@ const InitApp = (): null => {
     });
     listen<number>(SYNC_SENT_STATUS_EVENT, (event) => {
       dispatch(updateSendState(event.payload));
+    });
+    listen<RestoreProgress | null>(RESTORE_PROGRESS_EVENT, (event) => {
+      dispatch(updateRestore(event.payload));
+    });
+    // Null withdraws the last notice, so that the same one can show again.
+    listen<RestoreNotice | null>(RESTORE_NOTICE_EVENT, (event) => {
+      dispatch(updateRestoreNotice(event.payload));
     });
   }
   return null;

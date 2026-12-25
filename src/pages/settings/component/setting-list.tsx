@@ -259,7 +259,7 @@ export default function SettingList() {
       <EditRemoteModal opened={dialog === "node"} close={closeDialog} value={remoteUrl} />
       <ResetPasswordModal opened={dialog === "password"} close={closeDialog} />
       <SendPasswordModal opened={dialog === "sendPassword"} close={closeDialog} />
-      <ResyncModal opened={dialog === "rescan"} close={closeDialog} />
+      <ResyncModal opened={dialog === "rescan"} close={closeDialog} account={account?.name} />
       <BlockCacheModal opened={dialog === "cache"} close={closeDialog} />
       <ExportWalletModal id={walletId} opened={dialog === "seed"} closeModal={closeDialog} />
 
