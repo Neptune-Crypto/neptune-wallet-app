@@ -30,6 +30,9 @@ const REBUILD_DESCRIPTION =
   "Several new blocks arrived while your transaction was being proven, so it has to " +
   "be proven again, which restarts the wait.";
 
+const MANY_COINS_DESCRIPTION =
+  "Proving privately on this computer. With this many coins, it can take very long.";
+
 function phaseFromStatus(status: string): number {
   const match = status.match(/step (\d+)/);
   const step = match ? Number(match[1]) : 1;
@@ -50,7 +53,11 @@ export default function SendProgress({
   const now = useNow();
   const contacts = useAllContacts();
   const current = phaseFromStatus(status);
-  const rebuilding = status.includes("rebuild");
+  const provingDescription = status.includes("rebuild")
+    ? REBUILD_DESCRIPTION
+    : status.includes("many coins")
+      ? MANY_COINS_DESCRIPTION
+      : PHASES[0].description;
   const amount = sending.recipients.reduce(
     (sum, item) => bigNumberPlusToString(sum, item.amount || "0"),
     "0"
@@ -106,7 +113,7 @@ export default function SendProgress({
       <div className={classes.steps}>
         {PHASES.map((phase, index) => {
           const state = index < current ? "done" : index === current ? "active" : "todo";
-          const description = index === 0 && rebuilding ? REBUILD_DESCRIPTION : phase.description;
+          const description = index === 0 ? provingDescription : phase.description;
           return (
             <div key={phase.label} className={classes.step} data-state={state}>
               {state === "active" ? (

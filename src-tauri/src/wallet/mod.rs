@@ -56,6 +56,7 @@ pub(crate) mod fork;
 pub(crate) mod incoming_randomness;
 mod input;
 pub(crate) mod wallet_block;
+pub(crate) use input::CoinsNeeded;
 pub(crate) use input::InputSelectionRule;
 pub(crate) mod block_cache;
 mod key_cache;

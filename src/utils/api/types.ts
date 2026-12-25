@@ -128,3 +128,11 @@ export interface WatchOnlyAddressRecord {
   locked: string;
   next_release_date?: number;
 }
+
+export interface CoinsNeeded {
+  coins: number;
+  /** The most coins a send should take. */
+  limit: number;
+  /** The highest total, fee included, that `limit` coins cover. */
+  limit_total: string;
+}

@@ -4,6 +4,7 @@ import {
   WALLET_ACTIVITY_HISTORY,
   WALLET_AVAILABLE_UTXOS,
   WALLET_BALANCE,
+  WALLET_COINS_NEEDED,
   WALLET_FORGET_TX,
   WALLET_PENDING_HISTORY,
   WALLET_REQUIRES_LUSTRATION,
@@ -12,7 +13,7 @@ import {
 } from "@/constant";
 import service, { url } from "@/utils/api/service";
 import { handleServiceUrl } from "../url";
-import { SendTransactionParam } from "./types";
+import { CoinsNeeded, SendTransactionParam } from "./types";
 
 export const requestLatestBlock = ({ serverUrl }: { serverUrl: string }) => {
   let { rpc } = handleServiceUrl(serverUrl);
@@ -107,6 +108,16 @@ export const requiresLustrationRequest = ({
     url: url(`${rpc}${WALLET_REQUIRES_LUSTRATION}`),
     method: "POST",
     data: { ...param },
+  });
+};
+
+/** `total` is the amounts plus the fee, in NPT. */
+export const coinsNeededRequest = ({ serverUrl, total }: { serverUrl: string; total: string }) => {
+  let { rpc } = handleServiceUrl(serverUrl);
+  return service<CoinsNeeded>({
+    url: url(`${rpc}${WALLET_COINS_NEEDED}`),
+    method: "POST",
+    data: { total },
   });
 };
 

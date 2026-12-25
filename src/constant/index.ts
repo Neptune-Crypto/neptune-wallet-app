@@ -20,6 +20,8 @@ export const WALLET_STOP_SEND = "/rpc/send/stop";
 
 // Cheap pre-check (no proving) for whether a send would require lustration.
 export const WALLET_REQUIRES_LUSTRATION = "/rpc/requires_lustration";
+// How many coins a send takes, and the most it should take.
+export const WALLET_COINS_NEEDED = "/rpc/coins_needed";
 
 // Wallet balance
 export const WALLET_BALANCE = "/rpc/wallet/balance";
