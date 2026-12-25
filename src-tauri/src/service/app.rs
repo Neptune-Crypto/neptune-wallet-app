@@ -82,8 +82,10 @@ where
     I: Into<tauri::EventTarget>,
     S: Serialize + Clone,
 {
-    let app = crate::service::get_state::<tauri::AppHandle>();
-    let _ = app.emit_to(target, event, payload);
+    // Unit tests have no app.
+    if let Some(app) = crate::service::try_get_state::<tauri::AppHandle>() {
+        let _ = app.emit_to(target, event, payload);
+    }
     Ok(())
 }
 

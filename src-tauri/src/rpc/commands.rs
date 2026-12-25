@@ -85,22 +85,11 @@ async fn start_rpc_server_inner() -> Result<()> {
     drop(rpc_handler);
     trace!("Dropped handler");
 
-    if let Some(old) = crate::service::try_get_state::<Arc<SyncState>>() {
-        trace!("Got existing sync state");
-        old.cancel_sync().await;
-    }
-
     let config = crate::service::get_state::<Arc<Config>>();
     trace!("Got config state");
 
-    let sync_state = Arc::new(SyncState::new(&config).await.into_tauri_result()?);
-    trace!("Created sync state");
-
-    crate::service::manage_or_replace(sync_state.clone());
-    trace!("Called manage_or_replace to set sync state");
-
-    sync_state.sync().await;
-    trace!("sync() completed");
+    SyncState::restart_scan(&config).await.into_tauri_result()?;
+    trace!("Started the scan");
 
     super::start_rpc_server().await.into_tauri_result()?;
     trace!("Called start_rpc_server");
@@ -110,9 +99,9 @@ async fn start_rpc_server_inner() -> Result<()> {
 
 #[cfg_attr(feature = "gui", tauri::command)]
 pub(crate) async fn stop_rpc_server() -> Result<()> {
-    if let Some(sync_state) = crate::service::try_get_state::<Arc<SyncState>>() {
+    if crate::service::try_get_state::<Arc<SyncState>>().is_some() {
         super::stop_rpc_server().await.into_tauri_result()?;
-        sync_state.cancel_sync().await;
+        SyncState::stop_scan().await;
     };
 
     Ok(())

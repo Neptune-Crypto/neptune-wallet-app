@@ -68,6 +68,7 @@ sqlx_migrator = { version = "0.18.0", features = ["sqlite"] }
 strum = "0.27"
 thiserror = "2.0.12"
 tokio = { version = "1.44.1", features = ["full", "tracing"] }
+tokio-util = "0.7.19"
 tower-http = { version = "0.6.2", features = ["cors", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["std", "env-filter", "time", "fmt"] }
