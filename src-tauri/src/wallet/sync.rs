@@ -245,8 +245,8 @@ impl SyncState {
         self.update(height);
         // The rescan has begun by now. A block left in the cache gets the
         // same checks as a fetched one when the scan comes to it.
-        if let Err(e) = self.fake_archival_state.reset_to_height(height).await {
-            warn!("could not clear the block cache above block {height}: {e:#}");
+        if let Err(e) = self.fake_archival_state.clear_if_orphaned(height).await {
+            warn!("could not check the block cache, using it as it is: {e:#}");
         }
 
         Ok(())
@@ -702,20 +702,25 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::Instant;
 
+    use axum::Json;
     use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
     use neptune_wallet::secret_key_material::SecretKeyMaterial;
     use neptune_wallet::wallet_entropy::WalletEntropy;
+    use serde_json::json;
+    use serde_json::Value;
     use tokio::sync::MutexGuard;
 
     use super::*;
     use crate::command::commands::set_wallet_id;
     use crate::config::wallet::ScanConfig;
     use crate::rpc_client;
+    use crate::tests::rpc_block_from_test_data;
     use crate::tests::unit_test_dir;
 
     /// An app with one account, and a node that takes every request and never
     /// answers. Both are global, so the tests that use them take turns.
     struct SilentNode {
+        url: String,
         config: Arc<Config>,
         requests: Arc<AtomicUsize>,
         _turn: MutexGuard<'static, ()>,
@@ -755,9 +760,10 @@ mod tests {
                     });
                 }
             });
-            rpc_client::node_rpc_client().set_rest_server(url);
+            rpc_client::node_rpc_client().set_rest_server(url.clone());
 
             Self {
+                url,
                 config,
                 requests,
                 _turn: turn,
@@ -871,6 +877,47 @@ mod tests {
 
         state.cancel_sync().await;
         assert!(matches!(rescan.await.unwrap(), Err(RescanError::Stopped)));
+    }
+
+    /// A node that serves the test blocks and calls them `canonical` or not.
+    async fn node_with_blocks(canonical: bool) -> String {
+        let answer = move |Json(request): Json<Value>| async move {
+            let result = if request["method"] == "wallet_getBlocks" {
+                let [first, last] = [0, 1].map(|n| request["params"][n].as_u64().unwrap());
+                let blocks: Vec<_> = (first..=last)
+                    .filter_map(rpc_block_from_test_data)
+                    .collect();
+                json!({ "blocks": blocks })
+            } else {
+                json!({ "canonical": canonical })
+            };
+            Json(json!({ "jsonrpc": "2.0", "id": request["id"], "result": result }))
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let node = axum::Router::new().fallback(answer);
+        tokio::spawn(async move { axum::serve(listener, node).await });
+        url
+    }
+
+    #[tokio::test]
+    async fn a_rescan_keeps_the_cached_blocks_unless_the_node_disowns_them() {
+        for (canonical, kept) in [(Some(true), true), (Some(false), false), (None, true)] {
+            let silent = SilentNode::new(false).await;
+            let state = SyncState::new(&silent.config).await.unwrap();
+            let blocks = &state.fake_archival_state;
+            let url = node_with_blocks(canonical.unwrap_or(true)).await;
+            rpc_client::node_rpc_client().set_rest_server(url);
+            blocks.prepare(38260, 3).await.unwrap();
+
+            if canonical.is_none() {
+                rpc_client::node_rpc_client().set_rest_server(silent.url.clone());
+            }
+            state.reset_to_height(1, false).await.unwrap();
+
+            rpc_client::node_rpc_client().set_rest_server(String::new());
+            assert_eq!(kept, blocks.prepare(38260, 3).await.is_ok());
+        }
     }
 
     #[test]

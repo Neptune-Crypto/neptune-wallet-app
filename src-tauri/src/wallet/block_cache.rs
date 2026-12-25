@@ -13,6 +13,7 @@ use anyhow::Result;
 use enum_dispatch::enum_dispatch;
 use futures::lock::Mutex;
 use neptune_primitives::network::Network;
+use neptune_wallet::twenty_first::tip5::Digest;
 use serde::Serialize;
 use sqlx::prelude::*;
 use sqlx::sqlite::SqliteJournalMode;
@@ -21,6 +22,7 @@ use sqlx_migrator::Migrate;
 use sqlx_migrator::Migrator;
 use sqlx_migrator::Plan;
 use tracing::trace;
+use tracing::warn;
 
 use crate::wallet::wallet_block::WalletBlock;
 
@@ -64,7 +66,7 @@ impl PersistBlockCache {
     const BLOCK_BATCH_SIZE: u64 = 2000;
     const BLOCK_FILE_EXT: &str = "block";
     pub(crate) async fn new(data_dir: &Path, network: Network, cache_size: usize) -> Result<Self> {
-        let block_dir = data_dir.join(format!("{}_block", network));
+        let block_dir = Self::block_dir(data_dir, network);
         trace!("block_dir: {}", block_dir.to_string_lossy());
 
         if !block_dir.exists() {
@@ -105,6 +107,16 @@ impl PersistBlockCache {
             block_dir,
             memory_cache: MemoryBlockCache::new(cache_size),
         })
+    }
+
+    fn block_dir(data_dir: &Path, network: Network) -> PathBuf {
+        data_dir.join(format!("{network}_block"))
+    }
+
+    /// The heights of the blocks that go into the file with this number.
+    fn file_range(file_idx: u64) -> Range<i64> {
+        let start = (file_idx * Self::BLOCK_BATCH_SIZE) as i64;
+        (start..start + Self::BLOCK_BATCH_SIZE as i64).into()
     }
 
     fn block_path(&self, height: u64) -> PathBuf {
@@ -168,6 +180,7 @@ impl PersistBlockCache {
 
     pub(crate) async fn delete_block_file(file: PathBuf) -> Result<()> {
         let network_dir = file.parent().context("No parent directory")?;
+        let data_dir = network_dir.parent().context("No data directory")?;
         let tmp = network_dir.file_name().unwrap().to_string_lossy();
         let network_str = tmp.split('_').nth(0).context("No network")?;
         let network = Network::from_str(network_str).map_err(|_| anyhow!("Invalid network"))?;
@@ -176,17 +189,17 @@ impl PersistBlockCache {
         let batch_num = batch_num_str
             .parse::<u64>()
             .context("Invalid batch number")?;
-        let block_range = Range {
-            start: (batch_num * Self::BLOCK_BATCH_SIZE) as i64,
-            end: ((batch_num + 1) * Self::BLOCK_BATCH_SIZE) as i64,
-        };
-        let cache = Self::new(network_dir, network, 1).await?;
+        let cache = Self::new(data_dir, network, 1).await?;
+
+        // The index first: a scan under way then downloads these blocks again
+        // instead of looking for them in the file.
+        cache
+            .delete_block_range(Self::file_range(batch_num))
+            .await?;
 
         tokio::fs::remove_file(file)
             .await
             .map_err(|err| anyhow::anyhow!("Could not delete block file: {err}"))?;
-
-        cache.delete_block_range(block_range).await?;
         Ok(())
     }
 
@@ -200,45 +213,36 @@ impl PersistBlockCache {
         Ok(())
     }
 
-    pub(crate) fn list_cache_files(data_dir: &PathBuf) -> Result<Vec<BlockCacheFile>> {
+    pub(crate) fn list_cache_files(
+        data_dir: &Path,
+        network: Network,
+    ) -> Result<Vec<BlockCacheFile>> {
         let mut files = vec![];
-        let dirs = [
-            Network::Main,
-            Network::RegTest,
-            Network::TestnetMock,
-            Network::Testnet(0),
-        ]
-        .map(|network| (network.to_string(), format!("{}_blocks", network)));
-
-        for (network, dir) in dirs {
-            let path = PathBuf::from(data_dir).join(dir);
-            if path.exists() {
-                for entry in std::fs::read_dir(path)? {
-                    let entry = entry?;
-                    if entry.file_type()?.is_file() {
-                        let tmp = entry.file_name();
-                        let file_name = tmp.to_string_lossy();
-                        if file_name.ends_with(".block") {
-                            let batch_num = file_name
-                                .split('.')
-                                .nth(0)
-                                .context("No batch number")?
-                                .parse::<u64>()
-                                .context("Invalid batch number")?;
-                            files.push(BlockCacheFile {
-                                path: entry.path().to_string_lossy().to_string(),
-                                network: network.clone(),
-                                range: (
-                                    (batch_num * Self::BLOCK_BATCH_SIZE) as i64,
-                                    ((batch_num + 1) * Self::BLOCK_BATCH_SIZE) as i64,
-                                ),
-                                size: entry.metadata().unwrap().len(),
-                            });
-                        }
+        let path = Self::block_dir(data_dir, network);
+        if path.exists() {
+            for entry in std::fs::read_dir(path)? {
+                let entry = entry?;
+                if entry.file_type()?.is_file() {
+                    let tmp = entry.file_name();
+                    let file_name = tmp.to_string_lossy();
+                    if file_name.ends_with(".block") {
+                        let batch_num = file_name
+                            .split('.')
+                            .nth(0)
+                            .context("No batch number")?
+                            .parse::<u64>()
+                            .context("Invalid batch number")?;
+                        let range = Self::file_range(batch_num);
+                        files.push(BlockCacheFile {
+                            path: entry.path().to_string_lossy().to_string(),
+                            range: (range.start, range.end),
+                            size: entry.metadata()?.len(),
+                        });
                     }
                 }
             }
         }
+        files.sort_by_key(|file| file.range);
 
         Ok(files)
     }
@@ -247,7 +251,6 @@ impl PersistBlockCache {
 #[derive(Debug, Serialize)]
 pub(crate) struct BlockCacheFile {
     pub(crate) path: String,
-    pub(crate) network: String,
     pub(crate) range: (i64, i64),
     pub(crate) size: u64,
 }
@@ -322,6 +325,15 @@ impl BlockCache for PersistBlockCache {
             .map(|opt| opt.is_some())
     }
 
+    async fn highest_block_hash(&self) -> Result<Option<Digest>> {
+        let hash = sqlx::query_scalar::<_, String>(
+            "SELECT hash FROM block_cache ORDER BY height DESC LIMIT 1",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(hash.map(Digest::try_from_hex).transpose()?)
+    }
+
     async fn get_block_by_height(&self, height: u64) -> Result<Option<WalletBlock>> {
         if let Some(block) = self.memory_cache.get_block_by_height(height).await? {
             return Ok(Some(block));
@@ -332,7 +344,17 @@ impl BlockCache for PersistBlockCache {
             None => return Ok(None),
         };
 
-        Ok(Some(self.read_block_by_pos(height, pos, length).await?))
+        match self.read_block_by_pos(height, pos, length).await {
+            Ok(block) => Ok(Some(block)),
+            Err(e) => {
+                // A lost or cut-off file takes the blocks after this one with it.
+                // Out of the index, they are downloaded in batches.
+                warn!("dropping cached block {height} and the rest of its file: {e:#}");
+                let end = Self::file_range(height / Self::BLOCK_BATCH_SIZE).end;
+                self.delete_block_range((height as i64..end).into()).await?;
+                Ok(None)
+            }
+        }
     }
 }
 
@@ -383,6 +405,12 @@ impl BlockCache for MemoryBlockCache {
             .any(|b| b.kernel.header.height == height.into()))
     }
 
+    async fn highest_block_hash(&self) -> Result<Option<Digest>> {
+        let cache = self.cache.lock().await;
+        let highest = cache.iter().max_by_key(|b| b.kernel.header.height);
+        Ok(highest.map(|b| b.hash))
+    }
+
     async fn get_block_by_height(&self, height: u64) -> Result<Option<WalletBlock>> {
         let cache = self.cache.lock().await;
         if let Some(block) = cache
@@ -408,6 +436,7 @@ pub(super) trait BlockCache {
     async fn add_blocks<T: Iterator<Item = WalletBlock>>(&self, blocks: T) -> Result<()>;
     async fn add_blocks_temp<T: Iterator<Item = WalletBlock>>(&self, blocks: T) -> Result<()>;
     async fn has_block_by_height(&self, height: u64) -> Result<bool>;
+    async fn highest_block_hash(&self) -> Result<Option<Digest>>;
     async fn get_block_by_height(&self, height: u64) -> Result<Option<WalletBlock>>;
     async fn delete_block_by_start_height(&self, start_height: u64) -> Result<()>;
 }
@@ -443,6 +472,8 @@ fn encode_block(block: &WalletBlock) -> Result<Vec<u8>> {
         .map_err(|err| anyhow::anyhow!("Could not serialize block: {err}"))?;
     let mut buffer = vec![];
     let mut encoder = zstd::Encoder::with_dictionary(&mut buffer, 17, ZSTD_DICT)?;
+    // Damage that still decodes would otherwise go unnoticed.
+    encoder.include_checksum(true)?;
     encoder.write_all(&block_serialized)?;
     encoder.finish()?;
     Ok(buffer)
@@ -506,3 +537,119 @@ static ZSTD_DICT: &[u8] = &[
     29, 98, 210, 45, 40, 213, 210, 74, 85, 232, 163, 192, 239, 74, 193, 137, 66, 36, 41, 237, 27,
     143, 239, 178, 92, 127, 162, 165, 190, 102, 124, 77, 152, 250, 35,
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::unit_test_dir;
+    use crate::tests::wallet_block_from_test_data;
+
+    async fn cache_with(data_dir: &Path, heights: std::ops::Range<u64>) -> PersistBlockCache {
+        let cache = PersistBlockCache::new(data_dir, Network::Main, 10)
+            .await
+            .unwrap();
+        cache
+            .add_blocks(heights.map(|height| wallet_block_from_test_data(height).unwrap()))
+            .await
+            .unwrap();
+        cache
+    }
+
+    async fn cached(cache: &PersistBlockCache, height: u64) -> bool {
+        let block = cache.get_block_by_height(height).await.unwrap();
+        assert!(block
+            .as_ref()
+            .is_none_or(|block| u64::from(block.kernel.header.height) == height));
+        block.is_some()
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_block_is_missing_and_can_be_cached_again() {
+        let cache = cache_with(&unit_test_dir(), 38260..38264).await;
+        let (pos, _) = cache.find_block_by_height(38262).await.unwrap().unwrap();
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(cache.block_path(38262))
+            .unwrap()
+            .set_len(pos as u64 + 10)
+            .unwrap();
+
+        assert!(cached(&cache, 38261).await);
+        assert!(!cached(&cache, 38262).await);
+        assert!(!cache.has_block_by_height(38263).await.unwrap());
+
+        for height in 38262..38264 {
+            let block = wallet_block_from_test_data(height).unwrap();
+            cache.add_block(block).await.unwrap();
+            assert!(cached(&cache, height).await);
+        }
+    }
+
+    #[test]
+    fn a_changed_byte_makes_a_block_unreadable() {
+        let block = wallet_block_from_test_data(38260).unwrap();
+        let encoded = encode_block(&block).unwrap();
+        assert!(decode_block(&encoded).is_ok());
+
+        for at in (0..encoded.len()).step_by(encoded.len() / 50) {
+            let mut damaged = encoded.clone();
+            damaged[at] ^= 1;
+            assert!(decode_block(&damaged).is_err(), "byte {at}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_cache_file_is_listed_and_deleted_with_its_blocks() {
+        let data_dir = unit_test_dir();
+        let cache = cache_with(&data_dir, 38260..38262).await;
+        for file_idx in [2, 10] {
+            std::fs::write(cache.block_path(file_idx * 2000), "").unwrap();
+        }
+
+        let files = PersistBlockCache::list_cache_files(&data_dir, Network::Main).unwrap();
+        let ranges: Vec<_> = files.iter().map(|file| file.range).collect();
+        assert_eq!(vec![(4000, 6000), (20000, 22000), (38000, 40000)], ranges);
+        assert_eq!([0, 0], [files[0].size, files[1].size]);
+        assert!(files[2].size > 0);
+
+        let file = PathBuf::from(&files[2].path);
+        PersistBlockCache::delete_block_file(file.clone())
+            .await
+            .unwrap();
+        assert!(!file.exists());
+        assert!(!cache.has_block_by_height(38260).await.unwrap());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_can_be_deleted_while_a_scan_writes_to_it() {
+        let cache = cache_with(&unit_test_dir(), 38260..38261).await;
+        let file = cache.block_path(38260);
+        let deleting = tokio::spawn(async move {
+            for _ in 0..10 {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                if file.exists() {
+                    PersistBlockCache::delete_block_file(file.clone())
+                        .await
+                        .unwrap();
+                }
+            }
+        });
+
+        while !deleting.is_finished() {
+            for height in 38260..38270 {
+                let block = wallet_block_from_test_data(height).unwrap();
+                cache.add_block(block).await.unwrap();
+                cached(&cache, height).await;
+            }
+        }
+        deleting.await.unwrap();
+
+        for height in 38260..38270 {
+            if !cached(&cache, height).await {
+                let block = wallet_block_from_test_data(height).unwrap();
+                cache.add_block(block).await.unwrap();
+            }
+            assert!(cached(&cache, height).await);
+        }
+    }
+}

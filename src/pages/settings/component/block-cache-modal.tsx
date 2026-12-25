@@ -1,25 +1,41 @@
 import { delete_cache } from "@/commands/config";
 import DialogFooter from "@/components/dialog-footer";
 import EmptyTable from "@/components/empty-table";
-import { NETWORKS } from "@/constant";
 import { useAppDispatch } from "@/store/hooks";
 import { useCacheFiles } from "@/store/settings/hooks";
 import { queryDiskCacheFiles } from "@/store/settings/settings-slice";
 import { BlockCacheFile } from "@/store/types";
+import { formatSize } from "@/utils/format";
 import { notify } from "@/utils/notify";
 import { Button, FocusTrap, Modal, ScrollArea, Table, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
 
 export default function BlockCacheModal({ opened, close }: { opened: boolean; close: () => void }) {
-  const cacheFiles = useCacheFiles();
+  const files = useCacheFiles();
   const dispatch = useAppDispatch();
+  const [deletingAll, setDeletingAll] = useState(false);
   useEffect(() => {
     if (opened) {
       dispatch(queryDiskCacheFiles());
     }
   }, [dispatch, opened]);
-  const rows =
-    cacheFiles && cacheFiles.map((item, index) => <ChacheFileItem key={index} item={item} />);
+
+  async function deleteFiles(paths: string[]) {
+    try {
+      await delete_cache(paths);
+    } catch (error: any) {
+      notify.error(error, "Please try again.", "Couldn't delete the blocks");
+    }
+    // After an error too, as some files may be gone.
+    await dispatch(queryDiskCacheFiles());
+  }
+
+  async function deleteAll() {
+    setDeletingAll(true);
+    await deleteFiles(files.map((file) => file.path));
+    setDeletingAll(false);
+  }
+
   return (
     <Modal
       opened={opened}
@@ -28,56 +44,79 @@ export default function BlockCacheModal({ opened, close }: { opened: boolean; cl
       scrollAreaComponent={ScrollArea.Autosize}
     >
       <FocusTrap.InitialFocus />
-      <Text c="var(--ink-2)" mb={8}>
-        Downloaded blocks kept on disk. A deleted file is downloaded again when a sync needs it.
-      </Text>
-      {cacheFiles && cacheFiles.length > 0 ? (
-        <Table horizontalSpacing={0} verticalSpacing={9}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Network</Table.Th>
-              <Table.Th>Blocks</Table.Th>
-              <Table.Th />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>{rows}</Table.Tbody>
-        </Table>
+      {files.length > 0 ? (
+        <>
+          <Text c="var(--ink-2)" mb={8}>
+            Downloaded blocks, {formatSize(files.reduce((sum, file) => sum + file.size, 0))} on
+            disk. Deleting them does not affect your coins or history. The wallet downloads them
+            again when a scan needs them.
+          </Text>
+          <Table horizontalSpacing={0} verticalSpacing={9}>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Blocks</Table.Th>
+                <Table.Th ta="right">Size</Table.Th>
+                <Table.Th />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {files.map((file) => (
+                <CacheFileRow
+                  key={file.path}
+                  file={file}
+                  disabled={deletingAll}
+                  onDelete={() => deleteFiles([file.path])}
+                />
+              ))}
+            </Table.Tbody>
+          </Table>
+        </>
       ) : (
-        <EmptyTable message="No cache files" />
+        <EmptyTable message="No blocks on disk" />
       )}
       <DialogFooter>
-        <Button onClick={close}>OK</Button>
+        {files.length > 0 && (
+          <Button variant="default" loading={deletingAll} onClick={deleteAll}>
+            Delete all
+          </Button>
+        )}
+        <Button onClick={close}>Close</Button>
       </DialogFooter>
     </Modal>
   );
 }
 
-function ChacheFileItem({ item }: { item: BlockCacheFile }) {
-  const dispatch = useAppDispatch();
+function CacheFileRow({
+  file,
+  disabled,
+  onDelete,
+}: {
+  file: BlockCacheFile;
+  disabled: boolean;
+  onDelete: () => Promise<void>;
+}) {
   const [loading, setLoading] = useState(false);
-  async function deleteCache() {
+  const blocks = `${file.range[0].toLocaleString("en-US")} to ${(file.range[1] - 1).toLocaleString("en-US")}`;
+  async function deleteFile() {
     setLoading(true);
-    try {
-      await delete_cache(item.path);
-      dispatch(queryDiskCacheFiles());
-      notify.success("Cache file deleted");
-    } catch (error: any) {
-      notify.error(error, "Please try again.", "Couldn't delete cache file");
-    }
+    await onDelete();
     setLoading(false);
   }
   return (
     <Table.Tr>
-      <Table.Td>
-        {NETWORKS.find((network) => network.value === item.network)?.label ?? item.network}
-      </Table.Td>
-      <Table.Td>
-        {item.range && item.range.length > 1
-          ? `${item.range[0].toLocaleString("en-US")} to ${item.range[1].toLocaleString("en-US")}`
-          : "Unknown"}
+      <Table.Td>{blocks}</Table.Td>
+      <Table.Td ta="right" style={{ fontVariantNumeric: "tabular-nums" }}>
+        {formatSize(file.size)}
       </Table.Td>
       <Table.Td ta="right">
-        <Button variant="default" size="xs" loading={loading} onClick={() => deleteCache()}>
+        <Button
+          variant="default"
+          size="xs"
+          aria-label={`Delete blocks ${blocks}`}
+          loading={loading}
+          disabled={disabled}
+          onClick={deleteFile}
+        >
           Delete
         </Button>
       </Table.Td>

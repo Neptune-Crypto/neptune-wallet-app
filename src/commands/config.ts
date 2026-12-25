@@ -41,6 +41,6 @@ export async function set_auto_lock_minutes(minutes: number) {
 export async function get_list_cache(): Promise<BlockCacheFile[]> {
   return await invoke("list_cache", {});
 }
-export async function delete_cache(path: String): Promise<boolean> {
-  return await invoke("delete_cache", { path });
+export async function delete_cache(paths: string[]) {
+  await invoke("delete_cache", { paths });
 }
