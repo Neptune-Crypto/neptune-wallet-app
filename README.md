@@ -136,8 +136,8 @@ network.
 - When you send, the wallet asks the node for data about the coins you are spending and passes
   the payment to the network through it. The node learns only what the published payment would
   reveal, together with your IP address, even if you cancel the payment before it is sent.
-- **Import randomness** reveals more: the node learns which coins on the blockchain the imported
-  ones are, and can recognise them later when they are spent.
+- **Import randomness** tells the node roughly when each imported coin was received, and lets it
+  recognise the coin later when it is spent.
 - Some older coins have to be made public before they can be spent; this is a network rule.
   The app asks first (**Reveal & send**). Those coins' amounts and the address that holds them
   become public, and your other coins are not affected.

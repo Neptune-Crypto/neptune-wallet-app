@@ -177,16 +177,33 @@ impl super::WalletState {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+    use std::sync::Mutex;
+
+    use axum::Json;
+    use neptune_consensus::transaction::utxo::Utxo;
+    use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
+    use neptune_mutator_set::ms_membership_proof::MsMembershipProof;
+    use neptune_mutator_set::mutator_set_accumulator::MutatorSetAccumulator;
     use neptune_primitives::network::Network;
+    use neptune_rpc_api::model::message::BlockAoclInfo;
+    use neptune_rpc_api::model::wallet::mutator_set::RpcIndexedAoclAuthPaths;
+    use neptune_rpc_api::model::wallet::mutator_set::RpcMsMembershipProofPrivacyPreserving;
     use neptune_wallet::address::SpendingKey;
+    use neptune_wallet::twenty_first::tip5::Tip5;
     use neptune_wallet::wallet_entropy::WalletEntropy;
+    use serde_json::json;
+    use serde_json::Value;
     use tracing_test::traced_test;
 
     use super::*;
     use crate::config::wallet::ScanConfig;
     use crate::config::wallet::WalletConfig;
+    use crate::rpc_client::NodeRpcClient;
     use crate::tests::load_incoming_randomness;
     use crate::tests::test_wallet_db;
+    use crate::tests::wallet_block_from_test_data;
     use crate::wallet::WalletState;
 
     async fn setup_wallet(num_future_keys: u64) -> WalletState {
@@ -204,6 +221,152 @@ mod tests {
 
         let db_path = test_wallet_db().await;
         WalletState::new(config.clone(), &db_path).await.unwrap()
+    }
+
+    /// Coins of the wallet, one for each AOCL leaf from 0 on.
+    fn coins_of(wallet: &WalletState, count: u64) -> Vec<IncomingUtxoRecoveryData> {
+        let keys = wallet.keys(
+            Range {
+                start: 0,
+                end: count,
+            },
+            KeyType::Symmetric,
+        );
+        let coin = |(index, key): &(u64, Arc<SpendingKey>)| {
+            let amount = NativeCurrencyAmount::coins(1);
+            IncomingUtxoRecoveryData {
+                utxo: Utxo::new_native_currency(Digest::default(), amount),
+                sender_randomness: Tip5::hash(index),
+                receiver_preimage: key.privacy_preimage(),
+                aocl_index: *index,
+            }
+        };
+        keys.iter().map(coin).collect()
+    }
+
+    /// The test block at `height`, with a made-up range of AOCL leaves.
+    fn block_with(height: u64, range: std::ops::RangeInclusive<u64>) -> BlockAoclInfo {
+        let block = wallet_block_from_test_data(height).unwrap();
+        BlockAoclInfo {
+            header: (&block.kernel.header).into(),
+            block_hash: block.hash,
+            min_aocl_index: *range.start(),
+            max_aocl_index: *range.end(),
+        }
+    }
+
+    /// Starts a node that holds the coins, all unspent, and names `blocks` as
+    /// the possible origin of each. Returns a client and the requests it sends.
+    async fn node_with(
+        coins: &[IncomingUtxoRecoveryData],
+        blocks: Vec<BlockAoclInfo>,
+    ) -> (NodeRpcClient, Arc<Mutex<Vec<Value>>>) {
+        let mut set = MutatorSetAccumulator::default();
+        let mut proofs: Vec<(Digest, MsMembershipProof)> = vec![];
+        for coin in coins {
+            let (item, record) = (Tip5::hash(&coin.utxo), coin.addition_record());
+            for (item, proof) in &mut proofs {
+                proof.update_from_addition(*item, &set, &record).unwrap();
+            }
+            let proof = set.prove(item, coin.sender_randomness, coin.receiver_preimage);
+            proofs.push((item, proof));
+            set.add(&record);
+        }
+        let proof_of = move |(coin, (_, proof)): (&IncomingUtxoRecoveryData, _)| {
+            let proof: MsMembershipProof = proof;
+            let paths = BTreeMap::from([(coin.aocl_index, proof.auth_path_aocl.into())]);
+            let proof = RpcMsMembershipProofPrivacyPreserving {
+                aocl_auth_paths: RpcIndexedAoclAuthPaths(paths),
+                target_chunks: proof.target_chunks.into(),
+            };
+            let index_set = UtxoRecoveryData::from(coin.clone()).abs_i();
+            (json!([[index_set]]), json!(proof))
+        };
+        let proofs: Vec<(Value, Value)> = coins.iter().zip(proofs).map(proof_of).collect();
+        let set = json!(neptune_rpc_api::model::block::body::RpcMutatorSetAccumulator::from(&set));
+
+        let asked = Arc::new(Mutex::new(vec![]));
+        let log = asked.clone();
+        let answer = move |Json(request): Json<Value>| async move {
+            log.lock().unwrap().push(request.clone());
+            let result = match request["method"].as_str().unwrap() {
+                "archival_areBloomIndicesSet" => json!({ "areSet": false }),
+                "wallet_restoreMembershipProof" => {
+                    let proof = proofs.iter().find(|(coin, _)| *coin == request["params"]);
+                    json!({ "snapshot": {
+                        "syncedHeight": 38289,
+                        "syncedHash": Digest::default(),
+                        "syncedMutatorSet": set,
+                        "membershipProofs": [proof.unwrap().1],
+                    }})
+                }
+                "archival_utxoOriginFromAbsoluteIndices" => json!({ "blockInfos": blocks }),
+                other => panic!("the import has no need for {other}"),
+            };
+            Json(json!({ "jsonrpc": "2.0", "id": request["id"], "result": result }))
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let node = axum::Router::new().fallback(answer);
+        tokio::spawn(async move { axum::serve(listener, node).await });
+
+        (NodeRpcClient::new(&url), asked)
+    }
+
+    #[tokio::test]
+    async fn an_import_does_not_tell_the_node_which_coins_it_is_for() {
+        let wallet = setup_wallet(5).await;
+        let coins = coins_of(&wallet, 5);
+        let blocks = vec![
+            block_with(38262, 5..=9),
+            block_with(38260, 0..=2),
+            block_with(38261, 3..=4),
+        ];
+        let (node, asked) = node_with(&coins, blocks).await;
+
+        let recovered = wallet.import_randomness(&node, coins.clone()).await;
+
+        let index_sets = coins.iter().map(|coin| {
+            let recovery_data: UtxoRecoveryData = coin.clone().into();
+            recovery_data.abs_i()
+        });
+        let allowed = index_sets.flat_map(|set| [json!([set]), json!([[set]])]);
+        let allowed = allowed.collect_vec();
+        for request in asked.lock().unwrap().iter() {
+            assert!(allowed.contains(&request["params"]), "sent: {request}");
+        }
+        assert_eq!(NativeCurrencyAmount::coins(5), recovered.unwrap());
+        let mut found = wallet.get_utxos().await.unwrap();
+        found.sort_by_key(|coin| coin.recovery_data.aocl_index);
+        let found: Vec<_> = found
+            .iter()
+            .map(|coin| {
+                let block = &coin.confirmed_in_block;
+                assert_eq!(
+                    block.block_height,
+                    u64::try_from(coin.confirm_height).unwrap()
+                );
+                (block.block_height, block.block_digest, block.timestamp)
+            })
+            .collect();
+        let expected = [38260, 38260, 38260, 38261, 38261].map(|height| {
+            let block = wallet_block_from_test_data(height).unwrap();
+            (height, block.hash, block.kernel.header.timestamp)
+        });
+        assert_eq!(expected.to_vec(), found);
+    }
+
+    #[tokio::test]
+    async fn a_coin_from_a_block_the_node_does_not_name_is_left_out() {
+        let wallet = setup_wallet(3).await;
+        let coins = coins_of(&wallet, 3);
+        let blocks = vec![block_with(38260, 0..=0), block_with(38262, 2..=2)];
+        let (node, _) = node_with(&coins, blocks).await;
+
+        let recovered = wallet.import_randomness(&node, coins).await.unwrap();
+
+        assert_eq!(NativeCurrencyAmount::coins(2), recovered);
+        assert_eq!(2, wallet.get_utxos().await.unwrap().len());
     }
 
     fn incoming_randomness_38343() -> Vec<IncomingUtxoRecoveryData> {

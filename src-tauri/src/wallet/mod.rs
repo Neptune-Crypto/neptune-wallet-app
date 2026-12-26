@@ -46,7 +46,7 @@ use wallet_state_table::UtxoDbData;
 use crate::config::wallet::ScanConfig;
 use crate::config::wallet::WalletConfig;
 use crate::config::Config;
-use crate::rpc_client;
+use crate::rpc_client::NodeRpcClient;
 use crate::wallet::wallet_block::WalletBlock;
 
 mod address_balances;
@@ -228,6 +228,7 @@ impl WalletState {
 
     pub(crate) async fn import_randomness(
         &self,
+        node: &NodeRpcClient,
         incoming_utxos: Vec<IncomingUtxoRecoveryData>,
     ) -> Result<NativeCurrencyAmount> {
         // Deduplicate recovery data, such that repeated entries don't lead to
@@ -269,12 +270,9 @@ impl WalletState {
         }
 
         // Only import not-yet-spent UTXOs
-        let incoming_utxos = Self::filter_unspent_utxos(incoming_utxos, |absis| async move {
-            rpc_client::node_rpc_client()
-                .are_bloom_indices_set(absis)
-                .await
-        })
-        .await?;
+        let incoming_utxos =
+            Self::filter_unspent_utxos(incoming_utxos, |absis| node.are_bloom_indices_set(absis))
+                .await?;
         let value = incoming_utxos
             .iter()
             .map(|x| x.utxo.get_native_currency_amount())
@@ -290,10 +288,7 @@ impl WalletState {
             let index_set = incoming.abs_i();
 
             let aocl_index = incoming.aocl_index;
-            let msmps_recovery_data = match rpc_client::node_rpc_client()
-                .restore_msmps(vec![index_set])
-                .await
-            {
+            let msmps_recovery_data = match node.restore_msmps(vec![index_set]).await {
                 Ok(msmp) => msmp,
                 Err(e) => {
                     warn!("Skipped a coin of the imported randomness, as it could not be checked: {e:#}");
@@ -341,8 +336,8 @@ impl WalletState {
         let mut new_utxos = vec![];
         let mut total_recovered = NativeCurrencyAmount::zero();
         for recovery_data in confirmed_valid {
-            let resp = rpc_client::node_rpc_client()
-                .find_utxo_origin(recovery_data.addition_record())
+            let resp = node
+                .utxo_origin(recovery_data.abs_i(), recovery_data.aocl_index)
                 .await?;
 
             let Some((block_digest, block_header)) = resp else {
