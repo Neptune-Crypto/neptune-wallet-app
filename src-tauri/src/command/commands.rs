@@ -567,30 +567,17 @@ pub(crate) async fn list_cache() -> Result<Vec<BlockCacheFile>> {
     let config = crate::service::get_state::<Arc<Config>>();
     let network = config.get_network().await.into_tauri_result()?;
     let data_dir = config.get_data_dir().await.into_tauri_result()?;
-    let mut files = PersistBlockCache::list_cache_files(&data_dir).into_tauri_result()?;
-    let sync_state = crate::service::try_get_state_repeated::<Arc<SyncState>>(
-        10,
-        Duration::from_millis(300),
-        "list_cache",
-    )
-    .await;
-    let sync_state = sync_state.expect("State fetch of 'Arc<SyncState>' for list_cache must work.");
-    let sync_state = sync_state.status().await;
-
-    files.retain(|file| {
-        !(file.network == network.to_string() && file.range.1 > sync_state.height as i64)
-    });
-
-    Ok(files)
+    PersistBlockCache::list_cache_files(&data_dir, network).into_tauri_result()
 }
 
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
-pub(crate) async fn delete_cache(path: String) -> Result<()> {
-    let path = PathBuf::from(path);
-    PersistBlockCache::delete_block_file(path)
-        .await
-        .into_tauri_result()?;
+pub(crate) async fn delete_cache(paths: Vec<PathBuf>) -> Result<()> {
+    for path in paths {
+        PersistBlockCache::delete_block_file(path)
+            .await
+            .into_tauri_result()?;
+    }
     Ok(())
 }
 

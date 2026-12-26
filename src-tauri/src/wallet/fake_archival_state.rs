@@ -8,6 +8,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::range::Range;
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::bail;
 use anyhow::ensure;
@@ -135,6 +136,24 @@ impl FakeArchivalState {
         self.block_cache
             .delete_block_by_start_height(height + 1)
             .await?;
+        Ok(())
+    }
+
+    /// Clears the cached blocks above `height` if the node says that the
+    /// highest cached block is not on its chain.
+    pub(crate) async fn clear_if_orphaned(&self, height: u64) -> Result<()> {
+        let Some(highest) = self.block_cache.highest_block_hash().await? else {
+            return Ok(());
+        };
+        let request = rpc_client::node_rpc_client().is_block_canonical(highest);
+        let request = tokio::time::timeout(Duration::from_secs(5), request);
+        let canonical = self
+            .unless_stopped(request)
+            .await?
+            .context("the node did not answer in time")??;
+        if !canonical {
+            self.reset_to_height(height).await?;
+        }
         Ok(())
     }
 }

@@ -156,8 +156,10 @@ export interface SettingsState {
 
 export interface BlockCacheFile {
   path: string;
-  network: string;
-  range: number[];
+  /** The first block, and the one after the last. */
+  range: [number, number];
+  /** In bytes. */
+  size: number;
 }
 
 export interface SettingActionData {
