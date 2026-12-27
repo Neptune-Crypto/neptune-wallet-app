@@ -1,0 +1,121 @@
+import { ExecutionHistory } from "@/database/types/localhistory";
+import { MerageHistory } from "@/store/types";
+import { activityEntries, dailyTotals } from "@/utils/activity";
+import { HistoryData } from "@/utils/api/types";
+import assert from "node:assert";
+import test from "node:test";
+
+const coin = (height: number, amount: string, more: Partial<HistoryData> = {}): HistoryData => ({
+  amount,
+  height,
+  timestamp: height * 1000,
+  index: height,
+  release_date: null,
+  txid: "",
+  ...more,
+});
+
+const send = (txid: string, fee: string) =>
+  ({
+    txid,
+    fee,
+    priorityFee: "0",
+    address: "a",
+    outputs: [],
+    batchOutput: [],
+  }) as unknown as ExecutionHistory;
+
+test("Coins of one block become one entry with the net amount", () => {
+  const entries = activityEntries(
+    [
+      coin(10, "-25.0000000000000000000000000000000000", { index: 1, txid: "t1" }),
+      coin(11, "3.5", { index: 2 }),
+      coin(10, "5.25", { index: 3, txid: "t1" }),
+    ],
+    [send("t0", "9"), send("t1", "0.05"), send("t1", "0.07")],
+    "All"
+  );
+  assert.deepStrictEqual(
+    entries.map((e) => [e.height, e.changeAmount, e.message, e.txid, e.fee]),
+    [
+      [11, "+ 3.5000", "Received 3.5000", undefined, undefined],
+      [10, "- 19.7500", "Sent 19.7500", "t1", "0.05"],
+    ]
+  );
+  assert.deepStrictEqual(entries[1].utxos, [
+    { id: 1, amount: "-25.0000000000000000000000000000000000" },
+    { id: 3, amount: "5.25" },
+  ]);
+});
+
+test("A filter keeps entries by the sign of the net amount", () => {
+  const coins = [coin(1, "-5"), coin(1, "7"), coin(2, "-5"), coin(2, "1")];
+  const heights = (type: string) => activityEntries(coins, [], type).map((e) => e.height);
+  assert.deepStrictEqual(heights("All"), [2, 1]);
+  assert.deepStrictEqual(heights("Received"), [1]);
+  assert.deepStrictEqual(heights("Sent"), [2]);
+  assert.deepStrictEqual(activityEntries([], [], "All"), []);
+});
+
+test("An entry names each receiving address of its block once", () => {
+  const on = (key_index: number) => ({
+    received_on: { key_type: "Generation" as const, key_index },
+  });
+  const [entry] = activityEntries(
+    [coin(1, "1", on(4)), coin(1, "1", on(2)), coin(1, "1", on(4)), coin(2, "1", on(9))],
+    [],
+    "All"
+  ).slice(1);
+  assert.deepStrictEqual(
+    entry.receivedOn?.map((key) => key.key_index),
+    [4, 2]
+  );
+});
+
+const entry = (at: Date, changeAmount: string) =>
+  ({ timestamp: at.getTime(), changeAmount }) as MerageHistory;
+
+test("Daily totals cover 30 calendar days up to today", () => {
+  const now = new Date(2026, 11, 27, 0, 30).getTime();
+  const days = dailyTotals(
+    [
+      entry(new Date(2026, 11, 27, 0, 10), "+ 2.5000"),
+      entry(new Date(2026, 11, 26, 23, 59), "- 1.0000"),
+      entry(new Date(2026, 11, 26, 0, 0), "+ 4.0000"),
+      entry(new Date(2026, 11, 26, 12, 0), "+ 0.5000"),
+      entry(new Date(2026, 10, 28, 0, 0), "+ 8.0000"),
+      entry(new Date(2026, 10, 27, 23, 59), "+ 16.0000"),
+    ],
+    now
+  );
+  assert.strictEqual(days.length, 30);
+  assert.deepStrictEqual(
+    days.filter((day) => day.Received || day.Sent).map((day) => [day.data, day.Received, day.Sent]),
+    [
+      ["28 Nov", 8, 0],
+      ["26 Dec", 4.5, 1],
+      ["Today", 2.5, 0],
+    ]
+  );
+  assert.deepStrictEqual(dailyTotals([entry(new Date(2026, 9, 1), "+ 1.0000")], now), []);
+});
+
+test("Daily totals count each day once when the clocks change", () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "Europe/Amsterdam";
+  try {
+    // 25 October 2026 has 25 hours.
+    const days = dailyTotals(
+      [entry(new Date(2026, 9, 25, 12), "+ 3.0000")],
+      new Date(2026, 9, 26, 23, 30).getTime()
+    );
+    assert.strictEqual(new Set(days.map((day) => day.data)).size, 30);
+    assert.strictEqual(
+      days.reduce((sum, day) => sum + day.Received, 0),
+      3
+    );
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});

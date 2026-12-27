@@ -28,6 +28,9 @@ function LegendKey({ color, label }: { color: string; label: string }) {
 
 export default function HistoryPage() {
   const [section, setSection] = useState("activity");
+  // The coins are drawn when their tab first opens. After that the tab stays
+  // mounted, to keep the selection.
+  const [utxosOpened, setUtxosOpened] = useState(false);
   const [historyType, setHistoryType] = useState("All");
   const [showChart, setShowChart] = useLocalStorage({
     key: "history-chart",
@@ -81,7 +84,10 @@ export default function HistoryPage() {
     <WithTitlePageHeader title="History">
       <Tabs
         value={section}
-        onChange={(value) => setSection(value ?? "activity")}
+        onChange={(value) => {
+          setSection(value ?? "activity");
+          if (value === "utxos") setUtxosOpened(true);
+        }}
         style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
       >
         <Tabs.List mb="md">
@@ -189,7 +195,7 @@ export default function HistoryPage() {
               Your balance is made up of individual coins called UTXOs (unspent transaction
               outputs). Select any below to spend them in a specific transaction.
             </Text>
-            <NewUtxoTable />
+            {utxosOpened && <NewUtxoTable />}
           </ScrollArea>
         </Tabs.Panel>
       </Tabs>
