@@ -3,13 +3,16 @@ import ContactAvatar from "@/components/contact-avatar";
 import DialogFooter from "@/components/dialog-footer";
 import Disclosure from "@/components/disclosure";
 import MonoText from "@/components/mono-text";
+import PaymentSteps from "@/components/payment-steps";
 import Tag from "@/components/tag";
 import TxOutputs from "@/components/tx-outputs";
 import { useAllContacts } from "@/store/contact/hooks";
+import { useChainTip } from "@/store/sync/hooks";
 import { MerageHistory } from "@/store/types";
 import { bigNumberPlusToString } from "@/utils/common";
 import { contactDisplayName } from "@/utils/contact-name";
 import { formatExact } from "@/utils/format";
+import { confirmationsText, incomingSteps } from "@/utils/incoming";
 import { buildOutputGroups } from "@/utils/tx-output";
 import { useForgetPending } from "@/utils/use-forget-pending";
 import { Box, Button, Flex, FocusTrap, Modal, ScrollArea, Text } from "@mantine/core";
@@ -59,6 +62,7 @@ function counted(count: number, one: string, many: string) {
 
 export default function DetailModal({ detail, opened, onClose }: Props) {
   const contacts = useAllContacts();
+  const tip = useChainTip();
   const { confirmForget, forgetting } = useForgetPending();
   const history = detail?.history;
   const incoming = !!history && !history.changeAmount.startsWith("-");
@@ -103,11 +107,24 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
                   ? `${detail.pending ? "Started " : ""}${formatExact(history.timestamp)}`
                   : "",
                 history.height ? `block ${history.height.toLocaleString("en-US")}` : "",
+                confirmationsText(history.height, tip),
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </Text>
           </Flex>
+          {history.detectedAt && (
+            <PaymentSteps
+              steps={incomingSteps(
+                {
+                  detected_at: history.detectedAt,
+                  dropped: false,
+                  block: { height: history.height, timestamp: history.timestamp },
+                },
+                tip
+              )}
+            />
+          )}
           {recipients.length > 0 && (
             <Box mt={14}>
               <Text fw={620}>To</Text>

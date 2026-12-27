@@ -9,6 +9,11 @@ export const WALLET_ACTIVITY_HISTORY = "/rpc/wallet/history";
 
 export const WALLET_AVAILABLE_UTXOS = "/rpc/wallet/available_utxos";
 
+// The account's incoming payments, as the wallet has them on record
+export const WALLET_INCOMING = "/rpc/wallet/incoming";
+// The same, after a look in the node's mempool
+export const MEMPOOL_INCOMING = "/rpc/mempool/incoming";
+
 // Transaction history in progress
 export const WALLET_PENDING_HISTORY = "/rpc/mempool/pendingtx";
 // Cancel transaction /rpc/forget_tx/${txid}

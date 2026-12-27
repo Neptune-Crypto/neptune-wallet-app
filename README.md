@@ -123,10 +123,10 @@ computer or home network.
 
 - The node never receives your seed phrase or private keys, so it cannot spend your funds,
   whoever runs it.
-- The wallet downloads whole blocks from the node and works out your balances and payments from
-  them itself, so syncing doesn't tell the node which coins are yours. If the node can't be
-  reached, the wallet can't sync or send, but your coins are safe and you can switch to another
-  node in Settings.
+- The wallet downloads whole blocks from the node, and all payments that wait for one, and
+  works out your balances and payments itself, so this doesn't tell the node which coins are
+  yours. If the node can't be reached, the wallet can't sync or send, but your coins are safe
+  and you can switch to another node in Settings.
 - Setting **Scan method** to **Fast** is the exception. You can do that when you import an
   account or rescan: the wallet then asks the node which blocks hold your coins instead of
   checking every block. The node learns which addresses and payments are yours, but not the

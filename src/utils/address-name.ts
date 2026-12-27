@@ -33,13 +33,18 @@ export function qrFileName(
 }
 
 /**
- * Title of an incoming entry: "Received on Donations", "Received on Donations
- * and generation address #6", "Received on Donations and 2 others", or plain
- * "Received" when no own address is known.
+ * The end of an incoming entry's title: " on Donations", " on Donations and
+ * generation address #6", " on Donations and 2 others", or nothing when no own
+ * address is known.
  */
-export function receivedTitle(keys: ReceivedOn[] = []) {
+export function onAddresses(keys: ReceivedOn[]) {
   const names = keys.map((key) => key.label || addressNumber(key.key_type, key.key_index));
-  if (names.length === 0) return "Received";
-  if (names.length <= 2) return `Received on ${names.join(" and ")}`;
-  return `Received on ${names[0]} and ${names.length - 1} others`;
+  if (names.length === 0) return "";
+  if (names.length <= 2) return ` on ${names.join(" and ")}`;
+  return ` on ${names[0]} and ${names.length - 1} others`;
+}
+
+/** Title of a confirmed incoming entry, such as "Received on Donations". */
+export function receivedTitle(keys: ReceivedOn[] = []) {
+  return `Received${onAddresses(keys)}`;
 }

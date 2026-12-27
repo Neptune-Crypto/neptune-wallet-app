@@ -24,6 +24,7 @@ import { useAuth, useStartRpcServer } from "./store/auth/hooks";
 import { updateSendState } from "./store/execution/execution-slice";
 import { useRequesetSendTransactionResponse } from "./store/execution/hooks";
 import { useAppDispatch } from "./store/hooks";
+import { queryIncomingPayments } from "./store/incoming/incoming-slice";
 import { useCurrentPlatform, useSettingActionData } from "./store/settings/hooks";
 import {
   queryAutoLockMinutes,
@@ -33,7 +34,7 @@ import {
   querySendPassword,
   querySettingActionData,
 } from "./store/settings/settings-slice";
-import { useRestoreNotice } from "./store/sync/hooks";
+import { useLatestBlock, useRestoreNotice, useSyncedBlock } from "./store/sync/hooks";
 import {
   handleFinishBlockStatus,
   queryLatestBlock,
@@ -45,6 +46,9 @@ import {
 } from "./store/sync/sync-slice";
 import { useCurrentWalledId } from "./store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "./store/wallet/wallet-slice";
+
+// How often to look in the node's mempool for incoming payments.
+const LOOK_INTERVAL_MS = 30_000;
 
 function App() {
   const platform = useCurrentPlatform();
@@ -58,6 +62,7 @@ function App() {
       <UpdateHandler />
       <NotificationCard />
       <InitApp />
+      <IncomingWatcher />
       <AutoLockWatcher />
       <ViewPort />
       {/* After the page, so Tab reaches the window buttons last. */}
@@ -148,6 +153,8 @@ const InitApp = (): null => {
       // A processed block can confirm pending transactions and mint change;
       // refetch so available/pending figures update on whatever page is open.
       dispatch(queryWalletBalance({ serverUrl }));
+      // Along with the balance, so that a payment moves from one to the other.
+      dispatch(queryIncomingPayments({ serverUrl }));
       // The accounts table shows the cached per-account total, which the
       // backend rewrites just before emitting this event — refetch the list so
       // the table picks it up (e.g. an incoming tx found while syncing).
@@ -164,6 +171,25 @@ const InitApp = (): null => {
       dispatch(updateRestoreNotice(event.payload));
     });
   }
+  return null;
+};
+// Looks for payments on their way to the account, once it is at the tip and
+// then at intervals and after each block.
+const IncomingWatcher = (): null => {
+  const dispatch = useAppDispatch();
+  const { hasAuth } = useAuth();
+  const { serverUrl } = useSettingActionData();
+  const walletId = useCurrentWalledId();
+  const latestBlock = useLatestBlock();
+  const syncedBlock = useSyncedBlock();
+  const atTip = latestBlock > 0 && latestBlock <= syncedBlock;
+  useEffect(() => {
+    if (!hasAuth || !serverUrl || !atTip) return;
+    const look = () => dispatch(queryIncomingPayments({ serverUrl, look: true }));
+    look();
+    const timer = setInterval(look, LOOK_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [dispatch, hasAuth, serverUrl, walletId, atTip]);
   return null;
 };
 // Mounted above ViewPort so the idle timer spans every page, and outside it so

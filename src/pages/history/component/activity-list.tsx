@@ -1,5 +1,6 @@
 import Amount from "@/components/amount";
 import EmptyTable from "@/components/empty-table";
+import IncomingModal from "@/components/incoming-modal";
 import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts } from "@/store/contact/hooks";
@@ -12,14 +13,17 @@ import {
   useLoadingActivityTx,
 } from "@/store/history/hooks";
 import { useAppDispatch } from "@/store/hooks";
+import { useIncomingPayments } from "@/store/incoming/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { MerageHistory } from "@/store/types";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
-import { PaymentFilter, pays } from "@/utils/activity";
+import { PaymentFilter, arrivedOn, pays } from "@/utils/activity";
 import { receivedTitle } from "@/utils/address-name";
+import { IncomingPayment } from "@/utils/api/types";
 import { describeRecipients } from "@/utils/contact-name";
 import { formatDayHeading, formatTime } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
+import { awaitedPayments, incomingState } from "@/utils/incoming";
 import { useListRefresh } from "@/utils/use-list-refresh";
 import { useNow } from "@/utils/use-now";
 import { useRowsShown } from "@/utils/use-rows-shown";
@@ -27,6 +31,7 @@ import { Box, Flex, LoadingOverlay, Text, Tooltip, UnstyledButton } from "@manti
 import { IconArrowDownLeft, IconArrowUpRight, IconChevronRight, IconX } from "@tabler/icons-react";
 import { ReactNode, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DetailModal, { ActivityDetail } from "./datail-modal";
+import IncomingRow from "./incoming-row";
 import PendingRow from "./pending-row";
 
 const EMPTY_MESSAGE: Record<string, string> = {
@@ -38,6 +43,12 @@ const EMPTY_MESSAGE: Record<string, string> = {
 // One confirmed entry per block; an entry whose amount changes counts as new.
 function entryId(history: MerageHistory) {
   return `${history.height}:${history.changeAmount}`;
+}
+
+type DatedEntry = MerageHistory | IncomingPayment;
+
+function timeOf(entry: DatedEntry) {
+  return "detected_at" in entry ? entry.detected_at : entry.timestamp;
 }
 
 interface ActivityRowProps {
@@ -121,6 +132,9 @@ export default function ActivityList({
   const now = useNow(30_000);
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const [showDetail, setShowDetail] = useState(false);
+  const payments = useIncomingPayments();
+  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [showPayment, setShowPayment] = useState(false);
 
   // Entries that arrive while the list is open are tinted for a moment. The
   // first list for an account and filter only sets what counts as seen.
@@ -156,24 +170,46 @@ export default function ActivityList({
   const pending = (
     historyType !== "Received" && pendingAddressId === addressId ? (pendingList ?? []) : []
   ).filter((item) => !filter || pays(item.batchOutput, filter.address));
-  const confirmed = historyList ?? [];
-  const { shown, more } = useRowsShown(listKey, confirmed.length);
+  const incoming =
+    historyType === "Sent"
+      ? []
+      : payments.filter(
+          (payment) =>
+            incomingState(payment) !== "confirmed" &&
+            (!filter || arrivedOn([payment.received_on], filter))
+        );
+  const waiting = awaitedPayments(incoming);
+  // Those that no block took stand among the confirmed entries, by day.
+  const dated: DatedEntry[] = [
+    ...(historyList ?? []),
+    ...incoming.filter((payment) => !waiting.includes(payment)),
+  ];
+  if (incoming.length > waiting.length) dated.sort((a, b) => timeOf(b) - timeOf(a));
+  const { shown, more } = useRowsShown(listKey, dated.length);
+
+  function openPayment(id: string) {
+    setPaymentId(id);
+    setShowPayment(true);
+  }
 
   const rows: ReactNode[] = [];
-  if (pending.length > 0) {
+  if (waiting.length + pending.length > 0) {
     rows.push(
       <div key="pending-heading" className="list-heading section-label">
         Pending
       </div>
     );
+    waiting.forEach((payment) => {
+      rows.push(<IncomingRow key={payment.id} payment={payment} now={now} onOpen={openPayment} />);
+    });
     pending.forEach((item) => {
       rows.push(<PendingRow key={`pending-${item.txid}`} item={item} showStatus onOpen={open} />);
     });
   }
 
   let lastHeading = "";
-  confirmed.slice(0, shown).forEach((history) => {
-    const heading = formatDayHeading(history.timestamp, now);
+  dated.slice(0, shown).forEach((entry) => {
+    const heading = formatDayHeading(timeOf(entry), now);
     if (heading !== lastHeading) {
       lastHeading = heading;
       rows.push(
@@ -183,18 +219,22 @@ export default function ActivityList({
       );
     }
     rows.push(
-      <ActivityRow
-        key={history.height}
-        history={history}
-        contacts={contacts}
-        fresh={fresh.has(entryId(history))}
-        onOpen={open}
-      />
+      "detected_at" in entry ? (
+        <IncomingRow key={entry.id} payment={entry} now={now} onOpen={openPayment} />
+      ) : (
+        <ActivityRow
+          key={entry.height}
+          history={entry}
+          contacts={contacts}
+          fresh={fresh.has(entryId(entry))}
+          onOpen={open}
+        />
+      )
     );
   });
 
   // Counted only once the list shown is the one asked for.
-  const count = activityFor === listKey ? pending.length + confirmed.length : 0;
+  const count = activityFor === listKey ? waiting.length + pending.length + dated.length : 0;
   const counted = `${count.toLocaleString("en-US")} ${count === 1 ? "transaction" : "transactions"}`;
   // The recipients are known only for sends made with this app on this computer.
   const emptyMessage = !filter
@@ -206,6 +246,11 @@ export default function ActivityList({
   return (
     <Flex direction="column" gap={12}>
       <DetailModal detail={detail} opened={showDetail} onClose={() => setShowDetail(false)} />
+      <IncomingModal
+        paymentId={paymentId}
+        opened={showPayment}
+        onClose={() => setShowPayment(false)}
+      />
       <Flex justify="space-between" align="center" mih={36} gap={16}>
         {filter ? (
           <Flex align="center" gap={10} miw={0}>

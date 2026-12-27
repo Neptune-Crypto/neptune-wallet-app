@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use anyhow::Result;
 use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
 use neptune_primitives::timestamp::Timestamp;
@@ -10,18 +12,12 @@ impl super::WalletState {
         let utxos = self.get_utxos().await?;
         let owners = self.key_owners();
         let labels = self.address_labels().await?;
+        let detected = self.detection_times().await?;
         let mut history = Vec::new();
         for utxo in utxos {
-            let received_on = match owners.get(&utxo.recovery_data.receiver_preimage) {
-                Some(&(key_type, key_index)) if key_type != KeyType::Symmetric => {
-                    Some(ReceivedOn {
-                        key_type,
-                        key_index,
-                        label: labels.get(&(key_type, key_index)).cloned(),
-                    })
-                }
-                _ => None,
-            };
+            let received_on = owners
+                .get(&utxo.recovery_data.receiver_preimage)
+                .and_then(|&(key_type, key_index)| ReceivedOn::new(key_type, key_index, &labels));
             history.push(WalletHistory {
                 amount: utxo
                     .recovery_data
@@ -34,6 +30,7 @@ impl super::WalletState {
                 release_date: utxo.recovery_data.utxo.release_date(),
                 txid: utxo.confirmed_txid,
                 received_on,
+                detected_at: detected.get(&utxo.id).copied(),
             });
             if let Some(spent_in_block) = utxo.spent_in_block {
                 history.push(WalletHistory {
@@ -49,6 +46,7 @@ impl super::WalletState {
                     release_date: utxo.recovery_data.utxo.release_date(),
                     txid: utxo.spent_txid,
                     received_on: None,
+                    detected_at: None,
                 })
             }
         }
@@ -144,6 +142,9 @@ pub(crate) struct WalletHistory {
     /// For an incoming entry, the address it came in on. None for a spend, for
     /// a symmetric key (such as change), and for a UTXO that matches no known key.
     pub(crate) received_on: Option<ReceivedOn>,
+    /// For an incoming entry, when the wallet saw it in the node's mempool.
+    /// None if it did not.
+    pub(crate) detected_at: Option<Timestamp>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -151,4 +152,19 @@ pub(crate) struct ReceivedOn {
     pub(crate) key_type: KeyType,
     pub(crate) key_index: u64,
     pub(crate) label: Option<String>,
+}
+
+impl ReceivedOn {
+    /// None for a symmetric key, whose address is never shown.
+    pub(super) fn new(
+        key_type: KeyType,
+        key_index: u64,
+        labels: &HashMap<(KeyType, u64), String>,
+    ) -> Option<Self> {
+        (key_type != KeyType::Symmetric).then(|| Self {
+            key_type,
+            key_index,
+            label: labels.get(&(key_type, key_index)).cloned(),
+        })
+    }
 }

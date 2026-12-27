@@ -527,7 +527,7 @@ export default function BatchTranferPage() {
     if (requesTransactionResponse && requesTransactionResponse.transaction) {
       clearDatas();
       // The broadcast moved coins into the pending bucket; refetch so the
-      // available figure and the "awaiting confirmation" hint update without
+      // available figure and the "held by payments" hint update without
       // requiring a page switch. The wallets list carries the accounts table's
       // cached per-account total (rewritten by the backend after the send), so
       // refetch it too — otherwise the table would disagree with the cards.
@@ -598,7 +598,7 @@ export default function BatchTranferPage() {
               ? `Amounts plus fee exceed the value of the selected coins${limit(spendCeiling)}.`
               : `Amounts plus fee exceed what can be spent right now${limit(spendableBalance)}.` +
                 (hasPendingChange
-                  ? ` ${amountsHidden ? "Some coins are" : `${formatAmount(pendingChange)} NPT is`} awaiting confirmation and can be spent once your pending transaction confirms.`
+                  ? ` ${amountsHidden ? "Some coins are" : `${formatAmount(pendingChange)} NPT is`} held by payments and can be spent once a block has them.`
                   : ""),
           }
         : undefined;
@@ -696,7 +696,7 @@ export default function BatchTranferPage() {
           </Text>
           {hasPendingChange && (
             <Text fz={13} c="var(--ink-2)">
-              <Amount value={pendingChange} /> awaiting confirmation
+              <Amount value={pendingChange} /> held by payments
             </Text>
           )}
         </Box>

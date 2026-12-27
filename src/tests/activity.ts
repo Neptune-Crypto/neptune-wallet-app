@@ -1,6 +1,6 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
 import { MerageHistory } from "@/store/types";
-import { PaymentFilter, activityEntries, chartTotals } from "@/utils/activity";
+import { PaymentFilter, activityEntries, arrivedOn, chartTotals } from "@/utils/activity";
 import { HistoryData, NeptuneKeyType } from "@/utils/api/types";
 import assert from "node:assert";
 import test from "node:test";
@@ -57,6 +57,23 @@ test("A filter keeps entries by the sign of the net amount", () => {
   assert.deepStrictEqual(activityEntries([], [], "All"), []);
 });
 
+test("An entry knows when its payment was detected, unless it holds several", () => {
+  const entries = activityEntries(
+    [
+      coin(3, "1", { detected_at: 2500 }),
+      coin(2, "1", { detected_at: 1500 }),
+      coin(2, "2", { index: 9, detected_at: 1600 }),
+      coin(1, "1", { detected_at: null }),
+    ],
+    [],
+    "All"
+  );
+  assert.deepStrictEqual(
+    entries.map((e) => e.detectedAt),
+    [2500, undefined, undefined]
+  );
+});
+
 test("An entry names each receiving address of its block once", () => {
   const on = (key_index: number) => ({
     received_on: { key_type: "Generation" as const, key_index },
@@ -104,6 +121,22 @@ test("A payment filter keeps the sends to an address and the payments on it", ()
 
 const entry = (at: Date, changeAmount: string) =>
   ({ timestamp: at.getTime(), changeAmount }) as MerageHistory;
+
+test("Only the filter for an own address finds what arrived on it", () => {
+  const contact = { name: "Alice", address: "a" };
+  const own = {
+    name: "Donations",
+    address: "b",
+    own: { accountId: 1, keyType: "Generation" as const, keyIndex: 0 },
+  };
+  const donations = { key_type: "Generation" as const, key_index: 0 };
+  assert.ok(arrivedOn([null, donations], own));
+  assert.ok(!arrivedOn([{ ...donations, key_index: 1 }], own));
+  assert.ok(!arrivedOn([{ ...donations, key_type: "EcHybrid" }], own));
+  assert.ok(!arrivedOn([null], own));
+  assert.ok(!arrivedOn([donations], contact));
+  assert.ok(!arrivedOn([null], contact));
+});
 
 test("The chart by day covers 30 calendar days up to today", () => {
   const now = new Date(2026, 11, 27, 0, 30).getTime();

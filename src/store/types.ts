@@ -1,6 +1,7 @@
 import { Contact } from "@/database/types/contact";
 import { ExecutionHistory } from "@/database/types/localhistory";
 import {
+  IncomingPayment,
   OutputInfo,
   ReceivedOn,
   SendInputItem,
@@ -63,6 +64,13 @@ export interface HistoryState {
   inExecutionTx: Transaction | null;
 }
 
+export interface IncomingPaymentsState {
+  payments: IncomingPayment[];
+  /** The account they belong to; -1 before the first fetch. */
+  walletId: number;
+  mempoolShown: boolean | null;
+}
+
 export interface Transaction {
   status: string;
   id: string;
@@ -117,6 +125,8 @@ export interface MerageHistory {
   utxos: HistoryUtxo[];
   /** The wallet's own addresses that coins in this block came in on. */
   receivedOn?: ReceivedOn[];
+  /** For a single payment, when the wallet saw it, if that was before the block. */
+  detectedAt?: number;
 }
 
 export interface HistoryUtxo {

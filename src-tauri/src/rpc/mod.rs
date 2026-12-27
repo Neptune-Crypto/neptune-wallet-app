@@ -45,6 +45,7 @@ use crate::config::consts::RPC_PORT;
 use crate::config::Config;
 use crate::service::get_state;
 use crate::wallet::balance::WalletHistory;
+use crate::wallet::incoming_payments::IncomingPayment;
 use crate::wallet::keys::AddressRecord;
 use crate::wallet::send_stop::StopOutcome;
 use crate::wallet::sync::SyncState;
@@ -120,6 +121,18 @@ pub(crate) struct WalletBalance {
     pub(crate) wallet_id: i64,
 }
 
+/// Payments to the account that no block has taken and those of the last few
+/// blocks, returned by `GET /rpc/wallet/incoming` and
+/// `GET /rpc/mempool/incoming`.
+#[derive(Debug, Serialize)]
+pub(crate) struct IncomingPayments {
+    pub(crate) payments: Vec<IncomingPayment>,
+    /// The account they belong to, as in [`WalletBalance`].
+    pub(crate) wallet_id: i64,
+    /// Whether the node shows its mempool. None until that is known.
+    pub(crate) mempool_shown: Option<bool>,
+}
+
 pub(crate) struct WalletRpcImpl;
 impl WalletRpc for WalletRpcImpl {}
 
@@ -149,6 +162,29 @@ pub(crate) trait WalletRpc {
         let history = wallet.get_balance_history().await?;
         Ok(history)
     }
+    /// The incoming payments on record. Empty if the node does not show its
+    /// mempool, since the wallet then cannot tell what becomes of them.
+    async fn incoming_payments() -> Result<IncomingPayments, RestError> {
+        let wallet = &get_state::<Arc<SyncState>>().wallet;
+        let mempool_shown = wallet.mempool_shown();
+        let payments = if mempool_shown == Some(false) {
+            vec![]
+        } else {
+            wallet.incoming_payments().await?
+        };
+        Ok(IncomingPayments {
+            payments,
+            wallet_id: wallet.id,
+            mempool_shown,
+        })
+    }
+
+    /// The incoming payments after a look in the node's mempool.
+    async fn look_for_payments() -> Result<IncomingPayments, RestError> {
+        get_state::<Arc<SyncState>>().look_for_payments().await?;
+        Self::incoming_payments().await
+    }
+
     async fn avaliable_utxos() -> Result<Vec<Utxo>, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
         let mut utxos = {
@@ -406,6 +442,8 @@ pub(crate) async fn start_rpc_server() -> Result<(), anyhow::Error> {
             .route("/rpc/wallet/address/{index}", get(wallet_address))
             .route("/rpc/wallet/history", get(history))
             .route("/rpc/wallet/available_utxos", get(avaliable_utxos))
+            .route("/rpc/wallet/incoming", get(incoming_payments))
+            .route("/rpc/mempool/incoming", get(look_for_payments))
             .route("/rpc/mempool/pendingtx", get(get_pending_transaction))
             .route("/rpc/forget_tx/{id}", get(forget_tx))
             .route("/rpc/send", post(send_to_address))
@@ -456,7 +494,7 @@ async fn log_middleware(
 ) -> Result<Response, StatusCode> {
     let path = request.uri().path().to_string();
     match path.as_str() {
-        "/rpc/scan/state" | "/rpc/block/tip_height" => {}
+        "/rpc/scan/state" | "/rpc/block/tip_height" | "/rpc/mempool/incoming" => {}
         _ => {
             info!(
                 "Received '{} {}' from '{addr}'",
@@ -530,6 +568,18 @@ async fn wallet_address(Path(index): Path<u64>) -> Result<ErasedJson, RestError>
 
 async fn history() -> Result<ErasedJson, RestError> {
     Ok(ErasedJson::pretty(WalletRpcImpl::history().await?))
+}
+
+async fn incoming_payments() -> Result<ErasedJson, RestError> {
+    Ok(ErasedJson::pretty(
+        WalletRpcImpl::incoming_payments().await?,
+    ))
+}
+
+async fn look_for_payments() -> Result<ErasedJson, RestError> {
+    Ok(ErasedJson::pretty(
+        WalletRpcImpl::look_for_payments().await?,
+    ))
 }
 
 #[derive(Serialize, Deserialize)]

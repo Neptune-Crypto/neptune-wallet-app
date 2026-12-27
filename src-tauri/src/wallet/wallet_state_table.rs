@@ -192,6 +192,29 @@ sqlx_migrator::sqlite_migration!(
     )]
 );
 
+struct CreateIncomingPaymentsMigration;
+sqlx_migrator::sqlite_migration!(
+    CreateIncomingPaymentsMigration,
+    "wallet_state",
+    "create_incoming_payments",
+    sqlx_migrator::vec_box![],
+    sqlx_migrator::vec_box![(
+        // Payments seen in the node's mempool. `id` is the payment's addition
+        // record, `amount` is nau as a string, `detected_at` is in
+        // milliseconds, and `utxo_id` is set once a block has the payment.
+        "CREATE TABLE incoming_payments (
+        id TEXT PRIMARY KEY,
+        amount TEXT NOT NULL,
+        key_type TEXT NOT NULL,
+        key_index INTEGER NOT NULL,
+        detected_at INTEGER NOT NULL,
+        dropped INTEGER NOT NULL DEFAULT 0,
+        utxo_id INTEGER DEFAULT NULL
+        )", //up
+        "DROP TABLE incoming_payments" //down
+    )]
+);
+
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct UtxoDbData {
     pub(crate) id: i64,
@@ -355,6 +378,7 @@ impl WalletState {
         migrator.add_migration(Box::new(AddWatchOnlySpendTrackingMigration))?;
         migrator.add_migration(Box::new(BackfillSpentHeightMigration))?;
         migrator.add_migration(Box::new(CreateAddressLabelsMigration))?;
+        migrator.add_migration(Box::new(CreateIncomingPaymentsMigration))?;
 
         let mut conn = self.pool.acquire().await?;
         // use apply all to apply all pending migration
@@ -472,6 +496,7 @@ impl WalletState {
         let parked = !utxos.is_empty() && self.updater.has_parked_inputs(&mut *tx).await?;
         for utxo in utxos {
             let id = utxo.create(&mut *tx).await?;
+            Self::confirm_payment(&mut *tx, &utxo.recovery_data, id).await?;
             if parked {
                 self.updater
                     .link_found_coin(&mut *tx, id, &utxo.recovery_data.abs_i())
@@ -748,6 +773,7 @@ impl WalletState {
             self.updater
                 .try_clean_pending_by_utxo(&mut *tx, ids)
                 .await?;
+            Self::await_payments_above(&mut *tx, height_i64).await?;
         }
 
         // The coins deleted below come back as new records if the scan finds

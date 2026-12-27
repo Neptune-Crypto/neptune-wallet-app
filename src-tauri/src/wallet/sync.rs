@@ -40,6 +40,7 @@ use super::fast_restore::SpentVerdict;
 use super::fast_restore::Step;
 use super::WalletState;
 use crate::config::Config;
+use crate::rpc_client::node_rpc_client;
 use crate::wallet::block_cache::BlockCacheImpl;
 use crate::wallet::wallet_state_table::ExpectedUtxoData;
 
@@ -55,6 +56,9 @@ const RESTORE_RETRIES: u32 = 5;
 
 /// How long a rescan waits for the scan step in hand.
 const RESCAN_WAIT: Duration = Duration::from_secs(30);
+
+/// How long a look in the node's mempool may take.
+const MEMPOOL_WAIT: Duration = Duration::from_secs(20);
 
 /// Held while the scan is stopped or replaced, so that two switches at once
 /// leave one scan. Two of one account would write to the same database.
@@ -184,6 +188,23 @@ impl SyncState {
             restore: *self.restore_progress.lock().unwrap(),
             restore_notice: *self.restore_notice.lock().unwrap(),
         }
+    }
+
+    /// Looks in the node's mempool for payments to the account, if it is at the
+    /// tip.
+    pub(crate) async fn look_for_payments(&self) -> Result<()> {
+        if self.updated_to_tip.load(Ordering::Relaxed) != 0 {
+            let look = self
+                .wallet
+                .look_in_mempool(node_rpc_client(), Timestamp::now());
+            match tokio::time::timeout(MEMPOOL_WAIT, look).await {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => warn!("could not look in the node's mempool: {e:#}"),
+                Err(_) => warn!("the node took too long to show its mempool"),
+            }
+        }
+
+        Ok(())
     }
 
     /// Scans again from the block at `from`, with the wallet rolled back to

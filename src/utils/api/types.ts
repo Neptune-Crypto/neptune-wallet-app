@@ -52,6 +52,26 @@ export interface HistoryData {
   release_date: any;
   txid: string;
   received_on?: ReceivedOn | null;
+  /** When the wallet saw the coin's payment, if that was before a block had it. */
+  detected_at?: number | null;
+}
+
+// Matches the Rust IncomingPayment struct.
+export interface IncomingPayment {
+  id: string;
+  amount: string;
+  received_on: ReceivedOn | null;
+  detected_at: number;
+  /** No block took it, and the node no longer has it. */
+  dropped: boolean;
+  block: { height: number; timestamp: number } | null;
+}
+
+export interface IncomingPayments {
+  payments: IncomingPayment[];
+  wallet_id: number;
+  /** Whether the node shows its mempool; null until that is known. */
+  mempool_shown: boolean | null;
 }
 
 // Matches the Rust ReceivedOn struct.

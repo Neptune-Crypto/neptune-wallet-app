@@ -9,7 +9,7 @@ test("Balance parts add up to the total", () => {
       pending_change: "310.2000",
       total_balance: "5243.7500",
     }),
-    { total: "5243.75", available: "4433.55", awaiting: "310.2", locked: "500" }
+    { total: "5243.75", available: "4433.55", held: "310.2", locked: "500" }
   );
 });
 
@@ -23,7 +23,7 @@ test("Balance parts keep precision beyond what a float holds", () => {
 });
 
 test("Balance parts are zero for a missing or unreadable balance", () => {
-  const zero = { total: "0", available: "0", awaiting: "0", locked: "0" };
+  const zero = { total: "0", available: "0", held: "0", locked: "0" };
   assert.deepStrictEqual(balanceParts(undefined), zero);
   assert.deepStrictEqual(
     balanceParts({ spendable_balance: "", pending_change: "x", total_balance: "" }),
