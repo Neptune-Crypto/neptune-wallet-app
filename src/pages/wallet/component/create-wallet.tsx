@@ -46,7 +46,7 @@ export default function CreateWallet({
   async function handleCreate() {
     try {
       setLoading(true);
-      let walletID = await addWallet(name, mnemonic, 25, latestBlock, true);
+      let walletID = await addWallet(name.trim(), mnemonic, 25, latestBlock, true);
       await setCurrentWallet(walletID);
       onCreated();
       notify.success("Account created");
@@ -121,7 +121,7 @@ export default function CreateWallet({
         </Button>
         {revealedOnce ? (
           <Button
-            disabled={!name || !mnemonic || !acknowledged}
+            disabled={!name.trim() || !mnemonic || !acknowledged}
             loading={loading}
             onClick={handleCreate}
           >

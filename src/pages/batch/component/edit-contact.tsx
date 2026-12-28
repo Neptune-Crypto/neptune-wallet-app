@@ -29,6 +29,7 @@ export default function EditContact({
   const dispatch = useAppDispatch();
   const contacts = useAllContacts();
 
+  const trimmedName = aliasName.trim();
   // Block changing the address to one another contact already uses (the backend
   // keys update/delete on the address). The contact's own address is allowed.
   const trimmedAddress = address.trim();
@@ -54,8 +55,8 @@ export default function EditContact({
       setLoading(true);
       const updated: Contact = {
         ...contact,
-        aliasName,
-        address: address.trim(),
+        aliasName: trimmedName,
+        address: trimmedAddress,
       };
       await updateContactAddress({ originalAddress: contact.address, contact: updated });
       setOwnAddress(updated.address);
@@ -105,7 +106,7 @@ export default function EditContact({
         </Button>
         <Button
           loading={loading}
-          disabled={!aliasName || !address.trim() || isDuplicate || isInvalidAddress}
+          disabled={!trimmedName || !trimmedAddress || isDuplicate || isInvalidAddress}
           onClick={handleSubmit}
         >
           Save

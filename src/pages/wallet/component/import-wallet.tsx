@@ -26,7 +26,7 @@ export default function ImportWallet({
     try {
       setLoading(true);
       let walletID = await addWallet(
-        name,
+        name.trim(),
         checkSeedPhrase(seed.mnemonic).phrase,
         seed.numKeys,
         seed.startHeight || 0,
@@ -43,7 +43,7 @@ export default function ImportWallet({
     setLoading(false);
   }
 
-  const ready = name !== "" && seedPhraseInputReady(seed, latestBlock);
+  const ready = name.trim() !== "" && seedPhraseInputReady(seed, latestBlock);
 
   return (
     <Flex direction={"column"} gap={14} style={{ marginTop: 16 }}>

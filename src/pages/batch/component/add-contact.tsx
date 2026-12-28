@@ -37,6 +37,7 @@ export default function AddContact({
   const dispatch = useAppDispatch();
   const contacts = useAllContacts();
 
+  const trimmedName = (contact.aliasName ?? "").trim();
   // The backend keys update/delete on the address, so duplicates would be edited
   // and deleted together — block saving an address that already exists.
   const trimmedAddress = (contact.address ?? "").trim();
@@ -56,7 +57,12 @@ export default function AddContact({
     try {
       setLoading(true);
       await addContactAddress({
-        contact: { ...contact, address: trimmedAddress, createdTime: Date.now() },
+        contact: {
+          ...contact,
+          aliasName: trimmedName,
+          address: trimmedAddress,
+          createdTime: Date.now(),
+        },
       });
       notify.success("Contact added");
       dispatch(queryAllContacts());
@@ -108,7 +114,7 @@ export default function AddContact({
         </Button>
         <Button
           loading={loading}
-          disabled={!contact.aliasName || !contact.address || isDuplicate || isInvalidAddress}
+          disabled={!trimmedName || !trimmedAddress || isDuplicate || isInvalidAddress}
           onClick={handleSubmit}
         >
           Add contact
