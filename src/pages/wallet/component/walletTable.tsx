@@ -18,11 +18,12 @@ import {
 import { queryWallets } from "@/store/wallet/wallet-slice";
 import { openConfirm } from "@/utils/confirm";
 import { formatAmount, formatPercent } from "@/utils/format";
+import { fundsNote } from "@/utils/funds-note";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
-import { syncStatus } from "@/utils/sync-status";
+import { formatLag, syncStatus } from "@/utils/sync-status";
 import { useSwitchAccount } from "@/utils/use-switch-account";
 import {
   Box,
@@ -46,19 +47,6 @@ import ActionMenu from "./action-menu";
 import ExportWalletModal from "./export-wallet-modal";
 import classes from "./walletTable.module.css";
 
-/**
- * Converts "blocks behind" into the human time the account is lagging by,
- * using the network's target block interval (fetched from the backend — it is
- * per-network, so no constant belongs here).
- */
-function formatLag(blocksBehind: number, blockIntervalMs: number) {
-  const mins = (blocksBehind * blockIntervalMs) / 60_000;
-  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
-  if (mins < 90) return plural(Math.round(mins), "minute");
-  if (mins < 48 * 60) return plural(Math.round(mins / 60), "hour");
-  return plural(Math.round(mins / (24 * 60)), "day");
-}
-
 /** Per-account sync status, judged against the latest known chain block. */
 function SyncStatusCell({
   wallet,
@@ -74,12 +62,6 @@ function SyncStatusCell({
   /** Network's target block interval; null until fetched — lag then shows as blocks. */
   blockIntervalMs: number | null;
 }) {
-  // Human-time lag when the interval is known, plain block count until then
-  // (also the graceful fallback if the interval query failed).
-  const lag = (behind: number) =>
-    blockIntervalMs != null
-      ? formatLag(behind, blockIntervalMs)
-      : `${behind.toLocaleString("en-US")} ${behind === 1 ? "block" : "blocks"}`;
   // The wallet-list snapshot only refreshes on refetches; for the active
   // account the sync events carry the processed height live.
   const syncHeight =
@@ -137,7 +119,7 @@ function SyncStatusCell({
       // switches to it. Time-first: "how old is this balance" is the question
       // the cell answers; exact block counts live in the tooltip.
       color = "var(--warning-mark)";
-      label = `${lag(behind)} behind`;
+      label = `${formatLag(behind, blockIntervalMs)} behind`;
       detail = `${behind.toLocaleString("en-US")} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString("en-US")}.`;
     }
   }
@@ -168,27 +150,41 @@ function SyncStatusCell({
 
 // Body of the delete-account confirmation. Stateful (acknowledgement checkbox
 // gates the Delete button), which modals.openConfirmModal cannot express.
-function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm: () => void }) {
+function DeleteAccountConfirm({
+  wallet,
+  latestBlock,
+  blockIntervalMs,
+  onConfirm,
+}: {
+  wallet: Wallet;
+  latestBlock: number;
+  blockIntervalMs: number | null;
+  onConfirm: () => void;
+}) {
   const [acknowledged, setAcknowledged] = useState(false);
   const hasFunds = /[1-9]/.test(wallet.balance || "");
   const shown = formatAmount(wallet.balance);
   const shownAmount = hasFunds && shown === "0.0000" ? "less than 0.0001" : shown;
   const [amountsHidden] = useHideAmounts();
+  const note = fundsNote({
+    held: hasFunds ? (amountsHidden ? "funds" : `${shownAmount} NPT`) : null,
+    syncHeight: wallet.sync_height,
+    latestBlock,
+    blockIntervalMs,
+  });
   return (
     <Flex direction={"column"} gap={16}>
       <Text>
         "{wallet.name}" and its secret key are erased from this computer. Without your seed phrase
         backup, you will permanently lose access to its funds.
       </Text>
-      {hasFunds ? (
+      {note.warn ? (
         <div className="note" data-tone="warning">
           <IconAlertTriangle size={18} />
-          <span>
-            {amountsHidden ? "This account holds funds." : `This account holds ${shownAmount} NPT.`}
-          </span>
+          <span>{note.text}</span>
         </div>
       ) : (
-        <Text c="dimmed">This account's balance is 0.0000 NPT.</Text>
+        <Text c="dimmed">{note.text}</Text>
       )}
       <Checkbox
         size="sm"
@@ -302,7 +298,12 @@ export default function WalletTable() {
     modals.open({
       title: "Delete this account?",
       children: (
-        <DeleteAccountConfirm wallet={wallet} onConfirm={() => confirmRemoveWallet(wallet)} />
+        <DeleteAccountConfirm
+          wallet={wallet}
+          latestBlock={latestBlock}
+          blockIntervalMs={blockIntervalMs}
+          onConfirm={() => confirmRemoveWallet(wallet)}
+        />
       ),
     });
   }
