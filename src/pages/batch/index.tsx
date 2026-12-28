@@ -604,10 +604,11 @@ export default function BatchTranferPage() {
         : undefined;
   const reasonColour = sendDisabledReason?.problem ? "var(--color-negative)" : "var(--ink-2)";
 
+  const reviewDisabled = checkButtonDisabled() || preflighting;
   const reviewButton = (
     <Button
       size="md"
-      disabled={checkButtonDisabled() || preflighting}
+      disabled={reviewDisabled}
       loading={preflighting}
       onClick={handleSendButtonClick}
     >
@@ -788,6 +789,9 @@ export default function BatchTranferPage() {
                           setSendInputs((prev) =>
                             prev.map((item, i) => (i === index ? { ...item, amount: max } : item))
                           );
+                        }}
+                        onSubmit={() => {
+                          if (!reviewDisabled) handleSendButtonClick();
                         }}
                         onChangeAmount={(amount) => {
                           setSendInputs((prev) =>

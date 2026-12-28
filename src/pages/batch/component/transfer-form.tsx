@@ -31,6 +31,8 @@ interface Props {
   addressKeyType?: string;
   amountError?: string;
   onMax: () => void;
+  /** Called on Enter in the amount field. */
+  onSubmit: () => void;
   onChangeToAddress: (address: string) => void;
   /**
    * Called with a payment link entered in the address field. The field then
@@ -51,6 +53,7 @@ export default function TransferForm(props: Props) {
     addressKeyType,
     amountError,
     onMax,
+    onSubmit,
     onRemoveWallet,
     onChangeToAddress,
     onChangeAmount,
@@ -219,6 +222,9 @@ export default function TransferForm(props: Props) {
         decimalScale={4}
         value={data.amount}
         onChange={(value) => onChangeAmount(value.toString())}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.repeat) onSubmit();
+        }}
         hideControls
         thousandSeparator=","
         error={amountError}
