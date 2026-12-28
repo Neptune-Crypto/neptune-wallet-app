@@ -194,6 +194,14 @@ strong {
 .panel-clip {
   overflow: hidden;
 }
+/* A table's scrollbar runs beside its rows only: from under the sticky header,
+   39 px high, to the total, 46 px high. */
+.panel-clip:has(.mantine-Table-thead) .mantine-ScrollArea-scrollbar[data-orientation="vertical"] {
+  top: 39px;
+}
+.panel-clip:has(.mantine-Table-tfoot) .mantine-ScrollArea-scrollbar[data-orientation="vertical"] {
+  bottom: 46px;
+}
 
 .section-label {
   font-size: 11.5px;
