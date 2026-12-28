@@ -385,6 +385,11 @@ impl From<anyhow::Error> for BroadcastError {
 
 #[cfg(test)]
 mod tests {
+    use axum::http::header::ACCEPT_ENCODING;
+    use axum::http::header::CONTENT_ENCODING;
+    use axum::http::HeaderMap;
+    use serde_json::json;
+
     use super::*;
 
     /// The send path keys its retry on this variant, so the mapping has to stay
@@ -419,5 +424,23 @@ mod tests {
     fn unrelated_rpc_errors_are_server_errors() {
         let err: BroadcastError = RpcError::InvalidAddress.into();
         assert!(matches!(err, BroadcastError::Server(_)));
+    }
+
+    #[tokio::test]
+    async fn compressed_answers_are_asked_for_and_read() {
+        let answer = |headers: HeaderMap| async move {
+            let accepted = headers[ACCEPT_ENCODING].to_str().unwrap();
+            assert!(accepted.contains("zstd") && accepted.contains("gzip"));
+            let answer = json!({ "jsonrpc": "2.0", "id": 0, "result": { "canonical": true } });
+            let answer = zstd::encode_all(answer.to_string().as_bytes(), 3).unwrap();
+            ([(CONTENT_ENCODING, "zstd")], answer)
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let node = axum::Router::new().fallback(answer);
+        tokio::spawn(async move { axum::serve(listener, node).await });
+
+        let client = NodeRpcClient::new(&url);
+        assert!(client.is_block_canonical(Digest::default()).await.unwrap());
     }
 }

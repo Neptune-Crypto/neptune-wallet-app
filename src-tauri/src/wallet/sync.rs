@@ -520,9 +520,10 @@ impl SyncState {
     }
 
     /// To call when another node is chosen: a restore under way starts over
-    /// on it.
+    /// on it, and blocks requested ahead from the node before are dropped.
     pub(crate) fn node_changed(&self) {
         self.node_changed.store(true, Ordering::Relaxed);
+        self.fake_archival_state.drop_ahead();
     }
 
     async fn sync_height(&self) -> Result<Option<Duration>> {
@@ -535,7 +536,7 @@ impl SyncState {
 
         // Attempt to always have all blocks downloaded, before they need to be
         // processed.
-        if current_height > 13 && (current_height - 12).is_multiple_of(SYNC_BLOCK_BATCH_SIZE) {
+        if current_height.is_multiple_of(SYNC_BLOCK_BATCH_SIZE) {
             debug!("prepare blocks: {}", current_height);
             self.fake_archival_state
                 .prepare(current_height, SYNC_BLOCK_BATCH_SIZE)
@@ -702,6 +703,7 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::Instant;
 
+    use axum::http::StatusCode;
     use axum::Json;
     use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
     use neptune_wallet::secret_key_material::SecretKeyMaterial;
@@ -879,25 +881,69 @@ mod tests {
         assert!(matches!(rescan.await.unwrap(), Err(RescanError::Stopped)));
     }
 
-    /// A node that serves the test blocks and calls them `canonical` or not.
-    async fn node_with_blocks(canonical: bool) -> String {
-        let answer = move |Json(request): Json<Value>| async move {
+    /// A node that serves the test blocks up to `tip`.
+    #[derive(Clone)]
+    struct BlockNode {
+        /// Its answer to whether a block is on its chain.
+        canonical: bool,
+        tip: Arc<AtomicU64>,
+        /// Whether it fails when all blocks asked for are above the tip.
+        fails_above_tip: bool,
+        /// The first block of each batch it was asked for.
+        served: Arc<std::sync::Mutex<Vec<u64>>>,
+    }
+
+    impl BlockNode {
+        /// Starts it and makes it the wallet's node.
+        async fn start(canonical: bool, tip: u64, fails_above_tip: bool) -> Self {
+            let node = Self {
+                canonical,
+                tip: Arc::new(AtomicU64::new(tip)),
+                fails_above_tip,
+                served: Arc::default(),
+            };
+            let served = node.clone();
+            let answer = move |Json(request): Json<Value>| async move { served.answer(request) };
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            let router = axum::Router::new().fallback(answer);
+            tokio::spawn(async move { axum::serve(listener, router).await });
+            rpc_client::node_rpc_client().set_rest_server(url);
+            node
+        }
+
+        fn answer(&self, request: Value) -> Result<Json<Value>, StatusCode> {
             let result = if request["method"] == "wallet_getBlocks" {
                 let [first, last] = [0, 1].map(|n| request["params"][n].as_u64().unwrap());
-                let blocks: Vec<_> = (first..=last)
+                let tip = self.tip.load(Ordering::SeqCst);
+                self.served.lock().unwrap().push(first);
+                if first > tip && self.fails_above_tip {
+                    return Err(StatusCode::INTERNAL_SERVER_ERROR);
+                }
+                let blocks: Vec<_> = (first..=last.min(tip))
                     .filter_map(rpc_block_from_test_data)
                     .collect();
                 json!({ "blocks": blocks })
             } else {
-                json!({ "canonical": canonical })
+                json!({ "canonical": self.canonical })
             };
-            Json(json!({ "jsonrpc": "2.0", "id": request["id"], "result": result }))
-        };
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("http://{}", listener.local_addr().unwrap());
-        let node = axum::Router::new().fallback(answer);
-        tokio::spawn(async move { axum::serve(listener, node).await });
-        url
+            Ok(Json(
+                json!({ "jsonrpc": "2.0", "id": request["id"], "result": result }),
+            ))
+        }
+
+        /// Waits until it was asked for these batches, and checks that no more
+        /// follow.
+        async fn has_served(&self, batches: &[u64]) {
+            for _ in 0..100 {
+                if self.served.lock().unwrap().len() >= batches.len() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            assert_eq!(batches, *self.served.lock().unwrap());
+        }
     }
 
     #[tokio::test]
@@ -906,8 +952,7 @@ mod tests {
             let silent = SilentNode::new(false).await;
             let state = SyncState::new(&silent.config).await.unwrap();
             let blocks = &state.fake_archival_state;
-            let url = node_with_blocks(canonical.unwrap_or(true)).await;
-            rpc_client::node_rpc_client().set_rest_server(url);
+            BlockNode::start(canonical.unwrap_or(true), 38289, false).await;
             blocks.prepare(38260, 3).await.unwrap();
 
             if canonical.is_none() {
@@ -917,6 +962,93 @@ mod tests {
 
             rpc_client::node_rpc_client().set_rest_server(String::new());
             assert_eq!(kept, blocks.prepare(38260, 3).await.is_ok());
+        }
+    }
+
+    #[tokio::test]
+    async fn the_next_batch_is_downloaded_ahead() {
+        let silent = SilentNode::new(false).await;
+        let state = SyncState::new(&silent.config).await.unwrap();
+        let blocks = &state.fake_archival_state;
+        let node = BlockNode::start(true, 38289, false).await;
+        blocks.prepare(38260, 3).await.unwrap();
+        node.has_served(&[38260, 38263]).await;
+
+        rpc_client::node_rpc_client().set_rest_server(silent.url.clone());
+        let next = blocks.prepare(38263, 3);
+        let next = tokio::time::timeout(Duration::from_secs(5), next).await;
+        next.expect("waits for the node").unwrap();
+        assert!(blocks.get_block_by_height(38265).await.unwrap().is_some());
+
+        // The batch after it is asked for, until the scan stops.
+        silent.holds(1).await;
+        state.cancel_sync().await;
+        silent.holds(0).await;
+    }
+
+    #[tokio::test]
+    async fn only_the_batch_that_comes_next_is_used_and_only_if_missing() {
+        let silent = SilentNode::new(false).await;
+        let state = SyncState::new(&silent.config).await.unwrap();
+        let blocks = &state.fake_archival_state;
+        let node = BlockNode::start(true, 38289, false).await;
+        blocks.prepare(38263, 3).await.unwrap();
+        node.has_served(&[38263, 38266]).await;
+
+        blocks.prepare(38260, 3).await.unwrap();
+        node.has_served(&[38263, 38266, 38260]).await;
+    }
+
+    #[tokio::test]
+    async fn a_batch_ahead_that_ends_at_the_tip_is_used() {
+        let silent = SilentNode::new(false).await;
+        let state = SyncState::new(&silent.config).await.unwrap();
+        let blocks = &state.fake_archival_state;
+        let node = BlockNode::start(true, 38264, false).await;
+        blocks.prepare(38260, 3).await.unwrap();
+        blocks.prepare(38263, 3).await.unwrap();
+        assert!(blocks.get_block_by_height(38264).await.unwrap().is_some());
+        node.has_served(&[38260, 38263]).await;
+
+        node.tip.store(38265, Ordering::SeqCst);
+        assert!(blocks.get_block_by_height(38265).await.unwrap().is_some());
+        node.has_served(&[38260, 38263, 38265]).await;
+    }
+
+    #[tokio::test]
+    async fn a_batch_ahead_that_is_empty_or_failed_is_asked_for_again() {
+        for fails_above_tip in [false, true] {
+            let silent = SilentNode::new(false).await;
+            let state = SyncState::new(&silent.config).await.unwrap();
+            let blocks = &state.fake_archival_state;
+            let node = BlockNode::start(true, 38262, fails_above_tip).await;
+            blocks.prepare(38260, 3).await.unwrap();
+            node.has_served(&[38260, 38263]).await;
+
+            node.tip.store(38265, Ordering::SeqCst);
+            blocks.prepare(38263, 3).await.unwrap();
+            node.has_served(&[38260, 38263, 38263, 38266]).await;
+            assert!(blocks.get_block_by_height(38265).await.unwrap().is_some());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_fork_and_another_node_drop_the_batch_ahead() {
+        for fork in [true, false] {
+            let silent = SilentNode::new(false).await;
+            let state = SyncState::new(&silent.config).await.unwrap();
+            let blocks = &state.fake_archival_state;
+            let node = BlockNode::start(true, 38289, false).await;
+            blocks.prepare(38260, 3).await.unwrap();
+            node.has_served(&[38260, 38263]).await;
+
+            if fork {
+                blocks.reset_to_height(38262).await.unwrap();
+            } else {
+                state.node_changed();
+            }
+            blocks.prepare(38263, 3).await.unwrap();
+            node.has_served(&[38260, 38263, 38263, 38266]).await;
         }
     }
 

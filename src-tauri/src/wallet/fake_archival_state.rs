@@ -8,6 +8,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::range::Range;
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use anyhow::bail;
@@ -24,7 +25,9 @@ use tokio::fs::File;
 use tokio::io::AsyncReadExt;
 use tokio::io::AsyncSeekExt;
 use tokio::io::AsyncWriteExt;
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+use tokio_util::sync::DropGuard;
 use tracing::*;
 
 use crate::rpc_client;
@@ -39,6 +42,16 @@ pub(crate) struct FakeArchivalState {
     network: Network,
     /// Cancelled to stop the scan.
     stop: CancellationToken,
+    ahead: Arc<Mutex<Option<BatchAhead>>>,
+}
+
+/// A batch of blocks requested before the scan comes to it. Dropping this ends
+/// the request.
+struct BatchAhead {
+    first_block: u64,
+    /// None if the request failed or was ended.
+    blocks: JoinHandle<Option<Vec<WalletBlock>>>,
+    _cancel: DropGuard,
 }
 
 impl FakeArchivalState {
@@ -53,6 +66,7 @@ impl FakeArchivalState {
             snapshot_reader: Arc::new(snapshot_reader),
             network,
             stop,
+            ahead: Arc::default(),
         }
     }
 
@@ -64,37 +78,103 @@ impl FakeArchivalState {
             .context("the scan was stopped")
     }
 
+    /// Puts a batch of blocks in the cache, and requests the one after it to
+    /// have it ready for the next call.
     pub(crate) async fn prepare(&self, first_block: u64, batch_size: u64) -> Result<()> {
         let last_block = first_block + batch_size - 1;
 
         // Genesis block is always available don't attempt to prepare it.
         let first_block = if first_block == 0 { 1 } else { first_block };
+        let num_blocks = last_block + 1 - first_block;
 
-        if self.block_cache.is_persist()
-            && self.block_cache.has_block_by_height(first_block).await?
-            && self.block_cache.has_block_by_height(last_block).await?
-        {
+        if self.is_cached(first_block, last_block).await? {
             debug!("Blocks {first_block}-{last_block} already in cache, skipping request");
-            return Ok(());
+            return self.request_ahead(last_block + 1, batch_size).await;
         }
 
-        if let Some(blocks) = self.read_block_from_snapshot(first_block, batch_size).await {
+        if let Some(blocks) = self.read_block_from_snapshot(first_block, num_blocks).await {
             // add to temp cache as it is already in snapshot
             self.block_cache.add_blocks_temp(blocks.into_iter()).await?;
             trace!("Read blocks from snapshot");
             return Ok(());
         }
 
-        trace!("Requesting blocks from server");
-        let request =
-            rpc_client::node_rpc_client().request_block_by_height_range(first_block, batch_size);
-        let blocks = self.unless_stopped(request).await??;
+        let blocks = match self.take_ahead(first_block).await? {
+            Some(blocks) => blocks,
+            None => {
+                trace!("Requesting blocks from server");
+                let request = rpc_client::node_rpc_client()
+                    .request_block_by_height_range(first_block, num_blocks);
+                self.unless_stopped(request).await??
+            }
+        };
+        // Fewer blocks than asked for: the node has no more.
+        if blocks.len() as u64 == num_blocks {
+            self.request_ahead(last_block + 1, batch_size).await?;
+        }
         for block in blocks {
             // Safe to stop here: a batch stored in part is requested again.
             ensure!(!self.stop.is_cancelled(), "the scan was stopped");
             self.block_cache.add_block(block).await?;
         }
         Ok(())
+    }
+
+    async fn is_cached(&self, first_block: u64, last_block: u64) -> Result<bool> {
+        Ok(self.block_cache.has_block_by_height(first_block).await?
+            && self.block_cache.has_block_by_height(last_block).await?)
+    }
+
+    /// Requests a batch in the background, unless it is cached or requested
+    /// already.
+    async fn request_ahead(&self, first_block: u64, batch_size: u64) -> Result<()> {
+        if self
+            .is_cached(first_block, first_block + batch_size - 1)
+            .await?
+        {
+            return Ok(());
+        }
+        let mut ahead = self.ahead.lock().unwrap();
+        if ahead
+            .as_ref()
+            .is_some_and(|ahead| ahead.first_block == first_block)
+        {
+            return Ok(());
+        }
+
+        let cancel = self.stop.child_token();
+        let guard = cancel.clone().drop_guard();
+        let blocks = tokio::spawn(async move {
+            let request = rpc_client::node_rpc_client()
+                .request_block_by_height_range(first_block, batch_size);
+            cancel
+                .run_until_cancelled(request)
+                .await?
+                .inspect_err(|e| debug!("blocks ahead from {first_block}: {e:#}"))
+                .ok()
+        });
+        *ahead = Some(BatchAhead {
+            first_block,
+            blocks,
+            _cancel: guard,
+        });
+        Ok(())
+    }
+
+    /// Waits for the batch from `first_block` if it was requested ahead. None
+    /// if it was not, if the request failed, or if the node had no blocks yet:
+    /// it may have some by now.
+    async fn take_ahead(&self, first_block: u64) -> Result<Option<Vec<WalletBlock>>> {
+        let ahead = self.ahead.lock().unwrap().take();
+        let Some(ahead) = ahead.filter(|ahead| ahead.first_block == first_block) else {
+            return Ok(None);
+        };
+        let blocks = self.unless_stopped(ahead.blocks).await?;
+        Ok(blocks.ok().flatten().filter(|blocks| !blocks.is_empty()))
+    }
+
+    pub(crate) fn drop_ahead(&self) {
+        self.ahead.lock().unwrap().take();
     }
 
     async fn read_block_from_snapshot(
@@ -133,6 +213,7 @@ impl FakeArchivalState {
     }
 
     pub(crate) async fn reset_to_height(&self, height: u64) -> Result<()> {
+        self.drop_ahead();
         self.block_cache
             .delete_block_by_start_height(height + 1)
             .await?;
