@@ -1,9 +1,11 @@
+import { Info } from "@/store/types";
 import { format } from "date-fns";
 
 export type LogLevel = "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR";
 
 export interface LogLine {
-  /** Time of day, converted to local time when stamped in UTC; "" when there is none. */
+  /** "2026-12-29" and "14:31:07", in local time when stamped in UTC; "" when there is none. */
+  day: string;
   time: string;
   level: LogLevel | "";
   module: string;
@@ -26,20 +28,39 @@ export function parseLogLine(raw: string): LogLine {
   const text = raw.replace(ANSI, "").trimEnd();
   const head = HEAD.exec(text);
   if (!head) {
-    return { time: "", level: "", module: "", message: text, text };
+    return { day: "", time: "", level: "", module: "", message: text, text };
   }
-  const [, day, clock, fraction, utc, level, rest] = head;
-  let time = clock;
+  let [, day, time, fraction, utc, level, rest] = head;
   if (utc) {
-    const instant = new Date(`${day}T${clock}${fraction ?? ""}Z`);
-    if (!Number.isNaN(instant.getTime())) time = format(instant, "HH:mm:ss");
+    const instant = new Date(`${day}T${time}${fraction ?? ""}Z`);
+    if (!Number.isNaN(instant.getTime())) {
+      day = format(instant, "yyyy-MM-dd");
+      time = format(instant, "HH:mm:ss");
+    }
   }
   const target = TARGET.exec(rest);
   return {
+    day,
     time,
     level: level as LogLevel,
     module: target ? target[1] : "",
     message: target ? target[2] : rest,
     text,
   };
+}
+
+/**
+ * The first line of a copied log, for whoever helps with it: "Neptune Wallet
+ * 4.4.0 (52d94a9), Windows 11 Pro 10.0.26300, x86_64". Unknown parts are left out.
+ */
+export function logHeading(version: string, commit: string | undefined, system: Info): string {
+  // As the backend's os_info crate writes it: {Semantic: [10, 0, 26300]} or
+  // {Custom: "10.15.7.1"}. Its other forms hold no number.
+  const release = system.version?.Semantic?.join(".") ?? system.version?.Custom;
+  const app = ["Neptune Wallet", version, commit && `(${commit})`];
+  const os = [system.edition || system.os_type, release];
+  return [app, os, [system.architecture]]
+    .map((words) => words.filter(Boolean).join(" "))
+    .filter(Boolean)
+    .join(", ");
 }
