@@ -1,12 +1,30 @@
 import { NETWORKS } from "@/constant";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { Button, Stack, Text } from "@mantine/core";
-import { IconCode, IconDownload, IconEyeOff, IconPlus, IconShieldLock } from "@tabler/icons-react";
+import { IconCode, IconDownload, IconPlus, IconRestore, IconShieldLock } from "@tabler/icons-react";
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState } from "react";
 import CreatePage from "../create";
 import ImportPage from "../import";
 import classes from "./onboarding.module.css";
+
+const POINTS = [
+  {
+    icon: IconShieldLock,
+    title: "Only you hold the keys",
+    text: "They are made and kept on this computer.",
+  },
+  {
+    icon: IconRestore,
+    title: "Your backup fits on paper",
+    text: "18 words bring your money back.",
+  },
+  {
+    icon: IconCode,
+    title: "Built in the open",
+    text: "Open source: every line of code is on GitHub.",
+  },
+];
 
 export default function HomeScreen() {
   const [activityPage, setActivePage] = useState("");
@@ -38,30 +56,26 @@ export default function HomeScreen() {
           Neptune Cash
         </div>
         <div>
-          <h2>Private money that stays yours.</h2>
-          <p>Your keys are made and kept on this computer. Nothing to sign up for.</p>
+          <h2>Private, future-proof digital money.</h2>
+          <p>Hides who paid whom, and how much. Built to resist quantum computers.</p>
         </div>
         <div className={classes.points}>
-          <div>
-            <IconShieldLock size={18} />
-            Keys never leave this computer
-          </div>
-          <div>
-            <IconEyeOff size={18} />
-            Amounts and addresses stay private
-          </div>
-          <div>
-            <IconCode size={18} />
-            Open source
-          </div>
+          {POINTS.map(({ icon: Icon, title, text }) => (
+            <div key={title}>
+              <Icon size={18} />
+              <span>
+                <b>{title}</b>
+                {text}
+              </span>
+            </div>
+          ))}
         </div>
       </div>
       <div className={classes.formPane}>
         <div className={classes.inner}>
           <h1>Welcome to Neptune Wallet</h1>
           <p className={classes.lead}>
-            The wallet for Neptune Cash (NPT). Create a new wallet, or restore one from its seed
-            phrase.
+            Have pen and paper ready: a new wallet comes with 18 words to write down.
           </p>
           <Stack gap={12}>
             <Button
