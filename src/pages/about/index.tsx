@@ -1,12 +1,12 @@
 import { AppMark } from "@/components/loading-card";
 import { useUpdate } from "@/components/update/update-context";
-import { ISSUES_URL, releaseNotesUrl, RELEASES_URL, SOURCE_URL } from "@/constant";
+import { ISSUES_URL, releaseNotesUrl, RELEASES_URL, SOURCE_URL, TELEGRAM_URL } from "@/constant";
 import { queryAboutInfo } from "@/store/about/about-slice";
 import { useBuildInfo, useVersion } from "@/store/about/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { formatExact } from "@/utils/format";
 import { Anchor, Button, Flex, Loader, Text } from "@mantine/core";
-import { IconBrandGithub, IconBug } from "@tabler/icons-react";
+import { IconBrandGithub, IconBrandTelegram, IconBug } from "@tabler/icons-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect } from "react";
 
@@ -127,10 +127,10 @@ export function AboutView() {
       <Flex gap={10} mt={14}>
         <Button
           variant="default"
-          leftSection={<IconBrandGithub size={16} />}
-          onClick={() => openUrl(SOURCE_URL)}
+          leftSection={<IconBrandTelegram size={16} />}
+          onClick={() => openUrl(TELEGRAM_URL)}
         >
-          Source code
+          Ask on Telegram
         </Button>
         <Button
           variant="default"
@@ -139,7 +139,18 @@ export function AboutView() {
         >
           Report a problem
         </Button>
+        <Button
+          variant="default"
+          leftSection={<IconBrandGithub size={16} />}
+          onClick={() => openUrl(SOURCE_URL)}
+        >
+          Source code
+        </Button>
       </Flex>
+      <Text fz={13} c="var(--ink-2)" mt={10}>
+        Nobody who helps you needs your seed phrase or password. Anyone who asks for them is a
+        thief.
+      </Text>
     </div>
   );
 }
