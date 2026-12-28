@@ -1,5 +1,7 @@
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import { useActivityPerDay } from "@/store/history/hooks";
+import { useCurrentWalledId } from "@/store/wallet/hooks";
+import { PaymentFilter } from "@/utils/activity";
 import { formatAxisTick, niceAxis } from "@/utils/chart-axis";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { BarChart, ChartTooltip } from "@mantine/charts";
@@ -7,6 +9,7 @@ import { Box, Button, Group, ScrollArea, SegmentedControl, Tabs, Text } from "@m
 import { useLocalStorage } from "@mantine/hooks";
 import { IconChartBar } from "@tabler/icons-react";
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Rectangle } from "recharts";
 import ActivityList from "./component/activity-list";
 import NewUtxoTable from "./component/new-utxo-table";
@@ -31,7 +34,16 @@ export default function HistoryPage() {
   // The coins are drawn when their tab first opens. After that the tab stays
   // mounted, to keep the selection.
   const [utxosOpened, setUtxosOpened] = useState(false);
-  const [historyType, setHistoryType] = useState("All");
+  const [chosenType, setHistoryType] = useState("All");
+  const navigate = useNavigate();
+  const accountId = useCurrentWalledId();
+  // Set by "See payments" on another page. One for an own address is ignored
+  // while another account is active.
+  const asked = useLocation().state as PaymentFilter | null;
+  const filter = asked?.own && asked.own.accountId !== accountId ? null : asked;
+  // A contact's payments are sent and an own address's nearly always received,
+  // so the choice between the two is left out.
+  const historyType = filter ? "All" : chosenType;
   const [showChart, setShowChart] = useLocalStorage({
     key: "history-chart",
     defaultValue: false,
@@ -104,14 +116,18 @@ export default function HistoryPage() {
           >
             <ActivityList
               historyType={historyType}
+              filter={filter}
+              onClearFilter={() => navigate("/history", { replace: true })}
               controls={
                 <>
-                  <SegmentedControl
-                    aria-label="Show"
-                    data={["All", "Received", "Sent"]}
-                    value={historyType}
-                    onChange={setHistoryType}
-                  />
+                  {!filter && (
+                    <SegmentedControl
+                      aria-label="Show"
+                      data={["All", "Received", "Sent"]}
+                      value={historyType}
+                      onChange={setHistoryType}
+                    />
+                  )}
                   <Button
                     variant={showChart ? "light" : "default"}
                     leftSection={<IconChartBar size={16} />}

@@ -227,6 +227,15 @@ strong {
   letter-spacing: 0.08em;
 }
 
+/* A figure that opens the payments behind it. */
+.amount-link {
+  font-size: inherit;
+}
+.amount-link:hover .amount {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* A name that edits on click, with a pencil that darkens on hover and focus. */
 .label-edit {
   display: flex;
@@ -325,6 +334,25 @@ strong {
 .tag[data-tone="negative"] {
   background: var(--negative-soft);
   color: var(--color-negative);
+}
+
+/* What a list is limited to; a click on it shows the whole list again. */
+.filter-chip {
+  min-width: 0;
+  max-width: 260px;
+  height: 28px;
+  padding: 0 10px 0 12px;
+}
+.filter-chip > span {
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+.filter-chip svg {
+  flex: none;
+}
+.filter-chip:hover {
+  background: var(--accent-line);
 }
 
 /* Round icon plate that leads a list row. */

@@ -1,9 +1,28 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
 import { DayHistory, MerageHistory } from "@/store/types";
-import { HistoryData, ReceivedOn } from "@/utils/api/types";
+import { HistoryData, NeptuneKeyType, ReceivedOn, SendInputItem } from "@/utils/api/types";
 import { bigNumberPlusToString } from "@/utils/common";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { format, startOfDay, subDays } from "date-fns";
+
+/** Limits the list to the payments to a contact, or to an own address. */
+export interface PaymentFilter {
+  name: string;
+  address: string;
+  /** Set for an own address, which belongs to one account. */
+  own?: { accountId: number; keyType: NeptuneKeyType; keyIndex: number };
+}
+
+export function pays(outputs: SendInputItem[] | undefined, address: string) {
+  return !!outputs?.some((output) => output.toAddress.trim() === address);
+}
+
+function matches(entry: MerageHistory, { address, own }: PaymentFilter) {
+  const receivedOn = entry.receivedOn?.some(
+    (key) => key.key_type === own?.keyType && key.key_index === own.keyIndex
+  );
+  return receivedOn || pays(entry.batchOutput, address);
+}
 
 /**
  * The account's coins as one entry per block, newest first, with the net amount
@@ -13,7 +32,8 @@ import { format, startOfDay, subDays } from "date-fns";
 export function activityEntries(
   coins: HistoryData[],
   sends: ExecutionHistory[],
-  historyType: string
+  historyType: string,
+  filter?: PaymentFilter | null
 ): MerageHistory[] {
   const blocks = new Map<number, HistoryData[]>();
   for (const coin of coins) {
@@ -54,6 +74,7 @@ export function activityEntries(
     entry.release_date = block[0].release_date;
     entry.utxos = block.map((coin) => ({ id: coin.index, amount: coin.amount }));
     entry.receivedOn = receivingKeys(block);
+    if (filter && !matches(entry, filter)) continue;
     entries.push(entry);
   }
   return entries.sort((a, b) => b.timestamp - a.timestamp);

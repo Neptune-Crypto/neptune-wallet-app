@@ -9,6 +9,7 @@ import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts, useContactsLoaded, useLoadingContacts } from "@/store/contact/hooks";
 import { useAppDispatch } from "@/store/hooks";
+import { PaymentFilter } from "@/utils/activity";
 import { openConfirm } from "@/utils/confirm";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress, updateContactAddress } from "@/utils/storage";
@@ -28,6 +29,7 @@ import {
 import {
   IconArrowUpRight,
   IconDots,
+  IconHistory,
   IconPencil,
   IconPlus,
   IconSearch,
@@ -79,6 +81,11 @@ export default function ContactTable() {
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't rename contact");
     }
+  }
+
+  function seePayments({ aliasName, address }: Contact) {
+    const filter: PaymentFilter = { name: aliasName, address };
+    navigate("/history", { state: filter });
   }
 
   // Deleting a saved payment address is destructive; require confirmation.
@@ -144,6 +151,12 @@ export default function ContactTable() {
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
+              <Menu.Item
+                leftSection={<IconHistory size={16} />}
+                onClick={() => seePayments(element)}
+              >
+                See payments
+              </Menu.Item>
               <Menu.Item
                 leftSection={<IconPencil size={16} />}
                 onClick={() => setEditingContact(element)}

@@ -1,7 +1,7 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
 import { MerageHistory } from "@/store/types";
-import { activityEntries, dailyTotals } from "@/utils/activity";
-import { HistoryData } from "@/utils/api/types";
+import { PaymentFilter, activityEntries, dailyTotals } from "@/utils/activity";
+import { HistoryData, NeptuneKeyType } from "@/utils/api/types";
 import assert from "node:assert";
 import test from "node:test";
 
@@ -70,6 +70,36 @@ test("An entry names each receiving address of its block once", () => {
     entry.receivedOn?.map((key) => key.key_index),
     [4, 2]
   );
+});
+
+test("A payment filter keeps the sends to an address and the payments on it", () => {
+  const paying = (txid: string, ...addresses: string[]) => ({
+    ...send(txid, "0"),
+    batchOutput: addresses.map((toAddress, index) => ({ index, toAddress, amount: "1" })),
+  });
+  const on = (key_index: number, key_type: NeptuneKeyType = "Generation") => ({
+    received_on: { key_type, key_index },
+  });
+  const coins = [
+    coin(1, "-5", { txid: "t1" }),
+    coin(2, "-5", { txid: "t2" }),
+    coin(3, "-5", { txid: "unrecorded" }),
+    coin(4, "1", on(3)),
+    coin(4, "1", on(7)),
+    coin(5, "1", on(3, "EcHybrid")),
+    coin(6, "1"),
+  ];
+  const sends = [paying("t1", "bob", " alice "), paying("t2", "bob")];
+  const heights = (filter: PaymentFilter) =>
+    activityEntries(coins, sends, "All", filter).map((e) => e.height);
+  const own = (keyIndex: number) => ({ accountId: 1, keyType: "Generation" as const, keyIndex });
+
+  assert.deepStrictEqual(heights({ name: "Alice", address: "alice" }), [1]);
+  assert.deepStrictEqual(heights({ name: "Bob", address: "bob" }), [2, 1]);
+  assert.deepStrictEqual(heights({ name: "Carol", address: "carol" }), []);
+  assert.deepStrictEqual(heights({ name: "Shop", address: "shop", own: own(3) }), [4]);
+  // A send to the account's own address counts too.
+  assert.deepStrictEqual(heights({ name: "Shop", address: "alice", own: own(3) }), [4, 1]);
 });
 
 const entry = (at: Date, changeAmount: string) =>
