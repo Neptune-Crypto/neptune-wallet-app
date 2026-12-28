@@ -433,7 +433,7 @@ export default function AddressesPage() {
                     <Table.Th w={138} ta="right">
                       Last received
                     </Table.Th>
-                    <Table.Th w={wide ? 136 : 56} />
+                    <Table.Th w={wide ? 140 : 56} />
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
