@@ -92,6 +92,9 @@ const theme = createTheme({
         title: {
           fontWeight: 650,
           fontSize: 17,
+          // For a heading with a long name in it.
+          lineHeight: 1.3,
+          overflowWrap: "anywhere",
         },
       },
     },

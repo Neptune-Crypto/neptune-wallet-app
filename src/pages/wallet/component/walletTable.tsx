@@ -334,11 +334,11 @@ export default function WalletTable() {
       return;
     }
     openConfirm({
-      title: "Import randomness file",
+      title: `Import randomness into "${wallet.name}"`,
       children: (
         <Text>
           Recovers funds from an incoming randomness (.dat) file, such as one exported from
-          neptune-core. What it finds is added to "{wallet.name}".
+          neptune-core, and adds them to the account.
         </Text>
       ),
       labels: { confirm: "Choose file", cancel: "Cancel" },
@@ -415,6 +415,7 @@ export default function WalletTable() {
     <Flex direction={"column"} gap={8} style={{ flex: 1, minHeight: 0 }}>
       <ExportWalletModal
         id={exportWalletData.id}
+        account={exportWalletData.name}
         opened={showExportWalletModal}
         closeModal={() => setShowExportWalletModal(false)}
       />
