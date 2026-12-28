@@ -148,8 +148,7 @@ export function AboutView() {
         </Button>
       </Flex>
       <Text fz={13} c="var(--ink-2)" mt={10}>
-        Nobody who helps you needs your seed phrase or password. Anyone who asks for them is a
-        thief.
+        Never share your seed phrase or password. No legitimate support will ever ask for them.
       </Text>
     </div>
   );
