@@ -3,6 +3,7 @@ import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
 import MonoText from "@/components/mono-text";
 import NameButton from "@/components/name-button";
+import RenameDialog from "@/components/rename-dialog";
 import Tag from "@/components/tag";
 import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
@@ -10,7 +11,7 @@ import { useAllContacts, useContactsLoaded, useLoadingContacts } from "@/store/c
 import { useAppDispatch } from "@/store/hooks";
 import { openConfirm } from "@/utils/confirm";
 import { notify } from "@/utils/notify";
-import { deleteContactAddress } from "@/utils/storage";
+import { deleteContactAddress, updateContactAddress } from "@/utils/storage";
 import { addressTypeTag, useAddressTypes } from "@/utils/use-address-types";
 import {
   ActionIcon,
@@ -49,6 +50,7 @@ export default function ContactTable() {
   const navigate = useNavigate();
   const [showAddContact, setShowAddContact] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
+  const [renaming, setRenaming] = useState<Contact | null>(null);
   const [query, setQuery] = useState("");
   const addressTypes = useAddressTypes(customContacts.map((element) => element.address));
   useEffect(() => {
@@ -61,6 +63,21 @@ export default function ContactTable() {
       notify.success("Contact deleted");
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't delete contact");
+    }
+  }
+
+  async function handleRename(aliasName: string) {
+    if (!renaming) return;
+    try {
+      await updateContactAddress({
+        originalAddress: renaming.address,
+        contact: { ...renaming, aliasName },
+      });
+      dispatch(queryAllContacts());
+      notify.success(`Renamed to "${aliasName}".`, "Contact renamed");
+      setRenaming(null);
+    } catch (error: any) {
+      notify.error(error, "Please try again.", "Couldn't rename contact");
     }
   }
 
@@ -97,8 +114,8 @@ export default function ContactTable() {
             <Flex>
               <NameButton
                 name={element.aliasName}
-                editLabel="edit contact"
-                onEdit={() => setEditingContact(element)}
+                editLabel="rename"
+                onEdit={() => setRenaming(element)}
               />
             </Flex>
             <MonoText value={element.address} copyLabel="Copy address" c="var(--ink-2)" />
@@ -161,6 +178,12 @@ export default function ContactTable() {
         opened={!!editingContact}
         close={() => setEditingContact(null)}
         contact={editingContact}
+      />
+      <RenameDialog
+        title="Rename contact"
+        name={renaming?.aliasName}
+        onClose={() => setRenaming(null)}
+        onSave={handleRename}
       />
       {customContacts.length > 0 && (
         <Flex direction={"row"} justify="space-between" align="center" mb={12}>
