@@ -32,9 +32,12 @@ export function AboutView() {
       <div className="panel" style={{ padding: "6px 18px" }}>
         <Flex align="center" gap={12} py={12}>
           <AppMark size={34} />
-          <Text component="h2" fz={17} fw={650} style={{ letterSpacing: "-0.01em" }}>
-            Neptune Wallet
-          </Text>
+          <div>
+            <Text component="h2" fz={17} fw={650} style={{ letterSpacing: "-0.01em" }}>
+              Neptune Wallet
+            </Text>
+            <Text c="var(--ink-2)">A desktop wallet for Neptune Cash (NPT)</Text>
+          </div>
         </Flex>
         <div className="kv" style={{ borderTop: "1px solid var(--line-2)" }}>
           <Text c="var(--ink-2)">Version</Text>
