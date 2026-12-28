@@ -410,11 +410,17 @@ impl Config {
     }
 
     /// Creates the wallet encryption keys when none exist yet, so an account
-    /// can be created before a password is chosen. A no-op once a secret key
-    /// is stored.
+    /// can be created before a password is chosen. Opens stored keys that no
+    /// password seals yet, and leaves all others alone.
     pub(crate) async fn ensure_wallet_keys(&self) -> Result<()> {
         let mut opened = self.secret_key.lock().await;
-        if self.get_data::<Vec<u8>>("secret_key").await?.is_some() {
+        if let Some(secret_key) = self.get_data::<Vec<u8>>("secret_key").await? {
+            if opened.is_none() && !self.has_password().await? {
+                // The app closed before a password was chosen, so the key is
+                // stored unencrypted.
+                *self.decrypt_key.lock().await = self.get_decrypt_key(&secret_key).await?;
+                *opened = Some(secret_key);
+            }
             return Ok(());
         }
 
@@ -739,6 +745,31 @@ mod tests {
             config.get_wallet_mnemonic(id).await.unwrap()
         );
         assert!(config.decrypt_config(PASSWORD).await.is_ok());
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn setup_can_start_over_before_a_password() {
+        let dir = unit_test_dir();
+        let config = Config::new(&dir).await.unwrap();
+        config
+            .add_wallet("first", devnet_mnemonic(), Default::default())
+            .await
+            .unwrap();
+        config.db.close().await;
+
+        let config = Config::new(&dir).await.unwrap();
+        config
+            .add_wallet("second", devnet_mnemonic(), Default::default())
+            .await
+            .unwrap();
+        config.set_password("", "right password").await.unwrap();
+        for id in [1, 2] {
+            assert_eq!(
+                devnet_mnemonic(),
+                config.get_wallet_mnemonic(id).await.unwrap()
+            );
+        }
     }
 
     /// A wallet whose key comes from [`tip5_key`], with one account. Also
