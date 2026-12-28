@@ -64,7 +64,7 @@ function Group({
   children,
 }: {
   title: string;
-  className: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -348,70 +348,74 @@ export default function SettingList() {
         </BaseItem>
       </Group>
 
-      <Group title="Security" className={classes.security}>
-        {account && (
+      <div className={classes.right}>
+        <Group title="Security">
           <BaseItem
-            icon={<IconKey size={17} />}
-            label="Seed phrase"
-            description={`The 18 words that restore ${account.name}.`}
+            icon={<IconPassword size={17} />}
+            label="Password"
+            description="Unlocks the wallet on this computer."
           >
-            <Button variant="default" size="xs" onClick={() => setDialog("seed")}>
-              View
+            <Button variant="default" size="xs" onClick={() => setDialog("password")}>
+              Change
             </Button>
           </BaseItem>
-        )}
-        <BaseItem
-          icon={<IconPassword size={17} />}
-          label="Password"
-          description="Unlocks the wallet on this computer."
-        >
-          <Button variant="default" size="xs" onClick={() => setDialog("password")}>
-            Change
-          </Button>
-        </BaseItem>
-        <BaseItem
-          icon={<IconArrowUpRight size={17} />}
-          label="Password to send"
-          description={
-            sendPassword === false
-              ? "Sends go ahead without it."
-              : "Each send asks for the wallet password."
-          }
-        >
-          {sendPassword !== null && (
-            <Switch
-              aria-label="Ask for the password to send"
-              checked={sendPassword}
-              onChange={(event) => changeSendPassword(event.currentTarget.checked)}
+          <BaseItem
+            icon={<IconArrowUpRight size={17} />}
+            label="Password to send"
+            description={
+              sendPassword === false
+                ? "Sends go ahead without it."
+                : "Each send asks for the wallet password."
+            }
+          >
+            {sendPassword !== null && (
+              <Switch
+                aria-label="Ask for the password to send"
+                checked={sendPassword}
+                onChange={(event) => changeSendPassword(event.currentTarget.checked)}
+              />
+            )}
+          </BaseItem>
+          <BaseItem
+            icon={<IconClock size={17} />}
+            label="Auto-lock"
+            description="Locks the wallet when idle. Syncing and sends carry on."
+          >
+            <Select
+              aria-label="Auto-lock"
+              w={SELECT_WIDTH}
+              size="xs"
+              allowDeselect={false}
+              data={AUTO_LOCK_OPTIONS}
+              value={String(autoLockMinutes)}
+              onChange={changeAutoLock}
             />
-          )}
-        </BaseItem>
-        <BaseItem
-          icon={<IconClock size={17} />}
-          label="Auto-lock"
-          description="Locks the wallet when idle. Syncing and sends carry on."
-        >
-          <Select
-            aria-label="Auto-lock"
-            w={SELECT_WIDTH}
-            size="xs"
-            allowDeselect={false}
-            data={AUTO_LOCK_OPTIONS}
-            value={String(autoLockMinutes)}
-            onChange={changeAutoLock}
-          />
-        </BaseItem>
-      </Group>
+          </BaseItem>
+        </Group>
+        {account && (
+          <Group title="Active account">
+            <BaseItem
+              icon={<IconKey size={17} />}
+              label="Seed phrase"
+              description="The 18 words that restore this account."
+            >
+              <Button variant="default" size="xs" onClick={() => setDialog("seed")}>
+                View
+              </Button>
+            </BaseItem>
+            <BaseItem
+              icon={<IconRefresh size={17} />}
+              label="Rescan the blockchain"
+              description="Rebuilds this account's balance and history from a block you pick."
+            >
+              <Button variant="default" size="xs" onClick={() => setDialog("rescan")}>
+                Rescan
+              </Button>
+            </BaseItem>
+          </Group>
+        )}
+      </div>
       <Group title="Data and storage" className={classes.storage}>
-        <BaseItem
-          icon={<IconRefresh size={17} />}
-          label="Rescan the blockchain"
-          description="Rebuilds the active account's balance and history from a block you pick."
-        >
-          <Button variant="default" size="xs" onClick={() => setDialog("rescan")}>
-            Rescan
-          </Button>
-        </BaseItem>
         <BaseItem
           icon={<IconDatabase size={17} />}
           label="Block cache"

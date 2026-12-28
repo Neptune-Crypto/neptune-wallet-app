@@ -1,25 +1,29 @@
-/* Security spans both rows, so Data and storage sits right under Connection. */
+/* The right column spans both rows, and the second takes any spare height, so
+   Data and storage sits right under Connection. */
 .columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-areas:
-    "connection security"
-    "storage security";
+    "connection right"
+    "storage right";
+  grid-template-rows: auto 1fr;
   gap: 16px 20px;
   align-items: start;
 }
 @media (max-width: 1040px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "connection" "security" "storage";
+    grid-template-areas: "connection" "right" "storage";
   }
 }
 .connection {
   grid-area: connection;
   min-width: 0;
 }
-.security {
-  grid-area: security;
+.right {
+  display: grid;
+  grid-area: right;
+  gap: 16px;
   min-width: 0;
 }
 .storage {
