@@ -1,5 +1,6 @@
 import Amount from "@/components/amount";
 import EmptyTable from "@/components/empty-table";
+import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts } from "@/store/contact/hooks";
 import { queryExecutionHistorys } from "@/store/execution/execution-slice";
@@ -12,17 +13,18 @@ import {
 } from "@/store/history/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
-import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { MerageHistory } from "@/store/types";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { receivedTitle } from "@/utils/address-name";
 import { describeRecipients } from "@/utils/contact-name";
 import { formatDayHeading, formatTime } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
+import { useListRefresh } from "@/utils/use-list-refresh";
 import { useNow } from "@/utils/use-now";
+import { useRowsShown } from "@/utils/use-rows-shown";
 import { Box, Flex, LoadingOverlay, Text } from "@mantine/core";
 import { IconArrowDownLeft, IconArrowUpRight, IconChevronRight } from "@tabler/icons-react";
-import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ReactNode, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DetailModal, { ActivityDetail } from "./datail-modal";
 import PendingRow from "./pending-row";
 
@@ -36,6 +38,58 @@ const EMPTY_MESSAGE: Record<string, string> = {
 function entryId(history: MerageHistory) {
   return `${history.height}:${history.changeAmount}`;
 }
+
+interface ActivityRowProps {
+  history: MerageHistory;
+  contacts: Contact[];
+  fresh: boolean;
+  onOpen: (detail: ActivityDetail) => void;
+}
+
+// Memoized, so the list's clock does not draw every row again.
+const ActivityRow = memo(function ActivityRow({
+  history,
+  contacts,
+  fresh,
+  onOpen,
+}: ActivityRowProps) {
+  const amountText = useAmountText();
+  const incoming = !history.changeAmount.startsWith("-");
+  const addresses = (history.batchOutput ?? []).map((output) => output.toAddress);
+  const recipients = addresses.length > 0 ? describeRecipients(contacts, addresses) : undefined;
+  const title = incoming
+    ? receivedTitle(history.receivedOn)
+    : recipients
+      ? `Sent to ${recipients}`
+      : "Sent";
+  const facts = [
+    formatTime(history.timestamp),
+    `block ${history.height.toLocaleString("en-US")}`,
+    history.fee ? `fee ${amountText(history.fee)}` : "",
+    incoming && history.utxos.length > 1 ? `${history.utxos.length} coins` : "",
+  ].filter(Boolean);
+  return (
+    <button
+      type="button"
+      className={fresh ? "list-row row-fresh" : "list-row"}
+      onClick={() => onOpen({ history, title, pending: false })}
+    >
+      <div className="icon-disc" data-tone={incoming ? "incoming" : undefined}>
+        {incoming ? <IconArrowDownLeft size={17} /> : <IconArrowUpRight size={17} />}
+      </div>
+      <Box style={{ flex: 1, minWidth: 0 }}>
+        <Text fw={560} truncate>
+          {title}
+        </Text>
+        <Text fz={13} c="var(--ink-2)">
+          {facts.join(" · ")}
+        </Text>
+      </Box>
+      <Amount value={history.changeAmount} signed unit incoming={incoming} fw={620} />
+      <IconChevronRight size={16} color="var(--ink-3)" />
+    </button>
+  );
+});
 
 /**
  * The Activity tab: a toolbar with the entry count and `controls`, then
@@ -59,10 +113,7 @@ export default function ActivityList({
   const { serverUrl } = useSettingActionData();
   const addressId = useCurrentWalledId();
   const dispatch = useAppDispatch();
-  const latestBlock = useLatestBlock();
-  const syncedBlock = useSyncedBlock();
   const now = useNow(30_000);
-  const amountText = useAmountText();
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const [showDetail, setShowDetail] = useState(false);
 
@@ -81,34 +132,26 @@ export default function ActivityList({
     setFresh((last) => (arrived.length === 0 && last.size === 0 ? last : new Set(arrived)));
   }, [historyList, activityFor, listKey]);
 
-  useEffect(() => {
-    if (latestBlock && syncedBlock && latestBlock <= syncedBlock) {
-      dispatch(queryActivityHistory({ serverUrl, addressId, historyType }));
-      dispatch(queryExecutionHistorys({ addressId, serverUrl }));
-    }
-  }, [latestBlock, syncedBlock, addressId, historyType]);
-
-  useEffect(() => {
+  useListRefresh(`${serverUrl} ${listKey}`, () => {
     dispatch(queryActivityHistory({ serverUrl, addressId, historyType }));
     dispatch(queryExecutionHistorys({ addressId, serverUrl }));
+  });
+
+  useEffect(() => {
     dispatch(queryAllContacts());
-  }, [dispatch, addressId, serverUrl, historyType]);
+  }, [dispatch]);
 
-  function recipientsOf(history: MerageHistory) {
-    const addresses = (history.batchOutput ?? []).map((output) => output.toAddress);
-    return addresses.length > 0 ? describeRecipients(contacts, addresses) : undefined;
-  }
-
-  function open(next: ActivityDetail) {
+  const open = useCallback((next: ActivityDetail) => {
     setDetail(next);
     setShowDetail(true);
-  }
+  }, []);
 
   // The stored pending list can still belong to the account that was active a
   // moment ago; never show it under another account.
   const pending =
     historyType !== "Received" && pendingAddressId === addressId ? (pendingList ?? []) : [];
   const confirmed = historyList ?? [];
+  const { shown, more } = useRowsShown(listKey, confirmed.length);
 
   const rows: ReactNode[] = [];
   if (pending.length > 0) {
@@ -123,50 +166,24 @@ export default function ActivityList({
   }
 
   let lastHeading = "";
-  confirmed.forEach((history, index) => {
+  confirmed.slice(0, shown).forEach((history) => {
     const heading = formatDayHeading(history.timestamp, now);
     if (heading !== lastHeading) {
       lastHeading = heading;
       rows.push(
-        <div key={`day-${index}`} className="list-heading section-label">
+        <div key={`day-${heading}`} className="list-heading section-label">
           {heading}
         </div>
       );
     }
-    const incoming = !history.changeAmount.startsWith("-");
-    const recipients = recipientsOf(history);
-    const title = incoming
-      ? receivedTitle(history.receivedOn)
-      : recipients
-        ? `Sent to ${recipients}`
-        : "Sent";
-    const facts = [
-      formatTime(history.timestamp),
-      `block ${history.height.toLocaleString("en-US")}`,
-      history.fee ? `fee ${amountText(history.fee)}` : "",
-      incoming && history.utxos.length > 1 ? `${history.utxos.length} coins` : "",
-    ].filter(Boolean);
     rows.push(
-      <button
-        type="button"
-        key={`${history.height}-${index}`}
-        className={fresh.has(entryId(history)) ? "list-row row-fresh" : "list-row"}
-        onClick={() => open({ history, title, pending: false })}
-      >
-        <div className="icon-disc" data-tone={incoming ? "incoming" : undefined}>
-          {incoming ? <IconArrowDownLeft size={17} /> : <IconArrowUpRight size={17} />}
-        </div>
-        <Box style={{ flex: 1, minWidth: 0 }}>
-          <Text fw={560} truncate>
-            {title}
-          </Text>
-          <Text fz={13} c="var(--ink-2)">
-            {facts.join(" · ")}
-          </Text>
-        </Box>
-        <Amount value={history.changeAmount} signed unit incoming={incoming} fw={620} />
-        <IconChevronRight size={16} color="var(--ink-3)" />
-      </button>
+      <ActivityRow
+        key={history.height}
+        history={history}
+        contacts={contacts}
+        fresh={fresh.has(entryId(history))}
+        onOpen={open}
+      />
     );
   });
 
@@ -197,6 +214,7 @@ export default function ActivityList({
         {rows.length > 0
           ? rows
           : !loading && <EmptyTable message={EMPTY_MESSAGE[historyType] ?? EMPTY_MESSAGE.All} />}
+        {more}
       </Box>
     </Flex>
   );
