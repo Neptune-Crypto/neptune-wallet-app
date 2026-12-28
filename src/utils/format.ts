@@ -89,6 +89,12 @@ export function formatPercent(percent: number): string {
   return `${(Math.floor(percent * 10) / 10).toFixed(1)}%`;
 }
 
+/** Disk space, at least 1 MB: "84 MB", "2.3 GB". */
+export function formatSize(bytes: number): string {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+}
+
 /** A running timer: "0:07", "12:40", "1:02:05". */
 export function formatClock(seconds: number): string {
   const t = Math.max(0, Math.floor(seconds));

@@ -27,6 +27,7 @@ import { querySyncBlockStatus } from "@/store/sync/sync-slice";
 import { useCurrentWalledId, useWallets } from "@/store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { openConfirm } from "@/utils/confirm";
+import { formatSize } from "@/utils/format";
 import { notify } from "@/utils/notify";
 import { Button, CopyButton, Select, Switch, Text } from "@mantine/core";
 import {
@@ -252,7 +253,7 @@ export default function SettingList() {
   }
 
   const [hideServerUrl, setHideServerUrl] = useState(true);
-  const cacheCount = cacheFiles?.length ?? 0;
+  const cacheSize = cacheFiles.reduce((sum, file) => sum + file.size, 0);
 
   return (
     <div className={classes.columns}>
@@ -415,18 +416,18 @@ export default function SettingList() {
           icon={<IconDatabase size={17} />}
           label="Block cache"
           description={
-            cacheCount > 0
-              ? `${cacheCount} ${cacheCount === 1 ? "file" : "files"} on disk. Speeds up later syncs.`
-              : "Keeps downloaded blocks on disk to speed up later syncs."
+            cacheFiles.length > 0
+              ? `${formatSize(cacheSize)} on disk. Speeds up rescans.`
+              : "Keeps downloaded blocks on disk to speed up rescans."
           }
         >
           <Button
             variant="default"
             size="xs"
-            disabled={cacheCount === 0}
+            disabled={cacheFiles.length === 0}
             onClick={() => setDialog("cache")}
           >
-            Clear
+            Manage
           </Button>
           {/* Shown once the saved choice is known, so it never slides from a
                 guess to the real state. */}

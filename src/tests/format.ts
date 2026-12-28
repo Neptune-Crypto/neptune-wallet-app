@@ -8,11 +8,18 @@ import {
   formatDuration,
   formatExact,
   formatPercent,
+  formatSize,
   shorten,
   shortenParts,
 } from "@/utils/format";
 import assert from "node:assert";
 import test from "node:test";
+
+test("Disk space is shown in MB or GB", () => {
+  assert.strictEqual(formatSize(30_000), "1 MB");
+  assert.strictEqual(formatSize(84_400_000), "84 MB");
+  assert.strictEqual(formatSize(2_349_000_000), "2.3 GB");
+});
 
 test("Amounts keep four decimals and group thousands", () => {
   assert.strictEqual(formatAmount("1"), "1.0000");

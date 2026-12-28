@@ -69,13 +69,15 @@ pub(crate) async fn snapshot_dir_path() -> PathBuf {
 }
 
 pub(crate) fn wallet_block_from_test_data(block_height: u64) -> Option<WalletBlock> {
+    rpc_block_from_test_data(block_height).map(Into::into)
+}
+
+pub(crate) fn rpc_block_from_test_data(block_height: u64) -> Option<RpcWalletBlock> {
     let file_path = format!("test_data/block_{}.bin", block_height);
 
     let file_bytes = fs::read(file_path).ok()?;
 
-    let rpc_block: RpcWalletBlock = bincode::deserialize(&file_bytes).ok()?;
-
-    Some(rpc_block.into())
+    bincode::deserialize(&file_bytes).ok()
 }
 
 pub(crate) fn load_incoming_randomness(file_name: &str) -> Vec<IncomingUtxoRecoveryData> {
