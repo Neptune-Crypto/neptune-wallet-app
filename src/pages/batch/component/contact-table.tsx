@@ -1,6 +1,7 @@
 import ContactAvatar from "@/components/contact-avatar";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
+import ListSearch from "@/components/list-search";
 import MonoText from "@/components/mono-text";
 import NameButton from "@/components/name-button";
 import RenameDialog from "@/components/rename-dialog";
@@ -11,6 +12,7 @@ import { useAllContacts, useContactsLoaded, useLoadingContacts } from "@/store/c
 import { useAppDispatch } from "@/store/hooks";
 import { PaymentFilter } from "@/utils/activity";
 import { openConfirm } from "@/utils/confirm";
+import { searchList } from "@/utils/list-search";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress, updateContactAddress } from "@/utils/storage";
 import { addressTypeTag, useAddressTypes } from "@/utils/use-address-types";
@@ -24,7 +26,6 @@ import {
   ScrollArea,
   Table,
   Text,
-  TextInput,
 } from "@mantine/core";
 import {
   IconArrowUpRight,
@@ -32,7 +33,6 @@ import {
   IconHistory,
   IconPencil,
   IconPlus,
-  IconSearch,
   IconTrash,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
@@ -104,13 +104,7 @@ export default function ContactTable() {
     });
   }
 
-  const needle = query.trim().toLowerCase();
-  const shown = customContacts.filter(
-    (element) =>
-      needle === "" ||
-      element.aliasName.toLowerCase().includes(needle) ||
-      element.address.toLowerCase().includes(needle)
-  );
+  const shown = searchList(customContacts, (element) => element.aliasName, query);
 
   const rows = shown.map((element) => (
     <Table.Tr key={element.address}>
@@ -180,6 +174,7 @@ export default function ContactTable() {
   return (
     <WithTitlePageHeader
       title="Contacts"
+      subtitle="Names for the addresses you pay. Kept on this computer only."
       buttons={
         <Button leftSection={<IconPlus size={16} />} onClick={() => setShowAddContact(true)}>
           Add contact
@@ -199,20 +194,13 @@ export default function ContactTable() {
         onSave={handleRename}
       />
       {customContacts.length > 0 && (
-        <Flex direction={"row"} justify="space-between" align="center" mb={12}>
-          <TextInput
-            w={340}
-            aria-label="Search contacts"
-            placeholder="Search name or address"
-            leftSection={<IconSearch size={16} />}
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-          />
-          <Text fz={13} c="var(--ink-2)">
-            {needle ? `${shown.length} of ${customContacts.length}` : customContacts.length}{" "}
-            {customContacts.length === 1 ? "contact" : "contacts"}
-          </Text>
-        </Flex>
+        <ListSearch
+          query={query}
+          onChange={setQuery}
+          found={shown.length}
+          total={customContacts.length}
+          noun={["contact", "contacts"]}
+        />
       )}
       <Box
         pos="relative"
