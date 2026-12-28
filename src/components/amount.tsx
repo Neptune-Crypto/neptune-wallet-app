@@ -25,12 +25,7 @@ export default function Amount({ value, signed, unit, incoming, shown, fw, style
   const [hidden] = useHideAmounts();
   if (hidden && !shown) {
     return (
-      <span
-        className="amount"
-        data-hidden
-        title={HIDDEN_AMOUNT_HINT}
-        style={{ fontWeight: fw, ...style }}
-      >
+      <span className="amount" data-hidden title={HIDDEN_AMOUNT_HINT} style={style}>
         <span aria-hidden>{HIDDEN_AMOUNT}</span>
         <VisuallyHidden>Hidden</VisuallyHidden>
         {unit && <span className="amount-unit">NPT</span>}

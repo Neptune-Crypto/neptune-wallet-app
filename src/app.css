@@ -207,7 +207,9 @@ strong {
 .amount[data-incoming] {
   color: var(--color-positive);
 }
+/* One weight, as bolder dots are narrower. */
 .amount[data-hidden] {
+  font-weight: 500;
   letter-spacing: 0.08em;
 }
 
