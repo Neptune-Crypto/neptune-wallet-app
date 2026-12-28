@@ -1,6 +1,7 @@
 import { get_block_interval_ms } from "@/commands/config";
 import { removeWallet, renameWallet } from "@/commands/wallet";
 import Amount from "@/components/amount";
+import CutText from "@/components/cut-text";
 import DialogFooter from "@/components/dialog-footer";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
@@ -38,12 +39,12 @@ import {
   useModalsStack,
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
-import { IconAlertTriangle, IconPlus } from "@tabler/icons-react";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import BigNumber from "bignumber.js";
 import { useEffect, useState } from "react";
 import ActionMenu from "./action-menu";
-import AddWalletModal from "./add-wallet-modal";
 import ExportWalletModal from "./export-wallet-modal";
+import classes from "./walletTable.module.css";
 
 /**
  * Converts "blocks behind" into the human time the account is lagging by,
@@ -230,8 +231,6 @@ export default function WalletTable() {
       .catch(() => {});
   }, []);
   const dispatch = useAppDispatch();
-  const [showAddWalletModal, setShowAddWalletModal] = useState(false);
-
   const [showExportWalletModal, setShowExportWalletModal] = useState(false);
   const [exportWalletData, setExportWalletData] = useState({} as Wallet);
 
@@ -252,7 +251,7 @@ export default function WalletTable() {
     new BigNumber(0)
   );
 
-  const { switchAccount: changeWallet, heldBySend } = useSwitchAccount();
+  const { switchAccount: changeWallet } = useSwitchAccount();
 
   const stack = useModalsStack(["export-page", "rename-page"]);
   async function confirmRemoveWallet(wallet: Wallet) {
@@ -373,7 +372,7 @@ export default function WalletTable() {
     >
       <Table.Td>
         <Flex direction={"row"} align={"center"} gap={8}>
-          <Text fw={560}>{element.name}</Text>
+          <CutText text={element.name} fw={560} />
           {currentWalletID === element.id && <Tag tone="accent">Active</Tag>}
         </Flex>
       </Table.Td>
@@ -388,7 +387,7 @@ export default function WalletTable() {
       <Table.Td ta="right">
         <Amount value={balanceOf(element)} fw={620} />
       </Table.Td>
-      <Table.Td style={{ paddingLeft: 32 }}>
+      <Table.Td style={{ paddingLeft: 26 }}>
         <SyncStatusCell
           wallet={element}
           latestBlock={latestBlock}
@@ -397,7 +396,7 @@ export default function WalletTable() {
           blockIntervalMs={blockIntervalMs}
         />
       </Table.Td>
-      <Table.Td onClick={(e) => e.stopPropagation()}>
+      <Table.Td ta="right" style={{ paddingLeft: 0 }} onClick={(e) => e.stopPropagation()}>
         <ActionMenu
           isCurrentWallet={currentWalletID == element.id}
           switchWallet={() => changeWallet(element)}
@@ -451,35 +450,9 @@ export default function WalletTable() {
           </DialogFooter>
         </Modal>
       </Modal.Stack>
-      <AddWalletModal opened={showAddWalletModal} onClose={() => setShowAddWalletModal(false)} />
-      <Flex direction={"row"} justify={"space-between"} align={"center"} mb={4}>
-        <Flex direction={"row"} align={"baseline"} gap={12}>
-          <Text fw={620}>Accounts</Text>
-          {wallets.length > 1 && (
-            <Text c="var(--ink-2)">
-              All accounts{" "}
-              <Text span fw={620} c="var(--ink)">
-                <Amount value={totalBalance} unit />
-              </Text>
-            </Text>
-          )}
-        </Flex>
-        <Button
-          variant="default"
-          size="xs"
-          // Held during a send, since a new account becomes the active one.
-          onClick={() => {
-            if (!heldBySend("Add an account")) setShowAddWalletModal(true);
-          }}
-          leftSection={<IconPlus size={15} />}
-        >
-          Add account
-        </Button>
-      </Flex>
       {/* No offsetScrollbars: it pads the right edge by the scrollbar size whenever
-          the list scrolls, pushing the table 8px out of line with the balance cards
-          and the portfolio total above. The thin auto scrollbar overlays instead —
-          same behavior as the History/Send page scroll areas. */}
+          the list scrolls, pushing the table 8px out of line with the balance cards.
+          The thin auto scrollbar overlays instead, as on the History and Send pages. */}
       <ScrollArea
         className="panel panel-clip"
         style={{ flex: "0 1 auto", minHeight: 0 }}
@@ -497,23 +470,35 @@ export default function WalletTable() {
             zIndex={1000}
             overlayProps={{ radius: 14, blur: 2 }}
           />
-          <Table stickyHeader highlightOnHover>
+          <Table stickyHeader highlightOnHover layout="fixed" aria-label="Accounts">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Account</Table.Th>
-                <Table.Th className="wide-only">Address</Table.Th>
-                {/* Fixed widths, so a status change ("Synced" to "Syncing · 62.0%")
-                    never moves the figures. */}
-                <Table.Th ta="right" w={150}>
+                <Table.Th className={`wide-only ${classes.address}`}>Address</Table.Th>
+                <Table.Th ta="right" className={classes.balance}>
                   Balance (NPT)
                 </Table.Th>
-                <Table.Th w={190} style={{ paddingLeft: 32 }}>
+                <Table.Th className={classes.sync} style={{ paddingLeft: 26 }}>
                   Sync status
                 </Table.Th>
-                <Table.Th w={60} />
+                <Table.Th className={classes.menu} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>{rows}</Table.Tbody>
+            {wallets.length > 1 && (
+              <Table.Tfoot>
+                <Table.Tr>
+                  <Table.Td>
+                    <Text fw={620}>Total</Text>
+                  </Table.Td>
+                  <Table.Td className="wide-only" />
+                  <Table.Td ta="right">
+                    <Amount value={totalBalance} fw={620} />
+                  </Table.Td>
+                  <Table.Td colSpan={2} />
+                </Table.Tr>
+              </Table.Tfoot>
+            )}
           </Table>
         </Box>
       </ScrollArea>

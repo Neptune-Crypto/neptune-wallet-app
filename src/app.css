@@ -171,6 +171,20 @@ strong {
 .mantine-Table-thead {
   --table-border-color: var(--line);
 }
+/* A total, in view while the rows above it scroll. The line is a shadow, as a
+   sticky row leaves its border behind. */
+.mantine-Table-tfoot {
+  position: sticky;
+  bottom: 0;
+}
+.mantine-Table-tfoot .mantine-Table-tr {
+  border-bottom: none;
+}
+.mantine-Table-tfoot .mantine-Table-td {
+  padding-block: 12px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 1px var(--accent-line);
+}
 
 .panel {
   background: var(--surface);
