@@ -9,7 +9,13 @@ export function searchShown(total: number, query: string) {
   return total >= SEARCH_FROM || query !== "";
 }
 
-/** The items whose name or address contains the query, in any case. */
+// Addresses run to thousands of characters, so two or three would match by chance.
+const ADDRESS_QUERY_FROM = 4;
+
+/**
+ * The items whose name contains the query, in any case, or whose address does if
+ * the query is long enough.
+ */
 export function searchList<T extends { address: string }>(
   items: T[],
   name: (item: T) => string,
@@ -17,7 +23,10 @@ export function searchList<T extends { address: string }>(
 ): T[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return items;
-  return items.filter((item) =>
-    [name(item), item.address].some((text) => text.toLowerCase().includes(needle))
+  const inAddresses = needle.length >= ADDRESS_QUERY_FROM;
+  return items.filter(
+    (item) =>
+      name(item).toLowerCase().includes(needle) ||
+      (inAddresses && item.address.toLowerCase().includes(needle))
   );
 }

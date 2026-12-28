@@ -5,6 +5,7 @@ import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts, useLoadingContacts } from "@/store/contact/hooks";
 import { useAppDispatch } from "@/store/hooks";
+import { searchList } from "@/utils/list-search";
 import { Box, LoadingOverlay, Modal, ScrollArea, Tabs, Text, TextInput } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
@@ -35,13 +36,7 @@ export default function SelecteContact({
     setQuery("");
   }, [opened]);
 
-  const needle = query.trim().toLowerCase();
-  const list = (contracts ?? []).filter(
-    (element) =>
-      needle === "" ||
-      element.aliasName.toLowerCase().includes(needle) ||
-      element.address.toLowerCase().includes(needle)
-  );
+  const list = searchList(contracts ?? [], (element) => element.aliasName, query);
   // Saved contacts and the wallet's own addresses (type "owner", for moving
   // funds between accounts) are listed apart.
   const contacts = list.filter((element) => element.type !== "owner");
@@ -68,7 +63,7 @@ export default function SelecteContact({
         {items.map(renderRow)}
       </ScrollArea.Autosize>
     ) : (
-      <EmptyTable message={needle ? "Nothing matches the search" : emptyMessage} />
+      <EmptyTable message={query.trim() ? "Nothing matches the search" : emptyMessage} />
     );
 
   return (

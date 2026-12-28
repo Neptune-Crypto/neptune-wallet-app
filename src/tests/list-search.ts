@@ -10,7 +10,7 @@ test("A search shows from eight entries on, and stays while it holds text", () =
   assert.strictEqual(searchShown(7, "bob"), true);
 });
 
-test("A search matches names and addresses in any case", () => {
+test("A search matches names, and addresses from four characters on", () => {
   const items = [
     { name: "Alice", address: "nolgam1xyz" },
     { name: "Bob", address: "nechm1alq" },
@@ -18,7 +18,9 @@ test("A search matches names and addresses in any case", () => {
   ];
   const found = (query: string) =>
     searchList(items, (item) => item.name ?? "", query).map((item) => item.address);
-  assert.deepStrictEqual(found("AL"), ["nolgam1xyz", "nechm1alq"]);
+  assert.deepStrictEqual(found("AL"), ["nolgam1xyz"]);
+  assert.deepStrictEqual(found("alq"), []);
+  assert.deepStrictEqual(found("1alq"), ["nechm1alq"]);
   assert.deepStrictEqual(found(" NVIEW1 "), ["nview1qqq"]);
   assert.deepStrictEqual(found("carol"), []);
   assert.deepStrictEqual(found("  ").length, 3);
