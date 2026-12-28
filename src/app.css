@@ -229,6 +229,10 @@ strong {
 .amount[data-incoming] {
   color: var(--color-positive);
 }
+.amount[data-gone] {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
 /* One weight, as bolder dots are narrower. */
 .amount[data-hidden] {
   font-weight: 500;

@@ -2,6 +2,8 @@ import Amount from "@/components/amount";
 import CrossFade from "@/components/cross-fade";
 import IncomingModal from "@/components/incoming-modal";
 import InfoHint from "@/components/info-hint";
+import { useAllContacts } from "@/store/contact/hooks";
+import { usePendingSends } from "@/store/execution/hooks";
 import { useIncomingPayments, useMempoolShown } from "@/store/incoming/hooks";
 import {
   useBalanceData,
@@ -13,6 +15,7 @@ import {
 import { balanceParts } from "@/utils/balance";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { awaitedPayments, paymentSum } from "@/utils/incoming";
+import { heldHint } from "@/utils/sent";
 import { Tooltip } from "@mantine/core";
 import {
   IconArrowDownLeft,
@@ -138,6 +141,7 @@ export default function BalanceCard() {
   const loading = useLoadingBalance();
   const { total, available, held, locked } = balanceParts(useBalanceData());
   const [hidden, setHidden] = useHideAmounts();
+  const holds = heldHint(usePendingSends(), held, useAllContacts());
   // The account the figure was read from: right after a switch, still the
   // previous one. Before the first figure, the active account.
   const balanceWalletId = useBalanceWalletId();
@@ -184,7 +188,7 @@ export default function BalanceCard() {
             label="Held by payments"
             value={held}
             icon={<IconClock size={14} />}
-            hint="Coins coming back to you from payments you have sent, such as change. They become available once a block has the payment."
+            hint={holds}
           />
           <Part
             label="Locked"

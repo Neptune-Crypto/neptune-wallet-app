@@ -58,7 +58,7 @@ const RESTORE_RETRIES: u32 = 5;
 const RESCAN_WAIT: Duration = Duration::from_secs(30);
 
 /// How long a look in the node's mempool may take.
-const MEMPOOL_WAIT: Duration = Duration::from_secs(20);
+pub(super) const MEMPOOL_WAIT: Duration = Duration::from_secs(20);
 
 /// Held while the scan is stopped or replaced, so that two switches at once
 /// leave one scan. Two of one account would write to the same database.
@@ -190,15 +190,16 @@ impl SyncState {
         }
     }
 
-    /// Looks in the node's mempool for payments to the account, if it is at the
-    /// tip.
+    /// Looks in the node's mempool for payments to and from the account, if it
+    /// is at the tip.
     pub(crate) async fn look_for_payments(&self) -> Result<()> {
         if self.updated_to_tip.load(Ordering::Relaxed) != 0 {
             let look = self
                 .wallet
                 .look_in_mempool(node_rpc_client(), Timestamp::now());
             match tokio::time::timeout(MEMPOOL_WAIT, look).await {
-                Ok(Ok(())) => {}
+                Ok(Ok(true)) => self.store_balance().await?,
+                Ok(Ok(false)) => {}
                 Ok(Err(e)) => warn!("could not look in the node's mempool: {e:#}"),
                 Err(_) => warn!("the node took too long to show its mempool"),
             }

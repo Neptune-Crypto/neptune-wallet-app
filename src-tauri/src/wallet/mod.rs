@@ -66,6 +66,7 @@ mod key_cache;
 pub(crate) mod keys;
 mod pending;
 pub(crate) mod send_stop;
+pub(crate) mod sent_payments;
 mod spend;
 pub(crate) mod sync;
 pub(crate) mod wallet_file;
@@ -534,7 +535,9 @@ impl WalletState {
             .collect_vec();
 
         debug!("update spent utxos");
-        self.update_spent_utxos(&mut *tx, spent_updates).await?;
+        let outputs = addition_records.into_iter().collect();
+        self.update_spent_utxos(&mut *tx, spent_updates, &outputs)
+            .await?;
 
         debug!("scan for expected utxos");
         // update expected utxo with txid

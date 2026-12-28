@@ -5,7 +5,7 @@ import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts } from "@/store/contact/hooks";
 import { queryExecutionHistorys } from "@/store/execution/execution-slice";
-import { useExecutionAddressId, useExecutionDatas } from "@/store/execution/hooks";
+import { usePendingSends } from "@/store/execution/hooks";
 import { activityKey, queryActivityHistory } from "@/store/history/history-slice";
 import {
   useActivityFor,
@@ -15,7 +15,7 @@ import {
 import { useAppDispatch } from "@/store/hooks";
 import { useIncomingPayments } from "@/store/incoming/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
-import { MerageHistory } from "@/store/types";
+import { MerageHistory, PendingSend } from "@/store/types";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
 import { PaymentFilter, arrivedOn, pays } from "@/utils/activity";
 import { receivedTitle } from "@/utils/address-name";
@@ -24,6 +24,7 @@ import { describeRecipients } from "@/utils/contact-name";
 import { formatDayHeading, formatTime } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { awaitedPayments, incomingState } from "@/utils/incoming";
+import { sentState } from "@/utils/sent";
 import { useListRefresh } from "@/utils/use-list-refresh";
 import { useNow } from "@/utils/use-now";
 import { useRowsShown } from "@/utils/use-rows-shown";
@@ -45,9 +46,14 @@ function entryId(history: MerageHistory) {
   return `${history.height}:${history.changeAmount}`;
 }
 
-type DatedEntry = MerageHistory | IncomingPayment;
+type DatedEntry = MerageHistory | IncomingPayment | PendingSend;
 
 function timeOf(entry: DatedEntry) {
+  if ("payment" in entry) {
+    // An expired one gave its coins back at that time.
+    if (sentState(entry) === "expired") return entry.payment.expires_at;
+    return entry.timestamp || entry.payment.drops_at;
+  }
   return "detected_at" in entry ? entry.detected_at : entry.timestamp;
 }
 
@@ -84,7 +90,7 @@ const ActivityRow = memo(function ActivityRow({
     <button
       type="button"
       className={fresh ? "list-row row-fresh" : "list-row"}
-      onClick={() => onOpen({ history, title, pending: false })}
+      onClick={() => onOpen({ history, title })}
     >
       <div className="icon-disc" data-tone={incoming ? "incoming" : undefined}>
         {incoming ? <IconArrowDownLeft size={17} /> : <IconArrowUpRight size={17} />}
@@ -123,8 +129,7 @@ export default function ActivityList({
   const loading = useLoadingActivityTx();
   const activityFor = useActivityFor();
   const historyList = useActivityTransactions();
-  const pendingList = useExecutionDatas();
-  const pendingAddressId = useExecutionAddressId();
+  const pendingList = usePendingSends();
   const contacts = useAllContacts();
   const { serverUrl } = useSettingActionData();
   const addressId = useCurrentWalledId();
@@ -153,7 +158,7 @@ export default function ActivityList({
 
   useListRefresh(`${serverUrl} ${listKey}`, () => {
     dispatch(queryActivityHistory({ serverUrl, addressId, historyType, filter }));
-    dispatch(queryExecutionHistorys({ addressId, serverUrl }));
+    dispatch(queryExecutionHistorys({ serverUrl }));
   });
 
   useEffect(() => {
@@ -165,11 +170,11 @@ export default function ActivityList({
     setShowDetail(true);
   }, []);
 
-  // The stored pending list can still belong to the account that was active a
-  // moment ago; never show it under another account.
-  const pending = (
-    historyType !== "Received" && pendingAddressId === addressId ? (pendingList ?? []) : []
-  ).filter((item) => !filter || pays(item.batchOutput, filter.address));
+  const sends =
+    historyType === "Received"
+      ? []
+      : pendingList.filter((send) => !filter || pays(send.batchOutput, filter.address));
+  const pending = sends.filter((send) => sentState(send) === "awaiting");
   const incoming =
     historyType === "Sent"
       ? []
@@ -180,11 +185,12 @@ export default function ActivityList({
         );
   const waiting = awaitedPayments(incoming);
   // Those that no block took stand among the confirmed entries, by day.
-  const dated: DatedEntry[] = [
-    ...(historyList ?? []),
+  const failed = [
     ...incoming.filter((payment) => !waiting.includes(payment)),
+    ...sends.filter((send) => !pending.includes(send)),
   ];
-  if (incoming.length > waiting.length) dated.sort((a, b) => timeOf(b) - timeOf(a));
+  const dated: DatedEntry[] = [...(historyList ?? []), ...failed];
+  if (failed.length > 0) dated.sort((a, b) => timeOf(b) - timeOf(a));
   const { shown, more } = useRowsShown(listKey, dated.length);
 
   function openPayment(id: string) {
@@ -219,7 +225,9 @@ export default function ActivityList({
       );
     }
     rows.push(
-      "detected_at" in entry ? (
+      "payment" in entry ? (
+        <PendingRow key={entry.txid} item={entry} showStatus onOpen={open} />
+      ) : "detected_at" in entry ? (
         <IncomingRow key={entry.id} payment={entry} now={now} onOpen={openPayment} />
       ) : (
         <ActivityRow

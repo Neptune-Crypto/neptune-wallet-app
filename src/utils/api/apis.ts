@@ -15,7 +15,7 @@ import {
 } from "@/constant";
 import service, { url } from "@/utils/api/service";
 import { handleServiceUrl } from "../url";
-import { CoinsNeeded, IncomingPayments, SendTransactionParam } from "./types";
+import { CoinsNeeded, IncomingPayments, SendTransactionParam, SentPayments } from "./types";
 
 export const requestLatestBlock = ({ serverUrl }: { serverUrl: string }) => {
   let { rpc } = handleServiceUrl(serverUrl);
@@ -66,7 +66,7 @@ export const requestIncomingPayments = ({
 
 export const requestPendingTransactions = ({ serverUrl }: { serverUrl: string }) => {
   let { rpc } = handleServiceUrl(serverUrl);
-  return service({
+  return service<SentPayments>({
     url: url(`${rpc}${WALLET_PENDING_HISTORY}`),
     method: "GET",
   });

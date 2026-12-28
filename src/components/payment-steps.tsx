@@ -7,6 +7,7 @@ const SPOKEN: Record<PaymentStep["state"], string> = {
   done: "Done: ",
   current: "Now: ",
   failed: "",
+  over: "",
   todo: "Not yet: ",
 };
 
@@ -17,7 +18,7 @@ export default function PaymentSteps({ steps }: { steps: PaymentStep[] }) {
       {steps.map(({ state, title, text }) => (
         <li key={title} className={classes.step} data-state={state}>
           <span className={classes.mark} aria-hidden="true">
-            {state === "done" && <IconCheck size={12} stroke={3} />}
+            {(state === "done" || state === "over") && <IconCheck size={12} stroke={3} />}
             {state === "failed" && <IconX size={12} stroke={3} />}
           </span>
           <span className={classes.title}>

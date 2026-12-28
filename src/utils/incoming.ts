@@ -48,7 +48,7 @@ export function confirmationsText(height: number, tip: number): string {
 }
 
 export interface PaymentStep {
-  state: "done" | "current" | "failed" | "todo";
+  state: "done" | "current" | "failed" | "over" | "todo";
   title: string;
   text?: string;
 }

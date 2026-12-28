@@ -50,6 +50,10 @@
   border-color: var(--color-negative);
   background: var(--color-negative);
 }
+.step[data-state="over"] .mark {
+  border-color: var(--ink-3);
+  background: var(--ink-3);
+}
 .step[data-state="current"] .mark {
   border-color: var(--warning-mark);
   background: var(--warning-soft);

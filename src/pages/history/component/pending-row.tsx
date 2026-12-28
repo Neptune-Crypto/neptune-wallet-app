@@ -1,95 +1,107 @@
 import Amount from "@/components/amount";
 import Tag from "@/components/tag";
-import { ExecutionHistory } from "@/database/types/localhistory";
 import { useAllContacts } from "@/store/contact/hooks";
-import { MerageHistory } from "@/store/types";
-import { bigNumberPlusToString } from "@/utils/common";
-import { describeRecipients } from "@/utils/contact-name";
-import { formatDuration } from "@/utils/format";
+import { PendingSend } from "@/store/types";
+import { formatDuration, formatTime } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
+import { pendingDetail, sentState, SentState, sentTitle } from "@/utils/sent";
 import { useNow } from "@/utils/use-now";
 import { Box, Text } from "@mantine/core";
-import { IconChevronRight, IconClock } from "@tabler/icons-react";
+import { IconAlertTriangle, IconChevronRight, IconClock, IconClockX } from "@tabler/icons-react";
+import { ReactNode } from "react";
 import { ActivityDetail } from "./datail-modal";
 
-// A pending send in the shape of a confirmed entry, so both open the same detail.
-export function pendingAsHistory(item: ExecutionHistory): MerageHistory {
-  let total = (item.batchOutput ?? []).reduce(
-    (sum, output) => bigNumberPlusToString(sum, output.amount || "0"),
-    "0"
-  );
-  total = bigNumberPlusToString(total, item.fee || "0");
-  total = bigNumberPlusToString(total, item.priorityFee || "0");
-  return {
-    txid: item.txid,
-    form: item.address,
-    message: "",
-    changeAmount: "- " + total,
-    fee: item.fee,
-    priorityFee: item.priorityFee,
-    timestamp: item.timestamp,
-    index: 0,
-    height: 0,
-    release_date: null,
-    outputs: item.outputs,
-    batchOutput: item.batchOutput,
-    utxos: [],
-  };
-}
+const ICONS: Record<SentState, ReactNode> = {
+  awaiting: <IconClock size={17} />,
+  dropped: <IconAlertTriangle size={17} />,
+  expired: <IconClockX size={17} />,
+};
+const TONES: Record<SentState, string | undefined> = {
+  awaiting: "pending",
+  dropped: "negative",
+  expired: undefined,
+};
 
 /**
- * A pending send as one row, on History and on Send; a click opens its details.
- * `showStatus` adds the "Awaiting confirmation" tag, for lists that mix
- * pending and confirmed entries.
+ * A send that no block has taken as one row, on History and on Send; a click
+ * opens its details. `showStatus` adds a tag with its state, for lists that mix
+ * these and confirmed entries.
  */
 export default function PendingRow({
   item,
   showStatus = false,
   onOpen,
 }: {
-  item: ExecutionHistory;
+  item: PendingSend;
   showStatus?: boolean;
   onOpen: (detail: ActivityDetail) => void;
 }) {
   const contacts = useAllContacts();
   const now = useNow(30_000);
   const amountText = useAmountText();
-  const history = pendingAsHistory(item);
-  const addresses = (item.batchOutput ?? []).map((output) => output.toAddress);
-  // A send the node reports but this app did not make has no recipients.
-  const known = addresses.length > 0;
-  const title = known ? `Sending to ${describeRecipients(contacts, addresses)}` : "Sending";
-  const facts = [
-    item.timestamp ? `Started ${formatDuration((now - item.timestamp) / 1000)} ago` : "",
-    item.fee ? `fee ${amountText(item.fee)}` : "",
-  ].filter(Boolean);
+  const state = sentState(item);
+  const detail = pendingDetail(item);
+  // On History, a dropped one stands under the day it was sent.
+  const age =
+    showStatus && state === "dropped"
+      ? formatTime(item.timestamp)
+      : `${formatDuration((now - item.timestamp) / 1000)} ago`;
+  const begun = item.payment.sent_again ? "Sent again" : "Started";
+  const facts = [item.timestamp && `${begun} ${age}`, item.fee && `fee ${amountText(item.fee)}`]
+    .filter(Boolean)
+    .join(" · ");
+
+  let text: ReactNode = facts;
+  if (state === "expired") text = "No block took it in three days · its coins are available again";
+  if (state === "dropped") {
+    text = (
+      <>
+        {showStatus && <span className="wide-only">{facts}</span>}
+        <span className={showStatus ? "narrow-only" : undefined}>
+          <Text span inherit c="var(--color-negative)">
+            Didn't go through
+          </Text>
+          {item.timestamp > 0 && ` · ${begun.toLowerCase()} ${age}`}
+        </span>
+      </>
+    );
+  }
 
   return (
-    <button
-      type="button"
-      className="list-row"
-      onClick={() => onOpen({ history, title, pending: true })}
-    >
-      <div className="icon-disc" data-tone="pending">
-        <IconClock size={17} />
+    <button type="button" className="list-row" onClick={() => onOpen(detail)}>
+      <div className="icon-disc" data-tone={TONES[state]}>
+        {ICONS[state]}
       </div>
       <Box style={{ flex: 1, minWidth: 0 }}>
         <Text fw={560} truncate>
-          {title}
+          {sentTitle(item, contacts)}
         </Text>
-        {facts.length > 0 && (
+        {text && (
           <Text fz={13} c="var(--ink-2)">
-            {facts.join(" · ")}
+            {text}
           </Text>
         )}
       </Box>
-      {/* In narrow windows the Pending heading above says it alone. */}
-      {showStatus && (
+      {/* In narrow windows the Pending heading above or the line under the name
+          says it alone. */}
+      {showStatus && state !== "expired" && (
         <span className="wide-only">
-          <Tag tone="warning">Awaiting confirmation</Tag>
+          {state === "dropped" ? (
+            <Tag tone="negative">Didn't go through</Tag>
+          ) : (
+            <Tag tone="warning">Awaiting confirmation</Tag>
+          )}
         </span>
       )}
-      {known && <Amount value={history.changeAmount} signed unit fw={620} />}
+      {item.batchOutput.length > 0 && (
+        <Amount
+          value={detail.history.changeAmount}
+          signed
+          unit
+          fw={620}
+          gone={state === "expired"}
+        />
+      )}
       <IconChevronRight size={16} color="var(--ink-3)" />
     </button>
   );

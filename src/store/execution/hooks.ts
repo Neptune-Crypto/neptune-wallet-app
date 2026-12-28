@@ -1,13 +1,18 @@
 import { useAppSelector } from "@/store/hooks";
+import { PendingSend } from "@/store/types";
+
+const NONE: PendingSend[] = [];
 
 export const useLoadingExecution = () => {
   return useAppSelector((state) => state.execution.loadingExecution);
 };
-export const useExecutionDatas = () => {
-  return useAppSelector((state) => state.execution.executionData);
-};
-export const useExecutionAddressId = () => {
-  return useAppSelector((state) => state.execution.executionAddressId);
+/** The active account's sends that no block has taken, newest first. */
+export const usePendingSends = () => {
+  return useAppSelector((state) =>
+    state.execution.executionAddressId === state.wallet.currentWalledId
+      ? state.execution.executionData
+      : NONE
+  );
 };
 
 export const useSendState = () => {

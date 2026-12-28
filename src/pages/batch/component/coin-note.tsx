@@ -14,15 +14,17 @@ interface Props {
   /** Amounts plus fee. */
   total: string;
   fee: string;
-  /** How many coins are selected by hand; the send spends them all. */
+  /** How many coins the send has to spend, whatever its total. */
   selectedCoins: number;
+  /** Whether those are the coins of an earlier try, not a selection by hand. */
+  again: boolean;
   /** Whether there is one recipient, whose amount the button can replace. */
   single: boolean;
   onUse: (amount: string) => void;
 }
 
 /** Warns when a send takes more coins than it should. */
-export default function CoinNote({ total, fee, selectedCoins, single, onUse }: Props) {
+export default function CoinNote({ total, fee, selectedCoins, again, single, onUse }: Props) {
   const { serverUrl } = useSettingActionData();
   const [amountsHidden] = useHideAmounts();
   const walletId = useCurrentWalledId();
@@ -57,7 +59,7 @@ export default function CoinNote({ total, fee, selectedCoins, single, onUse }: P
 
   const fits = selected ? undefined : amountWithinLimit(needed, fee);
   let advice = "";
-  if (selected) advice = "Select fewer coins.";
+  if (selected) advice = again ? "" : "Select fewer coins.";
   else if (fits && (single || amountsHidden)) advice = "Send part now, the rest after.";
   else if (fits) advice = `Up to ${formatAmount(fits)} NPT fits in one send.`;
 
@@ -67,7 +69,7 @@ export default function CoinNote({ total, fee, selectedCoins, single, onUse }: P
       <span style={{ flex: 1 }}>
         <Text span inherit fw={620}>
           {selected
-            ? `You selected ${selectedCoins} coins.`
+            ? `${again ? "Your first try spends" : "You selected"} ${selectedCoins} coins.`
             : `This send needs ${needed.coins} coins.`}
         </Text>{" "}
         Above {needed.limit}, {selected ? "the send" : "it"} may take very long, use a lot of memory

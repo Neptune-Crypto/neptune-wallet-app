@@ -3,6 +3,7 @@ use std::sync::atomic::Ordering;
 
 use anyhow::ensure;
 use anyhow::Result;
+use neptune_mutator_set::addition_record::AdditionRecord;
 use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
 use neptune_primitives::timestamp::Timestamp;
 use neptune_wallet::address::KeyType;
@@ -507,10 +508,12 @@ impl WalletState {
         Ok(())
     }
 
+    /// `outputs` are the addition records of the block that spends `utxos`.
     pub(crate) async fn update_spent_utxos(
         &self,
         tx: &mut SqliteConnection,
         utxos: Vec<(i64, UtxoBlockInfo)>,
+        outputs: &HashSet<AdditionRecord>,
     ) -> Result<()> {
         for utxo in &utxos {
             let info = serde_json::to_string(&utxo.1)?;
@@ -530,7 +533,11 @@ impl WalletState {
         // remove from pending so it will not be updated again
         for (id, _) in utxos {
             info!("checking utxo {} for pending", id);
-            if let Some(txid) = self.updater.try_remove_pending_by_utxo_id(tx, id).await? {
+            if let Some(txid) = self
+                .updater
+                .try_remove_pending_by_utxo_id(tx, id, Some(outputs))
+                .await?
+            {
                 info!("removing pending tx {}", txid);
                 sqlx::query::<Sqlite>("UPDATE wallet_state_utxos SET spent_txid = ? WHERE id = ?")
                     .bind(&txid)
@@ -942,7 +949,7 @@ mod tests {
 
         let mut tx = wallet_state.pool.begin().await.unwrap();
         wallet_state
-            .update_spent_utxos(&mut tx, vec![(id, block_info(12))])
+            .update_spent_utxos(&mut tx, vec![(id, block_info(12))], &HashSet::new())
             .await
             .unwrap();
         tx.commit().await.unwrap();

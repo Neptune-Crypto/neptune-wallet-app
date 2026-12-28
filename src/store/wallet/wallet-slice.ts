@@ -13,7 +13,7 @@ const initialState: WalletState = {
   loadingBalance: false,
   balanceData: {
     spendable_balance: "0",
-    pending_change: "0",
+    held: "0",
     total_balance: "0",
   },
   balanceWalletId: -1,
@@ -112,7 +112,7 @@ export const queryWalletBalance = createAsyncThunk<
   return {
     data: {
       spendable_balance: amount_to_fixed(balanceData.spendable_balance),
-      pending_change: amount_to_fixed(balanceData.pending_change),
+      held: amount_to_fixed(balanceData.held),
       total_balance: amount_to_fixed(balanceData.total_balance),
     },
     walletId: balanceData.wallet_id,

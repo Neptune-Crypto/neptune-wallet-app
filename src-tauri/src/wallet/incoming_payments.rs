@@ -14,6 +14,7 @@ use anyhow::Result;
 use neptune_consensus::transaction::transaction_kernel::TransactionKernel;
 use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
 use neptune_mutator_set::addition_record::AdditionRecord;
+use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
 use neptune_primitives::timestamp::Timestamp;
 use neptune_wallet::address::KeyType;
 use neptune_wallet::incoming_utxo::IncomingUtxo;
@@ -33,7 +34,7 @@ use crate::rpc_client::MempoolError;
 use crate::rpc_client::NodeRpcClient;
 
 /// Nodes drop a waiting transaction at this age, and refuse to take it back.
-const DROP_AGE: Timestamp = Timestamp::hours(10);
+pub(super) const DROP_AGE: Timestamp = Timestamp::hours(10);
 
 /// How long one look downloads transactions. The next look goes on from there.
 const READ_TIME: Duration = Duration::from_secs(10);
@@ -42,14 +43,18 @@ const READ_TIME: Duration = Duration::from_secs(10);
 /// of it can show the block that took it.
 const CONFIRMED_BLOCKS: i64 = 10;
 
-/// What the wallet asks of a node's mempool.
+/// What the wallet asks of a node about payments that no block has taken.
 pub(crate) trait Mempool {
     async fn transaction_ids(&self) -> Result<Vec<Digest>, MempoolError>;
 
     /// None if the transaction has left the mempool.
     async fn transaction(&self, id: Digest) -> Result<Option<TransactionKernel>, MempoolError>;
 
-    async fn tip_height(&self) -> Result<u64>;
+    /// The height and the timestamp of the newest block.
+    async fn tip(&self) -> Result<(u64, Timestamp)>;
+
+    /// Whether a block has spent any of these coins.
+    async fn any_spent(&self, coins: Vec<AbsoluteIndexSet>) -> Result<bool>;
 }
 
 impl Mempool for NodeRpcClient {
@@ -61,14 +66,23 @@ impl Mempool for NodeRpcClient {
         self.mempool_transaction(id).await
     }
 
-    async fn tip_height(&self) -> Result<u64> {
-        Ok(self.get_tip_header().await?.height.into())
+    async fn tip(&self) -> Result<(u64, Timestamp)> {
+        let tip = self.get_tip_header().await?;
+        Ok((tip.height.into(), tip.timestamp))
+    }
+
+    async fn any_spent(&self, coins: Vec<AbsoluteIndexSet>) -> Result<bool> {
+        Ok(self.are_bloom_indices_set(coins).await?.contains(&true))
     }
 }
 
-/// The transactions of the node's mempool that were read, each with the
-/// payments to this account in it.
-pub(super) type ReadTransactions = HashMap<Digest, Vec<String>>;
+/// The transactions of the node's mempool that were read.
+pub(super) type ReadTransactions = HashMap<Digest, ReadTransaction>;
+
+pub(super) struct ReadTransaction {
+    pub(super) timestamp: Timestamp,
+    pub(super) outputs: HashSet<AdditionRecord>,
+}
 
 /// A payment to this account found in a waiting transaction.
 struct Found {
@@ -107,7 +121,9 @@ pub(crate) struct PaymentBlock {
 
 impl WalletState {
     /// Reads what is new in the node's mempool, records the payments to this
-    /// account, and marks those that the node has dropped.
+    /// account, and marks those to and from it that the node has dropped.
+    /// Returns whether the account's total changed: a payment sent from it was
+    /// dropped, or came back.
     ///
     /// Call this only when the account is at the tip: before that, the wallet
     /// cannot tell its own change from a payment.
@@ -115,12 +131,12 @@ impl WalletState {
         &self,
         node: &impl Mempool,
         now: Timestamp,
-    ) -> Result<(), MempoolError> {
+    ) -> Result<bool, MempoolError> {
         let mut read = self.mempool_read.lock().await;
         let ids = node.transaction_ids().await;
         if matches!(ids, Err(MempoolError::NotOffered)) {
             *self.mempool_shown.lock().unwrap() = Some(false);
-            return Ok(());
+            return Ok(self.update_sent_payments(node, now, None, true).await?);
         }
 
         let waiting: HashSet<_> = ids?.into_iter().collect();
@@ -139,7 +155,13 @@ impl WalletState {
             };
             let found = self.payments_in(&transaction).await?;
             self.record_payments(&found, now).await?;
-            read.insert(*id, found.iter().map(Found::id).collect());
+            read.insert(
+                *id,
+                ReadTransaction {
+                    timestamp: transaction.timestamp,
+                    outputs: transaction.outputs.iter().copied().collect(),
+                },
+            );
         }
 
         // One that was not read could hold any of the payments.
@@ -147,16 +169,28 @@ impl WalletState {
         if read_all {
             *self.mempool_shown.lock().unwrap() = Some(true);
         }
-        let held: HashSet<_> = read.values().flatten().collect();
+        let outputs = read.values().flat_map(|transaction| &transaction.outputs);
+        let held: HashSet<_> = outputs.map(payment_id).collect();
         self.mark_dropped(node, now, &held, read_all).await?;
 
-        Ok(())
+        Ok(self
+            .update_sent_payments(node, now, Some(&read), read_all)
+            .await?)
     }
 
     /// Whether the node shows its mempool, where payments wait for a block.
     /// None until that is known.
     pub(crate) fn mempool_shown(&self) -> Option<bool> {
         *self.mempool_shown.lock().unwrap()
+    }
+
+    /// The timestamp of the node's newest block. None if this account has not
+    /// scanned it, since that block can have taken a payment.
+    pub(super) async fn scanned_tip_time(&self, node: &impl Mempool) -> Result<Option<Timestamp>> {
+        let scanned = self.get_tip().await?.map_or(0, |(height, _)| height);
+        let (height, timestamp) = node.tip().await?;
+
+        Ok((height <= scanned).then_some(timestamp))
     }
 
     /// The payments from others to this account in `transaction`.
@@ -194,9 +228,8 @@ impl WalletState {
         // merge can put the send in one transaction with someone else's payment.
         let mut conn = self.pool.acquire().await?;
         let mut sent_here = false;
-        for (_, details, _) in self.updater.get_pending_transactions(&mut conn).await? {
-            for output in details.tx_outputs.iter() {
-                let record = output.addition_record();
+        for payment in self.updater.get_pending_transactions(&mut conn).await? {
+            for record in payment.addition_records() {
                 sent_here |= outputs.contains(&record);
                 found.remove(&record);
             }
@@ -302,7 +335,7 @@ impl WalletState {
         &self,
         node: &impl Mempool,
         now: Timestamp,
-        held: &HashSet<&String>,
+        held: &HashSet<String>,
         read_all: bool,
     ) -> Result<()> {
         let rows: Vec<(String, i64, bool)> = sqlx::query_as(
@@ -324,12 +357,8 @@ impl WalletState {
             })
             .map(|(id, ..)| (id, true))
             .collect();
-        // A block that this account has not scanned yet can have taken them.
-        if !gone.is_empty() && read_all {
-            let scanned = self.get_tip().await?.map_or(0, |(height, _)| height);
-            if node.tip_height().await? <= scanned {
-                changes.extend(gone);
-            }
+        if !gone.is_empty() && read_all && self.scanned_tip_time(node).await?.is_some() {
+            changes.extend(gone);
         }
 
         for (id, dropped) in changes {
@@ -408,12 +437,11 @@ fn millis(value: i64) -> Result<Timestamp> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::slice::from_ref;
 
     use neptune_consensus::transaction::transaction_kernel::TransactionKernelProxy;
     use neptune_mutator_set::mutator_set_accumulator::MutatorSetAccumulator;
-    use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
     use neptune_mutator_set::removal_record::chunk_dictionary::ChunkDictionary;
     use neptune_mutator_set::removal_record::RemovalRecord;
     use neptune_primitives::mast_hash::MastHash;
@@ -430,16 +458,19 @@ mod tests {
     use crate::wallet::wallet_block::WalletBlock;
     use crate::wallet::wallet_state_table::RollBack;
 
-    const HEIGHT: u64 = 38260;
+    pub(crate) const HEIGHT: u64 = 38260;
 
     /// A node with these transactions waiting.
     #[derive(Default)]
-    struct Node {
-        waiting: Vec<TransactionKernel>,
+    pub(crate) struct Node {
+        pub(crate) waiting: Vec<TransactionKernel>,
         /// Listed, but gone by the time they are asked for.
-        listed_only: Vec<Digest>,
-        hides_mempool: bool,
-        height: u64,
+        pub(crate) listed_only: Vec<Digest>,
+        pub(crate) hides_mempool: bool,
+        pub(crate) height: u64,
+        /// The hour of its newest block.
+        pub(crate) tip_hour: usize,
+        pub(crate) spent: Vec<AbsoluteIndexSet>,
     }
 
     impl Mempool for Node {
@@ -458,12 +489,16 @@ mod tests {
                 .cloned())
         }
 
-        async fn tip_height(&self) -> Result<u64> {
-            Ok(self.height)
+        async fn tip(&self) -> Result<(u64, Timestamp)> {
+            Ok((self.height, at(self.tip_hour)))
+        }
+
+        async fn any_spent(&self, coins: Vec<AbsoluteIndexSet>) -> Result<bool> {
+            Ok(coins.iter().any(|coin| self.spent.contains(coin)))
         }
     }
 
-    fn output(key_type: KeyType, key_index: u64, coins: u32) -> TxOutput {
+    pub(crate) fn output(key_type: KeyType, key_index: u64, coins: u32) -> TxOutput {
         let address = WalletEntropy::devnet_wallet()
             .nth_spending_key(key_type, key_index)
             .to_address();
@@ -475,7 +510,10 @@ mod tests {
         )
     }
 
-    fn transaction(outputs: &[TxOutput], spends: &[AbsoluteIndexSet]) -> TransactionKernel {
+    pub(crate) fn transaction(
+        outputs: &[TxOutput],
+        spends: &[AbsoluteIndexSet],
+    ) -> TransactionKernel {
         let block = wallet_block_from_test_data(HEIGHT).unwrap();
         let mut proxy =
             TransactionKernelProxy::from(block.kernel.body.transaction_kernel().clone());
@@ -492,20 +530,24 @@ mod tests {
         proxy.into_kernel()
     }
 
-    fn block(height: u64, outputs: &[TxOutput]) -> WalletBlock {
+    pub(crate) fn block(height: u64, outputs: &[TxOutput]) -> WalletBlock {
+        block_with(height, transaction(outputs, &[]))
+    }
+
+    pub(crate) fn block_with(height: u64, transaction: TransactionKernel) -> WalletBlock {
         let mut block = wallet_block_from_test_data(HEIGHT).unwrap();
         block.kernel.header.height = height.into();
         block.hash = rand::random();
-        block.kernel.body.transaction_kernel = transaction(outputs, &[]);
+        block.kernel.body.transaction_kernel = transaction;
         block
     }
 
-    async fn scan(wallet: &WalletState, block: &WalletBlock) {
+    pub(crate) async fn scan(wallet: &WalletState, block: &WalletBlock) {
         let tip = wallet.get_tip().await.unwrap();
         wallet.apply_block(block, tip).await.unwrap();
     }
 
-    async fn roll_back(wallet: &WalletState, to: &WalletBlock, cause: RollBack) {
+    pub(crate) async fn roll_back(wallet: &WalletState, to: &WalletBlock, cause: RollBack) {
         let mut tx = wallet.pool.begin().await.unwrap();
         let height = to.kernel.header.height.into();
         wallet
@@ -515,7 +557,7 @@ mod tests {
         tx.commit().await.unwrap();
     }
 
-    fn at(hours: usize) -> Timestamp {
+    pub(crate) fn at(hours: usize) -> Timestamp {
         Timestamp::hours(1_000 + hours)
     }
 
@@ -761,7 +803,7 @@ mod tests {
         );
         wallet
             .updater
-            .add_transaction("sent".to_string(), details, vec![])
+            .add_transaction("sent".to_string(), details, vec![], None)
             .await
             .unwrap();
         let node = Node {

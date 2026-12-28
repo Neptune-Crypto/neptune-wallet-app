@@ -16,7 +16,7 @@ export const MEMPOOL_INCOMING = "/rpc/mempool/incoming";
 
 // Transaction history in progress
 export const WALLET_PENDING_HISTORY = "/rpc/mempool/pendingtx";
-// Cancel transaction /rpc/forget_tx/${txid}
+// Free the coins of a payment /rpc/forget_tx/${txid}
 export const WALLET_FORGET_TX = "/rpc/forget_tx/";
 // Send transaction
 export const WALLET_SEND_TRANSACTION = "/rpc/send";

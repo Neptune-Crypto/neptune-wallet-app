@@ -1,30 +1,23 @@
 import Tag from "@/components/tag";
-import { ExecutionHistory } from "@/database/types/localhistory";
 import DetailModal, { ActivityDetail } from "@/pages/history/component/datail-modal";
 import PendingRow from "@/pages/history/component/pending-row";
 import { useAllContacts } from "@/store/contact/hooks";
-import {
-  useExecutionAddressId,
-  useExecutionDatas,
-  useRequesetSendTransactionResponse,
-} from "@/store/execution/hooks";
-import { useCurrentWalledId } from "@/store/wallet/hooks";
-import { describeRecipients } from "@/utils/contact-name";
+import { usePendingSends, useRequesetSendTransactionResponse } from "@/store/execution/hooks";
+import { PendingSend } from "@/store/types";
 import { formatDuration } from "@/utils/format";
+import { openPayments, sentState, sentTitle } from "@/utils/sent";
 import { useNow } from "@/utils/use-now";
 import { Collapse, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { IconChevronDown, IconClock } from "@tabler/icons-react";
+import { IconAlertTriangle, IconChevronDown, IconClock } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import classes from "./send.module.css";
 
-// Sends that have left this wallet and wait for a block, one row each. A row
-// opens the same details dialog as on History, which holds Forget.
+// The sends that still hold coins, one row each. A row opens the same details
+// dialog as on History.
 export default function ExecutionCard() {
   const [opened, { toggle }] = useDisclosure(false);
-  const executions = useExecutionDatas();
-  const executionAddressId = useExecutionAddressId();
-  const walletId = useCurrentWalledId();
+  const sends = openPayments(usePendingSends());
   const contacts = useAllContacts();
   const requesTransactionResponse = useRequesetSendTransactionResponse();
   const now = useNow(15_000);
@@ -32,31 +25,26 @@ export default function ExecutionCard() {
   const [showDetail, setShowDetail] = useState(false);
 
   useEffect(() => {
-    if (requesTransactionResponse.transaction && executions && executions.length > 0 && !opened) {
+    if (requesTransactionResponse.transaction && sends.length > 0 && !opened) {
       toggle();
     }
   }, [requesTransactionResponse]);
 
-  // A transaction the node reports but this app did not send has no local
-  // record: no recipients and a timestamp of 0.
-  function describe(item: ExecutionHistory) {
-    const addresses = (item.batchOutput ?? []).map((output) => output.toAddress);
-    const to =
-      addresses.length > 0 ? `Sending to ${describeRecipients(contacts, addresses)}` : "Sending";
-    if (!item.timestamp) return to;
-    return `${to}, started ${formatDuration((now - item.timestamp) / 1000)} ago`;
+  // A send this app has no record of comes without recipients and with a
+  // timestamp of 0.
+  function describe(send: PendingSend) {
+    const title = sentTitle(send, contacts);
+    if (!send.timestamp) return title;
+    const begun = send.payment.sent_again ? "sent again" : "started";
+    return `${title}, ${begun} ${formatDuration((now - send.timestamp) / 1000)} ago`;
   }
 
-  // Only show the section when there is something in progress — and only when
-  // the stored list actually belongs to the active account: after an account
-  // switch the previous account's pending list would otherwise flash here
-  // until the refetch for the new account lands.
-  if (!executions || executions.length === 0 || executionAddressId !== walletId) {
-    return null;
-  }
+  if (sends.length === 0) return null;
 
-  const newest = executions.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
-  const summary = executions.length === 1 ? describe(newest) : `Newest: ${describe(newest)}`;
+  const dropped = sends.filter((send) => sentState(send) === "dropped").length;
+  const waiting = sends.length - dropped;
+  const newest = sends.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
+  const summary = sends.length === 1 ? describe(newest) : `Newest: ${describe(newest)}`;
 
   return (
     <div className="panel panel-clip">
@@ -64,12 +52,20 @@ export default function ExecutionCard() {
       {/* The whole header is the disclosure trigger (a real button, so it is
           keyboard-focusable); the chevron is just the state indicator. */}
       <UnstyledButton className={classes.pendingHeader} onClick={toggle} aria-expanded={opened}>
-        <Tag tone="warning" icon={<IconClock size={13} />}>
-          {executions.length} pending
-        </Tag>
-        {/* Hidden while open: the rows below say the same. */}
+        {waiting > 0 && (
+          <Tag tone="warning" icon={<IconClock size={13} />}>
+            {waiting} awaiting confirmation
+          </Tag>
+        )}
+        {dropped > 0 && (
+          <Tag tone="negative" icon={<IconAlertTriangle size={13} />}>
+            {dropped} didn't go through
+          </Tag>
+        )}
+        {/* Hidden while open, as the rows below say the same, and beside two
+            tags, which leave it no room. */}
         <Text c="var(--ink-2)" truncate style={{ flex: 1 }}>
-          {opened ? null : summary}
+          {opened || (waiting > 0 && dropped > 0) ? null : summary}
         </Text>
         <IconChevronDown
           size={16}
@@ -81,10 +77,10 @@ export default function ExecutionCard() {
         />
       </UnstyledButton>
       <Collapse in={opened}>
-        {executions.map((item) => (
+        {sends.map((send) => (
           <PendingRow
-            key={item.txid}
-            item={item}
+            key={send.txid}
+            item={send}
             onOpen={(next) => {
               setDetail(next);
               setShowDetail(true);

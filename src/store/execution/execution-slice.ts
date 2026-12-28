@@ -1,19 +1,15 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
 import { requestPendingTransactions, sendTransactionRequest } from "@/utils/api/apis";
-import {
-  PendingTransaction,
-  SendInputItem,
-  SendTransactionParam,
-  SendTransactionResponse,
-} from "@/utils/api/types";
+import { SendInputItem, SendTransactionParam, SendTransactionResponse } from "@/utils/api/types";
 import { describeError, rawErrorText } from "@/utils/error-text";
-import { addExecutionHistory, deleteExecutionHistory, getExecutionHistory } from "@/utils/storage";
+import { addExecutionHistory, getExecutionHistory } from "@/utils/storage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { ExecutionState } from "../types";
+import { ExecutionState, PendingSend } from "../types";
 const initialState: ExecutionState = {
   loadingExecution: false,
   executionData: [],
   executionAddressId: -1,
+  executionSeq: 0,
   send_state: "",
   executionPending: false,
   sending: null,
@@ -37,11 +33,6 @@ const executionSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(addExecutionTransactionHistory.fulfilled, (state, action) => {
-      state.executionData = action.payload.data;
-      state.executionAddressId = action.meta.arg.addressId;
-    });
-
     builder.addCase(queryExecutionHistorys.pending, (state) => {
       state.loadingExecution = true;
     });
@@ -50,12 +41,7 @@ const executionSlice = createSlice({
     });
     builder.addCase(queryExecutionHistorys.fulfilled, (state, action) => {
       state.loadingExecution = false;
-      state.executionData = action.payload.data;
-      state.executionAddressId = action.meta.arg.addressId;
-    });
-    builder.addCase(removeExecutionTransactionHistory.fulfilled, (state, action) => {
-      state.executionData = action.payload.data;
-      state.executionAddressId = action.meta.arg.addressId;
+      showPending(state, action.payload);
     });
     builder.addCase(requestSedExecutionTransaction.pending, (state, action) => {
       state.executionPending = true;
@@ -65,6 +51,7 @@ const executionSlice = createSlice({
         walletId: action.meta.arg.currentWalletID,
         recipients: action.meta.arg.sendInputs,
         fee: action.meta.arg.param.fee,
+        replaces: action.meta.arg.param.replaces,
       };
     });
     builder.addCase(requestSedExecutionTransaction.rejected, (state, action) => {
@@ -76,8 +63,8 @@ const executionSlice = createSlice({
       // A stopped send has nothing to report.
       if (state.sending?.requestId !== action.meta.requestId) return;
       state.requesetSendTransactionResponse = action.payload.data;
-      state.executionData = action.payload.newLocalHistory;
-      state.executionAddressId = action.meta.arg.currentWalletID;
+      const { pending } = action.payload;
+      if (pending) showPending(state, pending);
       state.send_state = "";
       state.executionPending = false;
       state.sending = null;
@@ -85,89 +72,55 @@ const executionSlice = createSlice({
   },
 });
 
-export const queryExecutionHistorys = createAsyncThunk<
-  { data: ExecutionHistory[] },
-  { addressId: number; serverUrl: string }
->("/api/execution/queryExecutionHistorys", async ({ addressId, serverUrl }) => {
-  const res = await queryPendingTransactions(addressId, serverUrl);
-  return {
-    data: res,
-  };
-});
-
-async function queryPendingTransactions(addressId: number, serverUrl: string) {
-  let newLocalHistory = [] as ExecutionHistory[];
-  let localHistory = [] as ExecutionHistory[];
-  let pendingHistory = [] as PendingTransaction[];
-  try {
-    localHistory = await getExecutionHistory({ addressId });
-    let req = await requestPendingTransactions({ serverUrl });
-    pendingHistory = req.data;
-    if (pendingHistory && pendingHistory.length > 0) {
-      if (localHistory && localHistory.length > 0) {
-        pendingHistory.forEach((item) => {
-          let tx_id = item.tx_id;
-          let findLocalHistory = localHistory.find((history) => history.txid === tx_id);
-          if (findLocalHistory) {
-            newLocalHistory.push({
-              ...findLocalHistory,
-              outputs: findLocalHistory.status ? JSON.parse(findLocalHistory.status) : [],
-              status: item.status,
-            });
-          }
-        });
-      } else {
-        pendingHistory.forEach((item) => {
-          let tx_id = item.tx_id;
-          let status = item.status;
-          newLocalHistory.push({
-            txid: tx_id,
-            timestamp: 0,
-            height: 0,
-            addressId: addressId,
-            address: "",
-            fee: "",
-            priorityFee: "",
-            status,
-            outputs: [],
-            batchOutput: [],
-          });
-        });
-      }
-    }
-  } catch (error: any) {
-    console.log(error);
-  }
-  return newLocalHistory;
+interface PendingSends {
+  data: PendingSend[];
+  walletId: number;
+  seq: number;
 }
 
-export const addExecutionTransactionHistory = createAsyncThunk<
-  { data: ExecutionHistory[] },
-  { history: ExecutionHistory; serverUrl: string; addressId: number }
->("/api/execution/addExecutionTransactionHistory", async ({ addressId, history, serverUrl }) => {
-  let newLocalHistory = [] as ExecutionHistory[];
-  try {
-    await addExecutionHistory({ localHistory: history });
-    newLocalHistory = await queryPendingTransactions(addressId, serverUrl);
-  } catch (error) {}
-  return {
-    data: newLocalHistory,
-  };
-});
+function showPending(state: ExecutionState, { data, walletId, seq }: PendingSends) {
+  // A slow response never replaces a newer one.
+  if (seq < state.executionSeq) return;
+  state.executionSeq = seq;
+  state.executionData = data;
+  state.executionAddressId = walletId;
+}
 
-export const removeExecutionTransactionHistory = createAsyncThunk<
-  { data: ExecutionHistory[] },
-  { txid: string; addressId: number; serverUrl: string }
->("/api/execution/removeExecutionTransactionHistory", async ({ txid, addressId, serverUrl }) => {
-  await deleteExecutionHistory({ txid });
-  const res = await queryPendingTransactions(addressId, serverUrl);
+let pendingRequests = 0;
+
+export const queryExecutionHistorys = createAsyncThunk<PendingSends, { serverUrl: string }>(
+  "/api/execution/queryExecutionHistorys",
+  ({ serverUrl }) => queryPendingTransactions(serverUrl)
+);
+
+async function queryPendingTransactions(serverUrl: string): Promise<PendingSends> {
+  const seq = ++pendingRequests;
+  const { payments, wallet_id } = (await requestPendingTransactions({ serverUrl })).data;
+  const records = payments.length > 0 ? await getExecutionHistory({ addressId: wallet_id }) : [];
+  const data = payments.map((payment) => {
+    const record = records.find(({ txid }) => txid === payment.tx_id);
+    return { ...(record ?? unknownSend(payment.tx_id, wallet_id)), payment };
+  });
+  return { data, walletId: wallet_id, seq };
+}
+
+// For a send this app has no record of.
+function unknownSend(txid: string, addressId: number): ExecutionHistory {
   return {
-    data: res,
+    txid,
+    timestamp: 0,
+    height: 0,
+    addressId,
+    address: "",
+    fee: "",
+    priorityFee: "",
+    outputs: [],
+    batchOutput: [],
   };
-});
+}
 
 export const requestSedExecutionTransaction = createAsyncThunk<
-  { data: any; newLocalHistory: ExecutionHistory[] },
+  { data: any; pending?: PendingSends },
   {
     serverUrl: string;
     param: SendTransactionParam;
@@ -182,7 +135,7 @@ export const requestSedExecutionTransaction = createAsyncThunk<
     let transaction = null;
     let message = "";
     let reason = "";
-    let newLocalHistory = [] as ExecutionHistory[];
+    let pending: PendingSends | undefined;
     try {
       const rep = await sendTransactionRequest({ serverUrl, param });
       if (rep.data) {
@@ -199,10 +152,7 @@ export const requestSedExecutionTransaction = createAsyncThunk<
           outputs: transaction.outputs,
           batchOutput: sendInputs,
         } as ExecutionHistory;
-        try {
-          await addExecutionHistory({ localHistory: history });
-          newLocalHistory = await queryPendingTransactions(currentWalletID, serverUrl);
-        } catch (error) {}
+        await addExecutionHistory({ localHistory: history });
       } else {
         // Shown as the body under the "Couldn't send transaction" toast title,
         // so it carries the next step, not a restatement of the failure.
@@ -212,6 +162,12 @@ export const requestSedExecutionTransaction = createAsyncThunk<
       // The backend's reason in readable words, or failing that a next step.
       reason = rawErrorText(error);
       message = describeError(error, "Please try again.");
+    }
+    // After a failure too: another try fails when the first one went through.
+    try {
+      pending = await queryPendingTransactions(serverUrl);
+    } catch (error) {
+      console.log(error);
     }
 
     // The backend rejects with a "lustration" message when the chosen inputs are
@@ -226,8 +182,9 @@ export const requestSedExecutionTransaction = createAsyncThunk<
         transaction,
         message: message,
         requiresLustration,
+        again: param.replaces !== undefined,
       },
-      newLocalHistory,
+      pending,
     };
   }
 );

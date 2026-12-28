@@ -25,6 +25,8 @@ import classes from "./send.module.css";
 
 interface Props {
   data: SendInputItem;
+  /** Whether the recipient has to stay as it is. */
+  fixed?: boolean;
   showRemove: boolean;
   addressError?: string;
   /** Detected key type of a valid entered address, e.g. "Generation". */
@@ -47,6 +49,7 @@ interface Props {
 
 export default function TransferForm(props: Props) {
   const {
+    fixed,
     showRemove,
     data,
     addressError,
@@ -71,6 +74,21 @@ export default function TransferForm(props: Props) {
   const contacts = useAllContacts();
   const recipientName = contactDisplayName(contacts, data.toAddress);
   const settled = !editingAddress && data.toAddress !== "" && !addressError;
+
+  const recipient = (
+    <>
+      <ContactAvatar name={recipientName} />
+      <Box style={{ minWidth: 0 }}>
+        <Flex direction={"row"} gap={8} align={"center"}>
+          <Text fw={560} c={recipientName ? undefined : "var(--ink-2)"}>
+            {recipientName ?? "Not in your contacts"}
+          </Text>
+          {addressKeyType && <Tag>{addressTypeTag(addressKeyType)}</Tag>}
+        </Flex>
+        <MonoText value={data.toAddress} copy={false} c="var(--ink-2)" />
+      </Box>
+    </>
+  );
 
   // A QR code fills in the field as its text would when pasted, but a secret key is refused.
   async function readImage(image: Blob) {
@@ -124,19 +142,14 @@ export default function TransferForm(props: Props) {
           setShowSelectContactModal(false);
         }}
       />
-      {settled ? (
+      {fixed ? (
+        <div className={classes.resolved} data-fixed>
+          {recipient}
+        </div>
+      ) : settled ? (
         <Tooltip label="Change the address">
           <UnstyledButton className={classes.resolved} onClick={() => setEditingAddress(true)}>
-            <ContactAvatar name={recipientName} />
-            <Box style={{ minWidth: 0 }}>
-              <Flex direction={"row"} gap={8} align={"center"}>
-                <Text fw={560} c={recipientName ? undefined : "var(--ink-2)"}>
-                  {recipientName ?? "Not in your contacts"}
-                </Text>
-                {addressKeyType && <Tag>{addressTypeTag(addressKeyType)}</Tag>}
-              </Flex>
-              <MonoText value={data.toAddress} copy={false} c="var(--ink-2)" />
-            </Box>
+            {recipient}
           </UnstyledButton>
         </Tooltip>
       ) : (

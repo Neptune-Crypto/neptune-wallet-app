@@ -11,7 +11,7 @@ use crate::command::TauriCommandResultExt;
 use crate::config::Config;
 use crate::rpc::block::BlockInfoRpc;
 use crate::rpc::error::RestError;
-use crate::rpc::transaction_status::TransactionStatus;
+use crate::rpc::transaction_status::SentPayments;
 use crate::rpc::transaction_status::TransactionStatusRpc;
 use crate::rpc::SendResponse;
 use crate::rpc::SendToAddressParams;
@@ -150,7 +150,7 @@ pub(crate) async fn send_to_address(params: SendToAddressParams) -> Result<SendR
 }
 
 #[cfg_attr(feature = "gui", tauri::command)]
-pub(crate) async fn pending_transactions() -> Result<Vec<TransactionStatus>> {
+pub(crate) async fn pending_transactions() -> Result<SentPayments> {
     WalletRpcImpl::pending_transactions()
         .await
         .into_tauri_result()

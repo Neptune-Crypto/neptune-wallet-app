@@ -868,6 +868,7 @@ mod tests {
     use crate::config::wallet::WalletConfig;
     use crate::tests::test_wallet_db;
     use crate::wallet::block_cache::BlockCacheImpl;
+    use crate::wallet::pending::Ended;
     use crate::wallet::sync::SyncState;
     use crate::wallet::tests::block_announcing_utxo;
     use crate::wallet::tests::template_with_guesser_fee;
@@ -2231,7 +2232,7 @@ mod tests {
         );
         wallet
             .updater
-            .add_transaction(txid.to_string(), details, ids)
+            .add_transaction(txid.to_string(), details, ids, None)
             .await
             .unwrap();
     }
@@ -2458,8 +2459,7 @@ mod tests {
 
         roll_back(&wallet, &chain, 0, RollBack::Rescan).await;
         assert_eq!(1, parked_inputs(&wallet).await);
-        wallet.updater.delete_transaction("payment").await.unwrap();
-        assert_eq!(0, parked_inputs(&wallet).await);
+        assert!(wallet.updater.end("payment", Ended::Freed).await.unwrap());
 
         scan_to_tip(&wallet, &chain).await;
         assert!(held_back(&wallet).await.is_empty());

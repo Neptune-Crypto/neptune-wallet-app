@@ -67,6 +67,7 @@ export function activityEntries(
         entry.form = send.address;
         entry.outputs = send.outputs;
         entry.batchOutput = send.batchOutput;
+        entry.sentAt = send.timestamp;
       }
     }
     const amount = amount_to_positive_fixed(net);

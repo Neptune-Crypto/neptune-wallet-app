@@ -105,16 +105,17 @@ impl RpcHandler {
 /// 34-decimal amounts survive the trip to the frontend.
 ///
 /// The time-locked balance is not returned directly; it is derivable as:
-/// `locked = total_balance - spendable_balance - pending_change`.
+/// `locked = total_balance - spendable_balance - held`.
 #[derive(Debug, Serialize)]
 pub(crate) struct WalletBalance {
     /// Balance right now excluding locked coins and coins tied up
     /// in outgoing pending transactions.
     pub(crate) spendable_balance: String,
-    /// Change receivable from pending outgoing transactions
-    pub(crate) pending_change: String,
-    /// Total balance including locked coins, as it will stand once all
-    /// outgoing pending transactions are confirmed.
+    /// Change receivable from pending outgoing transactions, and the coins of
+    /// those the node dropped.
+    pub(crate) held: String,
+    /// Total balance including locked coins, as it will stand once the outgoing
+    /// pending transactions that the node has not dropped are confirmed.
     pub(crate) total_balance: String,
     /// The account these figures were read from. It can differ from the active
     /// one while an account switch is under way.
@@ -144,10 +145,10 @@ pub(crate) trait WalletRpc {
 
     async fn wallet_balance() -> Result<WalletBalance, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
-        let (spendable_balance, pending_change, total_balance) = wallet.get_all_balance().await?;
+        let (spendable_balance, held, total_balance) = wallet.get_all_balance().await?;
         Ok(WalletBalance {
             spendable_balance: spendable_balance.display_lossless(),
-            pending_change: pending_change.display_lossless(),
+            held: held.display_lossless(),
             total_balance: total_balance.display_lossless(),
             wallet_id: wallet.id,
         })
@@ -355,6 +356,7 @@ pub(crate) trait WalletRpc {
                 rule,
                 params.inputs,
                 params.accept_lustrations,
+                params.replaces,
             )
             .await
             .map_err(|e| anyhow!("{}", e))?;
@@ -407,7 +409,7 @@ pub(crate) trait WalletRpc {
         };
 
         let (requires_lustration, input_ids) = wallet
-            .requires_lustration(outputs, fee, rule, params.inputs)
+            .requires_lustration(outputs, fee, rule, params.inputs, params.replaces)
             .await
             .map_err(|e| RestError(e.to_string()))?;
 
@@ -494,7 +496,10 @@ async fn log_middleware(
 ) -> Result<Response, StatusCode> {
     let path = request.uri().path().to_string();
     match path.as_str() {
-        "/rpc/scan/state" | "/rpc/block/tip_height" | "/rpc/mempool/incoming" => {}
+        "/rpc/scan/state"
+        | "/rpc/block/tip_height"
+        | "/rpc/mempool/incoming"
+        | "/rpc/mempool/pendingtx" => {}
         _ => {
             info!(
                 "Received '{} {}' from '{addr}'",
@@ -590,6 +595,9 @@ pub(crate) struct SendToAddressParams {
     #[serde(default)]
     pub(crate) inputs: Vec<i64>,
     pub(crate) accept_lustrations: bool,
+    /// The id of the dropped payment that this is another try of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) replaces: Option<String>,
     /// The wallet password; needed unless "Password to send" is off in Settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) password: Option<String>,
