@@ -321,11 +321,11 @@ export default function WatchOnlyPage() {
         </div>
       ) : (
         <ScrollArea.Autosize className="panel panel-clip" mah="100%" type="auto" scrollbarSize={8}>
-          <Table stickyHeader>
+          <Table stickyHeader styles={{ th: { whiteSpace: "nowrap" } }}>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Name</Table.Th>
                 <Table.Th>Address</Table.Th>
+                <Table.Th>Type</Table.Th>
                 <Table.Th ta="right">Received (NPT)</Table.Th>
                 <Table.Th ta="right">Balance (NPT)</Table.Th>
                 <Table.Th w={60} />
@@ -350,25 +350,32 @@ export default function WatchOnlyPage() {
                     : "Add the receiver preimage to track spends and see a balance.";
                 return (
                   <Table.Tr key={item.id}>
-                    <Table.Td>
+                    {/* Gets the width the other columns leave: a long name is cut,
+                        while the amounts always show in full. */}
+                    <Table.Td w="100%" maw={0} miw={{ base: 160, md: 320 }}>
                       <Flex direction="row" align="center" gap={12}>
                         <div className="icon-disc wide-only">
                           <IconEye size={17} />
                         </div>
-                        <NameButton
-                          name={item.name}
-                          empty="Add name"
-                          editLabel="rename"
-                          wrap
-                          onEdit={() => openRename(item)}
-                        />
+                        <Box miw={0}>
+                          <Flex>
+                            <NameButton
+                              name={item.name}
+                              empty="Add name"
+                              editLabel="rename"
+                              onEdit={() => openRename(item)}
+                            />
+                          </Flex>
+                          <MonoText
+                            value={item.address}
+                            copyLabel="Copy address"
+                            c="var(--ink-2)"
+                          />
+                        </Box>
                       </Flex>
                     </Table.Td>
                     <Table.Td>
-                      <MonoText value={item.address} copyLabel="Copy address" c="var(--ink-2)" />
-                      <Flex mt={4}>
-                        <Tag>{addressTypeTag(item.key_type)}</Tag>
-                      </Flex>
+                      <Tag>{addressTypeTag(item.key_type)}</Tag>
                     </Table.Td>
                     <Table.Td ta="right">
                       <Amount value={item.total_received} fw={620} />

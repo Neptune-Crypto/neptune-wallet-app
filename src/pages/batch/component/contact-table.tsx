@@ -93,22 +93,22 @@ export default function ContactTable() {
       <Table.Td>
         <Flex direction="row" align="center" gap={12}>
           <ContactAvatar name={element.aliasName} />
-          <NameButton
-            name={element.aliasName}
-            editLabel="edit contact"
-            wrap
-            onEdit={() => setEditingContact(element)}
-          />
+          <Box miw={0}>
+            <Flex>
+              <NameButton
+                name={element.aliasName}
+                editLabel="edit contact"
+                onEdit={() => setEditingContact(element)}
+              />
+            </Flex>
+            <MonoText value={element.address} copyLabel="Copy address" c="var(--ink-2)" />
+          </Box>
         </Flex>
       </Table.Td>
       <Table.Td>
-        <MonoText value={element.address} copyLabel="Copy address" c="var(--ink-2)" />
-        {/* Held open while the type is looked up, so the row keeps its height. */}
-        <Flex mt={4} mih={22}>
-          {addressTypes[element.address] && (
-            <Tag>{addressTypeTag(addressTypes[element.address])}</Tag>
-          )}
-        </Flex>
+        {addressTypes[element.address] && (
+          <Tag>{addressTypeTag(addressTypes[element.address])}</Tag>
+        )}
       </Table.Td>
       <Table.Td>
         <Flex direction={"row"} gap={4} align={"center"} justify="flex-end">
@@ -197,11 +197,11 @@ export default function ContactTable() {
             type="auto"
             scrollbarSize={8}
           >
-            <Table stickyHeader>
+            <Table stickyHeader layout="fixed">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Name</Table.Th>
                   <Table.Th>Address</Table.Th>
+                  <Table.Th w={{ base: 116, md: 200 }}>Type</Table.Th>
                   <Table.Th w={150} />
                 </Table.Tr>
               </Table.Thead>
