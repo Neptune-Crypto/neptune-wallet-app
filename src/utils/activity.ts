@@ -1,9 +1,9 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
-import { DayHistory, MerageHistory } from "@/store/types";
+import { MerageHistory } from "@/store/types";
 import { HistoryData, NeptuneKeyType, ReceivedOn, SendInputItem } from "@/utils/api/types";
 import { bigNumberPlusToString } from "@/utils/common";
 import { amount_to_positive_fixed } from "@/utils/math-util";
-import { format, startOfDay, subDays } from "date-fns";
+import { format, startOfDay, startOfMonth, subDays, subMonths } from "date-fns";
 
 /** Limits the list to the payments to a contact, or to an own address. */
 export interface PaymentFilter {
@@ -90,33 +90,45 @@ function receivingKeys(coins: HistoryData[]) {
   return keys;
 }
 
-// The days the activity chart covers, today included. Wallet activity is often
-// sparse, so a generous window keeps the chart useful.
-const CHART_WINDOW_DAYS = 30;
+/** The last 30 days, or the last 12 months. */
+export type ChartPeriod = "days" | "months";
+
+export interface ChartBar {
+  /** "28 Nov" or "Today", and "November 2026" for a month. */
+  label: string;
+  Received: number;
+  Sent: number;
+}
 
 /**
- * Received and sent totals for each day of the chart, oldest first. Days
- * without entries stay in, so the axis is a continuous timeline; empty when no
- * day has any.
+ * Received and sent totals for each day or month of the chart, oldest first,
+ * today or this month included. Those without entries stay in, so the axis is a
+ * continuous timeline; empty when none has any.
  */
-export function dailyTotals(entries: MerageHistory[], now: number = Date.now()): DayHistory[] {
-  const days = new Map<number, DayHistory>();
-  for (let ago = CHART_WINDOW_DAYS - 1; ago >= 0; ago--) {
-    const day = startOfDay(subDays(now, ago));
-    days.set(day.getTime(), {
+export function chartTotals(
+  entries: MerageHistory[],
+  period: ChartPeriod,
+  now: number = Date.now()
+): ChartBar[] {
+  const monthly = period === "months";
+  const startOf = monthly ? startOfMonth : startOfDay;
+  const bars = new Map<number, ChartBar>();
+  for (let ago = monthly ? 11 : 29; ago >= 0; ago--) {
+    const start = startOf(monthly ? subMonths(now, ago) : subDays(now, ago));
+    const dayLabel = ago === 0 ? "Today" : format(start, "d MMM");
+    bars.set(start.getTime(), {
+      label: monthly ? format(start, "MMMM yyyy") : dayLabel,
       Received: 0,
       Sent: 0,
-      timestamp: day.getTime(),
-      data: ago === 0 ? "Today" : format(day, "d MMM"),
     });
   }
 
   let any = false;
   for (const { timestamp, changeAmount } of entries) {
-    const day = days.get(startOfDay(timestamp).getTime());
-    if (!day) continue;
+    const bar = bars.get(startOf(timestamp).getTime());
+    if (!bar) continue;
     any = true;
-    day[changeAmount.startsWith("-") ? "Sent" : "Received"] += Number(changeAmount.substring(2));
+    bar[changeAmount.startsWith("-") ? "Sent" : "Received"] += Number(changeAmount.substring(2));
   }
-  return any ? [...days.values()] : [];
+  return any ? [...bars.values()] : [];
 }

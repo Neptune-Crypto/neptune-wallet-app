@@ -1,14 +1,14 @@
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
-import { useActivityPerDay } from "@/store/history/hooks";
+import { useActivityTransactions } from "@/store/history/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
-import { PaymentFilter } from "@/utils/activity";
+import { ChartPeriod, PaymentFilter, chartTotals } from "@/utils/activity";
 import { formatAxisTick, niceAxis } from "@/utils/chart-axis";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { BarChart, ChartTooltip } from "@mantine/charts";
 import { Box, Button, Group, ScrollArea, SegmentedControl, Tabs, Text } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconChartBar } from "@tabler/icons-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Rectangle } from "recharts";
 import ActivityList from "./component/activity-list";
@@ -17,6 +17,11 @@ import NewUtxoTable from "./component/new-utxo-table";
 // Bar colours, not text colours: each at least 3:1 on white and against the other.
 const SENT_COLOR = "#2b2f5c";
 const RECEIVED_COLOR = "#27945a";
+
+const PERIODS: { value: ChartPeriod; label: string }[] = [
+  { value: "days", label: "30 days" },
+  { value: "months", label: "12 months" },
+];
 
 function LegendKey({ color, label }: { color: string; label: string }) {
   return (
@@ -49,7 +54,17 @@ export default function HistoryPage() {
     defaultValue: false,
     getInitialValueInEffect: false,
   });
-  const perDay = useActivityPerDay();
+  const [storedPeriod, setPeriod] = useLocalStorage<ChartPeriod>({
+    key: "history-chart-period",
+    defaultValue: "days",
+    getInitialValueInEffect: false,
+  });
+  const period = PERIODS.find(({ value }) => value === storedPeriod) ?? PERIODS[0];
+  const entries = useActivityTransactions();
+  const bars = useMemo(
+    () => (showChart ? chartTotals(entries, period.value) : []),
+    [showChart, entries, period.value]
+  );
   const [amountsHidden] = useHideAmounts();
 
   // Series order is bottom-to-top of the stack: Sent on the bottom, Received on top.
@@ -62,13 +77,13 @@ export default function HistoryPage() {
   const axis = niceAxis(
     Math.max(
       0,
-      ...perDay.map((day) =>
-        series.reduce((sum, item) => sum + day[item.name as "Sent" | "Received"], 0)
+      ...bars.map((bar) =>
+        series.reduce((sum, item) => sum + bar[item.name as "Sent" | "Received"], 0)
       )
     )
   );
 
-  // Rounded top corners on whichever segment ends a day's stack, and 2 px of
+  // Rounded top corners on whichever segment ends a bar's stack, and 2 px of
   // the panel between segments, taken from the lower one so a small segment on
   // top still shows.
   const barShape = (name: string) => {
@@ -141,8 +156,14 @@ export default function HistoryPage() {
             >
               {showChart && (
                 <div className="panel" style={{ padding: "14px 18px 10px" }}>
-                  <Group justify="space-between" mb={10}>
-                    <Text fw={620}>Last 30 days</Text>
+                  <Group justify="space-between" mb={20}>
+                    <SegmentedControl
+                      size="xs"
+                      aria-label="Chart period"
+                      data={PERIODS}
+                      value={period.value}
+                      onChange={(value) => setPeriod(value as ChartPeriod)}
+                    />
                     <Group gap="lg">
                       {historyType !== "Sent" && (
                         <LegendKey color={RECEIVED_COLOR} label="Received" />
@@ -154,17 +175,22 @@ export default function HistoryPage() {
                     <Text c="var(--ink-2)" py={14}>
                       The chart is not shown while amounts are hidden.
                     </Text>
-                  ) : perDay && perDay.length > 0 ? (
+                  ) : bars.length > 0 ? (
                     <BarChart
                       h={200}
-                      data={perDay}
+                      data={bars}
                       type="stacked"
                       yAxisLabel="NPT"
                       styles={{ axisLabel: { fill: "var(--ink-2)" } }}
                       // 30 day labels don't all fit: drop overlapping middle ticks but
                       // always keep both ends (the oldest day and "Today") anchored.
-                      // Exact dates for the hidden days remain available via the tooltip.
-                      xAxisProps={{ interval: "preserveStartEnd" }}
+                      // The tooltip has every date, and the year of a month.
+                      xAxisProps={{
+                        interval: "preserveStartEnd",
+                        tickFormatter: (label: string) =>
+                          period.value === "months" ? label.slice(0, 3) : label,
+                      }}
+                      maxBarWidth={36}
                       yAxisProps={{
                         domain: [0, axis.max],
                         ticks: axis.ticks,
@@ -173,7 +199,7 @@ export default function HistoryPage() {
                         width: 56,
                       }}
                       barProps={(item) => ({ shape: barShape(item.name) })}
-                      dataKey="data"
+                      dataKey="label"
                       valueFormatter={valueFormatter}
                       series={series}
                       tooltipProps={{
@@ -192,7 +218,7 @@ export default function HistoryPage() {
                     />
                   ) : (
                     <Text c="var(--ink-2)" py={14}>
-                      No activity in the last 30 days.
+                      No activity in the last {period.label}.
                     </Text>
                   )}
                 </div>

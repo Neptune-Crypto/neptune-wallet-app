@@ -1,6 +1,6 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
 import { MerageHistory } from "@/store/types";
-import { PaymentFilter, activityEntries, dailyTotals } from "@/utils/activity";
+import { PaymentFilter, activityEntries, chartTotals } from "@/utils/activity";
 import { HistoryData, NeptuneKeyType } from "@/utils/api/types";
 import assert from "node:assert";
 import test from "node:test";
@@ -105,9 +105,9 @@ test("A payment filter keeps the sends to an address and the payments on it", ()
 const entry = (at: Date, changeAmount: string) =>
   ({ timestamp: at.getTime(), changeAmount }) as MerageHistory;
 
-test("Daily totals cover 30 calendar days up to today", () => {
+test("The chart by day covers 30 calendar days up to today", () => {
   const now = new Date(2026, 11, 27, 0, 30).getTime();
-  const days = dailyTotals(
+  const days = chartTotals(
     [
       entry(new Date(2026, 11, 27, 0, 10), "+ 2.5000"),
       entry(new Date(2026, 11, 26, 23, 59), "- 1.0000"),
@@ -116,30 +116,63 @@ test("Daily totals cover 30 calendar days up to today", () => {
       entry(new Date(2026, 10, 28, 0, 0), "+ 8.0000"),
       entry(new Date(2026, 10, 27, 23, 59), "+ 16.0000"),
     ],
+    "days",
     now
   );
   assert.strictEqual(days.length, 30);
   assert.deepStrictEqual(
-    days.filter((day) => day.Received || day.Sent).map((day) => [day.data, day.Received, day.Sent]),
+    days
+      .filter((day) => day.Received || day.Sent)
+      .map((day) => [day.label, day.Received, day.Sent]),
     [
       ["28 Nov", 8, 0],
       ["26 Dec", 4.5, 1],
       ["Today", 2.5, 0],
     ]
   );
-  assert.deepStrictEqual(dailyTotals([entry(new Date(2026, 9, 1), "+ 1.0000")], now), []);
+  assert.deepStrictEqual(chartTotals([entry(new Date(2026, 9, 1), "+ 1.0000")], "days", now), []);
 });
 
-test("Daily totals count each day once when the clocks change", () => {
+test("The chart by month covers 12 calendar months up to this one", () => {
+  // The 31st, which not every month has.
+  const now = new Date(2026, 11, 31, 12).getTime();
+  const months = chartTotals(
+    [
+      entry(new Date(2026, 11, 31, 11), "+ 2.5000"),
+      entry(new Date(2026, 11, 1, 0, 0), "- 1.0000"),
+      entry(new Date(2026, 10, 30, 23, 59), "+ 4.0000"),
+      entry(new Date(2026, 1, 28), "+ 0.5000"),
+      entry(new Date(2026, 1, 1), "+ 0.2500"),
+      entry(new Date(2026, 0, 1, 0, 0), "- 8.0000"),
+      entry(new Date(2025, 11, 31, 23, 59), "+ 16.0000"),
+    ],
+    "months",
+    now
+  );
+  assert.strictEqual(new Set(months.map((month) => month.label)).size, 12);
+  assert.deepStrictEqual(
+    months.filter((m) => m.Received || m.Sent).map((m) => [m.label, m.Received, m.Sent]),
+    [
+      ["January 2026", 0, 8],
+      ["February 2026", 0.75, 0],
+      ["November 2026", 4, 0],
+      ["December 2026", 2.5, 1],
+    ]
+  );
+  assert.deepStrictEqual(chartTotals([entry(new Date(2025, 9, 1), "+ 1.0000")], "months", now), []);
+});
+
+test("The chart by day counts each day once when the clocks change", () => {
   const zone = process.env.TZ;
   process.env.TZ = "Europe/Amsterdam";
   try {
     // 25 October 2026 has 25 hours.
-    const days = dailyTotals(
+    const days = chartTotals(
       [entry(new Date(2026, 9, 25, 12), "+ 3.0000")],
+      "days",
       new Date(2026, 9, 26, 23, 30).getTime()
     );
-    assert.strictEqual(new Set(days.map((day) => day.data)).size, 30);
+    assert.strictEqual(new Set(days.map((day) => day.label)).size, 30);
     assert.strictEqual(
       days.reduce((sum, day) => sum + day.Received, 0),
       3
