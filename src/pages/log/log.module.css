@@ -1,14 +1,39 @@
+.frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.newest {
+  position: absolute;
+  right: 22px;
+  bottom: 14px;
+  box-shadow: 0 4px 14px rgb(20 20 60 / 22%);
+}
 .view {
-  padding: 8px 0;
-  font-family: var(--mantine-font-family-monospace);
-  font-size: 13px;
-  line-height: 1.5;
+  /* useTailScroll holds the lines in place itself. */
+  overflow-anchor: none;
+  padding-bottom: 8px;
+}
+/* The day of the lines in view stays at the top, its upper border out of sight. */
+.day {
+  position: sticky;
+  top: -1px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line-2);
+}
+.line + .day {
+  margin-top: 8px;
 }
 .line {
   display: grid;
   grid-template-columns: 64px 46px minmax(0, 236px) minmax(0, 1fr);
   column-gap: 14px;
   padding: 3px 18px;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .line[data-level="WARN"] {
   background: var(--warning-soft);
@@ -38,4 +63,13 @@
 .message {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+/* A small window leaves the module's room to the message. */
+@media (max-width: 1079px) {
+  .line {
+    grid-template-columns: 64px 46px minmax(0, 1fr);
+  }
+  .module {
+    display: none;
+  }
 }

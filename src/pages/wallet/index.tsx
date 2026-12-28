@@ -5,6 +5,7 @@ import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { Flex } from "@mantine/core";
 import { useEffect } from "react";
+import AddAccountButton from "./component/add-account-button";
 import BalanceCard from "./component/balanceCard";
 import WalletTable from "./component/walletTable";
 
@@ -25,7 +26,7 @@ export default function WalletPage() {
   }, [latestBlock, syncedBlock]);
 
   return (
-    <WithTitlePageHeader title="Wallet">
+    <WithTitlePageHeader title="Wallet" buttons={<AddAccountButton />}>
       {/* A wider gap than inside either block, so the active account and the
           list of accounts read as two groups. */}
       <Flex direction={"column"} style={{ width: "100%", flex: 1, minHeight: 0 }} gap={28}>

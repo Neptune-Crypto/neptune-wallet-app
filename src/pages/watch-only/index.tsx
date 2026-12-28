@@ -9,8 +9,10 @@ import DialogFooter from "@/components/dialog-footer";
 import Disclosure from "@/components/disclosure";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
+import ListSearch from "@/components/list-search";
 import MonoText from "@/components/mono-text";
 import NameButton from "@/components/name-button";
+import RenameDialog from "@/components/rename-dialog";
 import Tag from "@/components/tag";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
@@ -19,6 +21,7 @@ import { openConfirm } from "@/utils/confirm";
 import { fieldCheck } from "@/utils/field-check";
 import { formatExact } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
+import { searchList } from "@/utils/list-search";
 import { notify } from "@/utils/notify";
 import { steadyDialog } from "@/utils/steady-dialog";
 import { addressTypeName, addressTypeTag } from "@/utils/use-address-types";
@@ -75,6 +78,8 @@ export default function WatchOnlyPage() {
   const syncedBlock = useSyncedBlock();
 
   const [addresses, setAddresses] = useState<WatchOnlyAddressRecord[]>([]);
+  const [query, setQuery] = useState("");
+  const shown = searchList(addresses, (item) => item.name, query);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const hasLoadedOnce = useRef(false);
 
@@ -85,8 +90,6 @@ export default function WatchOnlyPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [renaming, setRenaming] = useState<WatchOnlyAddressRecord | null>(null);
-  const [renameInput, setRenameInput] = useState("");
-  const [isRenaming, setIsRenaming] = useState(false);
 
   const trimmedKey = addressInput.trim();
   const viewingKeyType = VIEWING_KEY_PREFIXES.find(([prefix]) =>
@@ -120,10 +123,11 @@ export default function WatchOnlyPage() {
     }
   }, [currentWalletID]);
 
-  // Clear the previous account's rows immediately on switch so stale entries
-  // never linger while the refetch is in flight.
+  // Clear the previous account's rows, and the search in them, immediately on
+  // switch so stale entries never linger while the refetch is in flight.
   useEffect(() => {
     setAddresses([]);
+    setQuery("");
   }, [currentWalletID]);
 
   // Refetch on mount, on account switch (fetchAddresses identity), and whenever
@@ -166,15 +170,8 @@ export default function WatchOnlyPage() {
     }
   };
 
-  const openRename = (item: WatchOnlyAddressRecord) => {
-    setRenameInput(item.name);
-    setRenaming(item);
-  };
-
-  const handleRename = async () => {
-    const name = renameInput.trim();
-    if (!renaming || !name || isRenaming) return;
-    setIsRenaming(true);
+  const handleRename = async (name: string) => {
+    if (!renaming) return;
     try {
       await renameWatchOnlyAddress(renaming.id, name);
       setAddresses((prev) => prev.map((a) => (a.id === renaming.id ? { ...a, name } : a)));
@@ -182,8 +179,6 @@ export default function WatchOnlyPage() {
       setRenaming(null);
     } catch (error) {
       notify.error(error, "Please try again.", "Couldn't rename address");
-    } finally {
-      setIsRenaming(false);
     }
   };
 
@@ -272,28 +267,6 @@ export default function WatchOnlyPage() {
     </Modal>
   );
 
-  const renameModal = (
-    <Modal opened={!!renaming} onClose={() => setRenaming(null)} title="Rename watch-only address">
-      <TextInput
-        data-autofocus
-        label="Name"
-        value={renameInput}
-        onChange={(event) => setRenameInput(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") handleRename();
-        }}
-      />
-      <DialogFooter>
-        <Button variant="default" onClick={() => setRenaming(null)}>
-          Cancel
-        </Button>
-        <Button loading={isRenaming} disabled={!renameInput.trim()} onClick={handleRename}>
-          Save
-        </Button>
-      </DialogFooter>
-    </Modal>
-  );
-
   return (
     <WithTitlePageHeader
       title="Watch-only"
@@ -305,7 +278,12 @@ export default function WatchOnlyPage() {
       }
     >
       {addModal}
-      {renameModal}
+      <RenameDialog
+        title="Rename watch-only address"
+        name={renaming?.name}
+        onClose={() => setRenaming(null)}
+        onSave={handleRename}
+      />
 
       {isLoading && addresses.length === 0 && !hasLoadedOnce.current ? (
         <Center p="xl">
@@ -320,113 +298,135 @@ export default function WatchOnlyPage() {
           <EmptyTable message="No watch-only addresses yet" />
         </div>
       ) : (
-        <ScrollArea.Autosize className="panel panel-clip" mah="100%" type="auto" scrollbarSize={8}>
-          <Table stickyHeader>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Name</Table.Th>
-                <Table.Th>Address</Table.Th>
-                <Table.Th ta="right">Received (NPT)</Table.Th>
-                <Table.Th ta="right">Balance (NPT)</Table.Th>
-                <Table.Th w={60} />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {addresses.map((item) => {
-                // Some coins are still time-locked iff the backend returned an
-                // upcoming unlock date (locked coins always carry a future one).
-                // Independent of tracks_balance: a coin that is still locked
-                // cannot have been spent, so the lock shows.
-                const hasLocked = item.next_release_date != null;
-                const lockedUntil = hasLocked
-                  ? `${amountText(item.locked)} NPT locked until ${formatExact(item.next_release_date!)}`
-                  : "";
-                const balanceTooltip = item.tracks_balance
-                  ? hasLocked
-                    ? `Available ${amountText(item.available)} NPT. ${lockedUntil}.`
-                    : "Spends are tracked with the receiver preimage."
-                  : hasLocked
-                    ? `${lockedUntil}. Add the receiver preimage to track spends and see a balance.`
-                    : "Add the receiver preimage to track spends and see a balance.";
-                return (
-                  <Table.Tr key={item.id}>
-                    <Table.Td>
-                      <Flex direction="row" align="center" gap={12}>
-                        <div className="icon-disc wide-only">
-                          <IconEye size={17} />
-                        </div>
-                        <NameButton
-                          name={item.name}
-                          empty="Add name"
-                          editLabel="rename"
-                          wrap
-                          onEdit={() => openRename(item)}
-                        />
-                      </Flex>
-                    </Table.Td>
-                    <Table.Td>
-                      <MonoText value={item.address} copyLabel="Copy address" c="var(--ink-2)" />
-                      <Flex mt={4}>
-                        <Tag>{addressTypeTag(item.key_type)}</Tag>
-                      </Flex>
-                    </Table.Td>
-                    <Table.Td ta="right">
-                      <Amount value={item.total_received} fw={620} />
-                    </Table.Td>
-                    <Table.Td ta="right">
-                      <Tooltip label={balanceTooltip} position="top" multiline w={280}>
-                        <Box>
-                          {item.tracks_balance ? (
-                            <Amount value={item.balance} fw={620} />
-                          ) : (
-                            <Text fz={13} c="var(--ink-3)">
-                              Not tracked
-                            </Text>
-                          )}
-                          {hasLocked && (
-                            <Flex align="center" justify="flex-end" gap={4} c="var(--ink-2)">
-                              <IconLock size={13} className="wide-only" />
-                              <Text fz={13} c="var(--ink-2)" style={{ whiteSpace: "nowrap" }}>
-                                {amountText(item.locked)} locked
-                              </Text>
+        <>
+          <ListSearch
+            query={query}
+            onChange={setQuery}
+            found={shown.length}
+            total={addresses.length}
+            noun={["address", "addresses"]}
+          />
+          <ScrollArea.Autosize
+            className="panel panel-clip"
+            mah="100%"
+            type="auto"
+            scrollbarSize={8}
+          >
+            <Table stickyHeader styles={{ th: { whiteSpace: "nowrap" } }}>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Address</Table.Th>
+                  <Table.Th>Type</Table.Th>
+                  <Table.Th ta="right">Received (NPT)</Table.Th>
+                  <Table.Th ta="right">Balance (NPT)</Table.Th>
+                  <Table.Th w={60} />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {shown.map((item) => {
+                  // Some coins are still time-locked iff the backend returned an
+                  // upcoming unlock date (locked coins always carry a future one).
+                  // Independent of tracks_balance: a coin that is still locked
+                  // cannot have been spent, so the lock shows.
+                  const hasLocked = item.next_release_date != null;
+                  const lockedUntil = hasLocked
+                    ? `${amountText(item.locked)} NPT locked until ${formatExact(item.next_release_date!)}`
+                    : "";
+                  const balanceTooltip = item.tracks_balance
+                    ? hasLocked
+                      ? `Available ${amountText(item.available)} NPT. ${lockedUntil}.`
+                      : "Spends are tracked with the receiver preimage."
+                    : hasLocked
+                      ? `${lockedUntil}. Add the receiver preimage to track spends and see a balance.`
+                      : "Add the receiver preimage to track spends and see a balance.";
+                  return (
+                    <Table.Tr key={item.id}>
+                      {/* Gets the width the other columns leave: a long name is cut,
+                          while the amounts always show in full. */}
+                      <Table.Td w="100%" maw={0} miw={{ base: 160, md: 320 }}>
+                        <Flex direction="row" align="center" gap={12}>
+                          <div className="icon-disc wide-only">
+                            <IconEye size={17} />
+                          </div>
+                          <Box miw={0}>
+                            <Flex>
+                              <NameButton
+                                name={item.name}
+                                empty="Add name"
+                                editLabel="rename"
+                                onEdit={() => setRenaming(item)}
+                              />
                             </Flex>
-                          )}
-                        </Box>
-                      </Tooltip>
-                    </Table.Td>
-                    <Table.Td>
-                      <Flex justify="flex-end">
-                        <Menu position="bottom-end" width={236}>
-                          <Menu.Target>
-                            <ActionIcon aria-label={`More actions for ${item.name}`}>
-                              <IconDots size={18} />
-                            </ActionIcon>
-                          </Menu.Target>
-                          <Menu.Dropdown>
-                            <Menu.Item
-                              leftSection={<IconPencil size={16} />}
-                              onClick={() => openRename(item)}
-                            >
-                              Rename
-                            </Menu.Item>
-                            <Menu.Divider />
-                            <Menu.Item
-                              color="red"
-                              leftSection={<IconTrash size={16} />}
-                              onClick={() => confirmRemove(item)}
-                            >
-                              Remove
-                            </Menu.Item>
-                          </Menu.Dropdown>
-                        </Menu>
-                      </Flex>
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        </ScrollArea.Autosize>
+                            <MonoText
+                              value={item.address}
+                              copyLabel="Copy address"
+                              c="var(--ink-2)"
+                            />
+                          </Box>
+                        </Flex>
+                      </Table.Td>
+                      <Table.Td>
+                        <Tag>{addressTypeTag(item.key_type)}</Tag>
+                      </Table.Td>
+                      <Table.Td ta="right">
+                        <Amount value={item.total_received} fw={620} />
+                      </Table.Td>
+                      <Table.Td ta="right">
+                        <Tooltip label={balanceTooltip} position="top" multiline w={280}>
+                          <Box>
+                            {item.tracks_balance ? (
+                              <Amount value={item.balance} fw={620} />
+                            ) : (
+                              <Text fz={13} c="var(--ink-3)">
+                                Not tracked
+                              </Text>
+                            )}
+                            {hasLocked && (
+                              <Flex align="center" justify="flex-end" gap={4} c="var(--ink-2)">
+                                <IconLock size={13} className="wide-only" />
+                                <Text fz={13} c="var(--ink-2)" style={{ whiteSpace: "nowrap" }}>
+                                  {amountText(item.locked)} locked
+                                </Text>
+                              </Flex>
+                            )}
+                          </Box>
+                        </Tooltip>
+                      </Table.Td>
+                      <Table.Td>
+                        <Flex justify="flex-end">
+                          <Menu position="bottom-end" width={236}>
+                            <Menu.Target>
+                              <ActionIcon aria-label={`More actions for ${item.name}`}>
+                                <IconDots size={18} />
+                              </ActionIcon>
+                            </Menu.Target>
+                            <Menu.Dropdown>
+                              <Menu.Item
+                                leftSection={<IconPencil size={16} />}
+                                onClick={() => setRenaming(item)}
+                              >
+                                Rename
+                              </Menu.Item>
+                              <Menu.Divider />
+                              <Menu.Item
+                                color="red"
+                                leftSection={<IconTrash size={16} />}
+                                onClick={() => confirmRemove(item)}
+                              >
+                                Remove
+                              </Menu.Item>
+                            </Menu.Dropdown>
+                          </Menu>
+                        </Flex>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
+              </Table.Tbody>
+            </Table>
+            {shown.length === 0 && <EmptyTable message="Nothing matches the search" />}
+          </ScrollArea.Autosize>
+        </>
       )}
     </WithTitlePageHeader>
   );

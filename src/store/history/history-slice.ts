@@ -1,16 +1,15 @@
 import { ExecutionHistory } from "@/database/types/localhistory";
-import { activityEntries, dailyTotals } from "@/utils/activity";
+import { PaymentFilter, activityEntries } from "@/utils/activity";
 import { requestActivityTransactions, requestAvailableUtxos } from "@/utils/api/apis";
 import { HistoryData } from "@/utils/api/types";
 import { getExecutionHistory } from "@/utils/storage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { DayHistory, HistoryState, MerageHistory, UtxoItem } from "../types";
+import { HistoryState, MerageHistory, UtxoItem } from "../types";
 
 const initialState: HistoryState = {
   loadingActivityHistory: false,
   activityHistory: [],
   activityFor: null,
-  perDay: [],
   inExecutionTx: null,
   loadingAvailableUtxos: false,
   availableUtxos: [],
@@ -32,7 +31,6 @@ const historySlice = createSlice({
       state.loadingActivityHistory = false;
       state.activityHistory = action.payload.data;
       state.activityFor = activityKey(action.meta.arg);
-      state.perDay = action.payload.perDay;
     });
 
     builder.addCase(queryAvailableUtxosList.pending, (state) => {
@@ -49,8 +47,12 @@ const historySlice = createSlice({
   },
 });
 /** Which list a request asks for, to tell a refresh from a different list. */
-export function activityKey(arg: { addressId: number; historyType?: string }) {
-  return `${arg.addressId}:${arg.historyType ?? "All"}`;
+export function activityKey(arg: {
+  addressId: number;
+  historyType?: string;
+  filter?: PaymentFilter | null;
+}) {
+  return `${arg.addressId}:${arg.historyType ?? "All"}:${arg.filter?.address ?? ""}`;
 }
 export function utxosKey(arg: { addressId: number; sortType?: string; containLocked?: boolean }) {
   return `${arg.addressId}:${arg.sortType ?? "Amount"}:${!!arg.containLocked}`;
@@ -81,18 +83,18 @@ export const queryAvailableUtxosList = createAsyncThunk<
 );
 
 export const queryActivityHistory = createAsyncThunk<
-  { data: MerageHistory[]; perDay: DayHistory[] },
-  { serverUrl: string; addressId: number; historyType?: string }
->("/api/history/queryActivityHistory", async ({ serverUrl, addressId, historyType = "All" }) => {
-  const res = await requestActivityTransactions({ serverUrl });
-  // If the send records cannot be read, the entries only lack fees and recipients.
-  const sends = await getExecutionHistory({ addressId }).catch((): ExecutionHistory[] => []);
-  const data = activityEntries((res.data as HistoryData[]) ?? [], sends, historyType);
-  return {
-    data,
-    perDay: dailyTotals(data),
-  };
-});
+  { data: MerageHistory[] },
+  { serverUrl: string; addressId: number; historyType?: string; filter?: PaymentFilter | null }
+>(
+  "/api/history/queryActivityHistory",
+  async ({ serverUrl, addressId, historyType = "All", filter }) => {
+    const res = await requestActivityTransactions({ serverUrl });
+    // If the send records cannot be read, the entries only lack fees and recipients.
+    const sends = await getExecutionHistory({ addressId }).catch((): ExecutionHistory[] => []);
+    const data = activityEntries((res.data as HistoryData[]) ?? [], sends, historyType, filter);
+    return { data };
+  }
+);
 
 export const {} = historySlice.actions;
 

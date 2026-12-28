@@ -63,6 +63,9 @@ export const RELEASES_URL = `${SOURCE_URL}/releases/latest`;
 export const releaseNotesUrl = (version: string) => `${SOURCE_URL}/releases/tag/v${version}`;
 export const ISSUES_URL = `${SOURCE_URL}/issues`;
 
+// The group that neptune.cash links to.
+export const TELEGRAM_URL = "https://t.me/neptune_project";
+
 // Block-explorer page for a single transaction output, keyed by its canonical
 // commitment. Append the commitment hex. The explorer domain is allow-listed
 // for opening via opener:allow-open-url in src-tauri/capabilities/default.json.

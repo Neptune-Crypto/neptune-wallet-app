@@ -13,6 +13,7 @@ import NameButton from "@/components/name-button";
 import Tag from "@/components/tag";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
+import { PaymentFilter } from "@/utils/activity";
 import { addressNumber } from "@/utils/address-name";
 import {
   AddressRow,
@@ -23,6 +24,7 @@ import {
 } from "@/utils/address-rows";
 import { AddressBalances, AddressRecord, NeptuneKeyType } from "@/utils/api/types";
 import { formatDay, formatExact } from "@/utils/format";
+import { useHideAmounts } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
 import {
   ActionIcon,
@@ -39,10 +41,13 @@ import {
   Text,
   TextInput,
   Tooltip,
+  UnstyledButton,
+  VisuallyHidden,
 } from "@mantine/core";
 import { useDisclosure, useMediaQuery } from "@mantine/hooks";
 import { IconAlertTriangle, IconPlus, IconQrcode, IconShieldCheck } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import AddressQr from "./component/address-qr";
 
 const generation_tab = "generation";
@@ -221,6 +226,18 @@ export default function AddressesPage() {
     row?.scrollIntoView({ block: "nearest" });
   }, []);
   useEffect(() => setFreshIndex(null), [activeTab, currentWalletID]);
+
+  const navigate = useNavigate();
+  const [amountsHidden] = useHideAmounts();
+  const seePayments = ({ label, address, key_index }: AddressRow) => {
+    const keyType = keyTypeFromTab(activeTab);
+    const filter: PaymentFilter = {
+      name: label || addressNumber(keyType, key_index),
+      address,
+      own: { accountId: currentWalletID, keyType, keyIndex: key_index },
+    };
+    navigate("/history", { state: filter });
+  };
 
   // The label dialog also names a new address, before it is made.
   const newAddress = () => {
@@ -433,7 +450,7 @@ export default function AddressesPage() {
                     <Table.Th w={138} ta="right">
                       Last received
                     </Table.Th>
-                    <Table.Th w={wide ? 136 : 56} />
+                    <Table.Th w={wide ? 140 : 56} />
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -464,7 +481,20 @@ export default function AddressesPage() {
                         <MonoText value={item.address} c="var(--ink-2)" />
                       </Table.Td>
                       <Table.Td ta="right">
-                        {neverReceived(item) ? unused : <Amount value={item.received} fw={620} />}
+                        {neverReceived(item) ? (
+                          unused
+                        ) : (
+                          // A hidden amount has a tooltip of its own.
+                          <Tooltip label="See payments" disabled={amountsHidden}>
+                            <UnstyledButton
+                              className="amount-link"
+                              onClick={() => seePayments(item)}
+                            >
+                              <Amount value={item.received} fw={620} />
+                              <VisuallyHidden>, see payments</VisuallyHidden>
+                            </UnstyledButton>
+                          </Tooltip>
+                        )}
                       </Table.Td>
                       <Table.Td ta="right">
                         {item.last_received_height !== null && (

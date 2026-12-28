@@ -1,13 +1,16 @@
 import { clear_logs, set_log_level } from "@/commands/log";
 import EmptyTable from "@/components/empty-table";
 import { LOG_LEVELS } from "@/constant";
+import { useBuildInfo, useVersion } from "@/store/about/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { useLogs } from "@/store/log/hooks";
 import { queryLogMessages } from "@/store/log/log-slice";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { querySettingActionData } from "@/store/settings/settings-slice";
-import { LogLine, parseLogLine } from "@/utils/log-line";
+import { formatDayHeading } from "@/utils/format";
+import { logHeading, LogLine, parseLogLine } from "@/utils/log-line";
 import { notify } from "@/utils/notify";
+import { useTailScroll } from "@/utils/use-tail-scroll";
 import {
   Button,
   CopyButton,
@@ -18,8 +21,8 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { IconCheck, IconCopy, IconSearch } from "@tabler/icons-react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { IconArrowDown, IconCheck, IconCopy, IconSearch } from "@tabler/icons-react";
+import { memo, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import classes from "./log.module.css";
 
 const LEVEL_FILTERS: Record<string, string | null> = {
@@ -28,8 +31,7 @@ const LEVEL_FILTERS: Record<string, string | null> = {
   Errors: "ERROR",
 };
 
-// Memoized so appended lines leave the rows above alone. Rows are keyed by
-// index, so lines rolling off the front of a full log re-render them all.
+// Memoized so a new line leaves the rows above alone.
 const LogRow = memo(function LogRow({ line }: { line: LogLine }) {
   return (
     <div className={classes.line} data-level={line.level || undefined}>
@@ -43,17 +45,35 @@ const LogRow = memo(function LogRow({ line }: { line: LogLine }) {
   );
 });
 
+// The lines under a heading for each day.
+function rowsByDay(lines: [string, LogLine][]) {
+  const rows: ReactNode[] = [];
+  let lastDay = "";
+  for (const [key, line] of lines) {
+    // Only a later day: a clock set back must not repeat a heading.
+    if (line.day > lastDay) {
+      lastDay = line.day;
+      rows.push(
+        <div key={lastDay} className={`list-heading section-label ${classes.day}`}>
+          {formatDayHeading(new Date(`${lastDay}T00:00:00`))}
+        </div>
+      );
+    }
+    rows.push(<LogRow key={key} line={line} />);
+  }
+  return rows;
+}
+
 // The log viewer, rendered as the "Logs" tab inside Settings. It manages its own
-// polling and tails the latest output: it jumps to the bottom instantly as new
-// lines arrive, unless the user has scrolled up.
+// polling and stays at the newest line, unless the user has scrolled up.
 export function LogView() {
   const dispatch = useAppDispatch();
   const logs = useLogs();
-  const viewport = useRef<HTMLDivElement>(null);
-  const [followTail, setFollowTail] = useState(true);
   const [levelFilter, setLevelFilter] = useState("All");
   const [query, setQuery] = useState("");
-  const { logLevel } = useSettingActionData();
+  const { logLevel, system } = useSettingActionData();
+  const version = useVersion();
+  const commit = useBuildInfo()?.commit;
 
   async function changeLogLevel(value: string | null) {
     if (!value) return;
@@ -64,13 +84,6 @@ export function LogView() {
       notify.error(error, "Please try again.", "Couldn't change log level");
     }
   }
-  // Ref mirror so the ResizeObserver callback below always sees the current value.
-  const followTailRef = useRef(true);
-  followTailRef.current = followTail;
-
-  // Jump straight to the bottom. No smooth animation, which is slow to travel the
-  // full height of a long log on open.
-  const scrollToBottom = () => viewport.current?.scrollTo({ top: viewport.current.scrollHeight });
 
   useEffect(() => {
     // Fetch immediately on open (the interval's first tick is only after 1s).
@@ -81,60 +94,36 @@ export function LogView() {
     return () => clearInterval(timerId);
   }, [dispatch]);
 
-  // Tail-follow must survive timing races (tab opens before logs arrive, flex
-  // layout settling, line wrapping): observe the viewport and its content, and
-  // re-pin to the bottom whenever their size changes while following.
-  useEffect(() => {
-    const el = viewport.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => {
-      if (followTailRef.current) {
-        scrollToBottom();
-      }
-    });
-    observer.observe(el);
-    if (el.firstElementChild) {
-      observer.observe(el.firstElementChild);
-    }
-    return () => observer.disconnect();
-  }, []);
-
-  // A line already parsed keeps its object, so it is not parsed again and its
-  // row can skip rendering.
+  // Each line with its key: the raw text, numbered when it repeats. A line already
+  // parsed keeps both, so it is not parsed again and its row can skip rendering.
   const parsed = useRef(new Map<string, LogLine>());
   const lines = useMemo(() => {
     const next = new Map<string, LogLine>();
-    const result = (logs ?? []).map((raw) => {
-      const line = parsed.current.get(raw) ?? parseLogLine(raw);
-      next.set(raw, line);
-      return line;
+    (logs ?? []).forEach((raw, index) => {
+      const key = next.has(raw) ? `${index} ${raw}` : raw;
+      next.set(key, parsed.current.get(key) ?? parseLogLine(raw));
     });
     parsed.current = next;
-    return result;
+    return [...next];
   }, [logs]);
   const shown = useMemo(() => {
     const level = LEVEL_FILTERS[levelFilter];
     const needle = query.trim().toLowerCase();
     return lines.filter(
-      (line) =>
+      ([, line]) =>
         (!level || line.level === level) &&
         (needle === "" || line.text.toLowerCase().includes(needle))
     );
   }, [lines, levelFilter, query]);
+  const rows = useMemo(() => rowsByDay(shown), [shown]);
 
-  // While following the tail, stay pinned to the bottom as new lines arrive.
-  useEffect(() => {
-    if (followTail) {
-      scrollToBottom();
-    }
-  }, [shown, followTail]);
+  const { viewport, list, atEnd, onScroll, toEnd } = useTailScroll(shown, classes.line);
 
-  const handleScroll = ({ y }: { x: number; y: number }) => {
-    const el = viewport.current;
-    if (!el) return;
-    const atBottom = el.scrollHeight - (y + el.clientHeight) < 20;
-    setFollowTail(atBottom);
-  };
+  function emptyMessage() {
+    if (lines.length === 0) return "The log is empty";
+    if (query.trim() !== "") return "Nothing matches the search";
+    return `No ${levelFilter.toLowerCase()}`;
+  }
 
   return (
     <>
@@ -148,8 +137,8 @@ export function LogView() {
           />
           <TextInput
             w={240}
-            aria-label="Filter the log"
-            placeholder="Filter"
+            aria-label="Search the log"
+            placeholder="Search"
             leftSection={<IconSearch size={16} />}
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
@@ -167,15 +156,23 @@ export function LogView() {
               onChange={changeLogLevel}
             />
           </Flex>
-          <CopyButton value={shown.map((line) => line.text).join("\n")} timeout={2000}>
+          <CopyButton
+            value={[
+              logHeading(version, commit, system),
+              ...shown.map(([, line]) => line.text),
+            ].join("\n")}
+            timeout={2000}
+          >
             {({ copied, copy }) => (
+              // As wide as "Copied" needs, so that the click moves nothing.
               <Button
                 variant="default"
+                miw={108}
                 leftSection={copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
                 disabled={shown.length === 0}
                 onClick={copy}
               >
-                {copied ? "Copied" : "Copy all"}
+                {copied ? "Copied" : "Copy"}
               </Button>
             )}
           </CopyButton>
@@ -191,25 +188,32 @@ export function LogView() {
           </Button>
         </Flex>
       </Flex>
-      <ScrollArea
-        className="panel panel-clip"
-        type="auto"
-        scrollbarSize={8}
-        viewportRef={viewport}
-        onScrollPositionChange={handleScroll}
-        style={{ flex: 1, minHeight: 0 }}
-      >
-        <div className={classes.view}>
-          {shown.map((line, index) => (
-            <LogRow key={index} line={line} />
-          ))}
-          {shown.length === 0 && (
-            <EmptyTable
-              message={lines.length === 0 ? "The log is empty" : "Nothing matches the search"}
-            />
-          )}
-        </div>
-      </ScrollArea>
+      <div className={classes.frame}>
+        <ScrollArea
+          className="panel panel-clip"
+          type="auto"
+          scrollbarSize={8}
+          viewportRef={viewport}
+          onScrollPositionChange={onScroll}
+          style={{ flex: 1, minHeight: 0 }}
+        >
+          <div className={classes.view} ref={list}>
+            {rows}
+            {shown.length === 0 && <EmptyTable message={emptyMessage()} />}
+          </div>
+        </ScrollArea>
+        {!atEnd && (
+          <Button
+            className={classes.newest}
+            size="xs"
+            radius="xl"
+            leftSection={<IconArrowDown size={15} />}
+            onClick={toEnd}
+          >
+            Newest
+          </Button>
+        )}
+      </div>
     </>
   );
 }

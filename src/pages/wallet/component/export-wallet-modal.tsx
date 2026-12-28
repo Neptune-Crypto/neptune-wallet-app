@@ -11,11 +11,14 @@ import onboarding from "../../home/onboarding.module.css";
 
 interface Props {
   id: number;
+  /** The account's name. */
+  account: string;
   opened: boolean;
   closeModal: () => void;
 }
 export default function ExportWalletModal(props: Props) {
-  const { opened, closeModal: close, id } = props;
+  const { opened, closeModal: close, id, account } = props;
+  const title = `Seed phrase of "${account}"`;
   const [value, setValue] = useState("");
   const [mnemonic, setMnemonic] = useState("");
   const [copyed, setCopyed] = useState(false);
@@ -69,7 +72,7 @@ export default function ExportWalletModal(props: Props) {
 
   if (!mnemonic) {
     return (
-      <Modal opened={opened} onClose={close} title="View seed phrase" size={560}>
+      <Modal opened={opened} onClose={close} title={title} size={560}>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -98,7 +101,7 @@ export default function ExportWalletModal(props: Props) {
   }
 
   return (
-    <Modal opened={opened} onClose={close} title="View seed phrase" size={560}>
+    <Modal opened={opened} onClose={close} title={title} size={560}>
       {warning}
       <div className={onboarding.wordsWrap}>
         <div className={onboarding.words}>

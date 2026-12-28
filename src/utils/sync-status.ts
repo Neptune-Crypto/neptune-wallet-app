@@ -22,6 +22,20 @@ export function syncStatus(syncedBlock: number, latestBlock: number): SyncStatus
   return { state: "syncing", percent, blocksLeft: latestBlock - syncedBlock };
 }
 
+/**
+ * About how long a number of blocks takes, such as "2 days", from the network's
+ * target block interval. A count of blocks if that is not known.
+ */
+export function formatLag(blocks: number, blockIntervalMs: number | null) {
+  const plural = (n: number, unit: string) =>
+    `${n.toLocaleString("en-US")} ${unit}${n === 1 ? "" : "s"}`;
+  if (blockIntervalMs == null) return plural(blocks, "block");
+  const mins = (blocks * blockIntervalMs) / 60_000;
+  if (mins < 90) return plural(Math.round(mins), "minute");
+  if (mins < 48 * 60) return plural(Math.round(mins / 60), "hour");
+  return plural(Math.round(mins / (24 * 60)), "day");
+}
+
 export interface SyncSample {
   at: number;
   block: number;

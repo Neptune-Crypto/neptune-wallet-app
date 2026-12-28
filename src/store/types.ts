@@ -56,7 +56,6 @@ export interface HistoryState {
   activityHistory: MerageHistory[];
   /** The account and filter the activity list was loaded for. */
   activityFor: string | null;
-  perDay: DayHistory[];
   loadingAvailableUtxos: boolean;
   availableUtxos: UtxoItem[];
   /** The account, sort order and locked-coin filter the UTXO list was loaded for. */
@@ -118,13 +117,6 @@ export interface MerageHistory {
   utxos: HistoryUtxo[];
   /** The wallet's own addresses that coins in this block came in on. */
   receivedOn?: ReceivedOn[];
-}
-
-export interface DayHistory {
-  Received: number;
-  Sent: number;
-  timestamp: number;
-  data: string;
 }
 
 export interface HistoryUtxo {

@@ -1,6 +1,6 @@
 import { releaseNotesUrl } from "@/constant";
 import { openConfirm } from "@/utils/confirm";
-import { Anchor, Text } from "@mantine/core";
+import { Anchor, FocusTrap, Text } from "@mantine/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef } from "react";
 import { useUpdate } from "./update/update-context";
@@ -27,6 +27,7 @@ export const UpdateHandler = () => {
         title: "Update available",
         children: (
           <>
+            <FocusTrap.InitialFocus />
             <Text>A new version ({version}) is available. Download and install it now?</Text>
             <Anchor
               component="button"

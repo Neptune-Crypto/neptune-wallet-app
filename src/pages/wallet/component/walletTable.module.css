@@ -1,0 +1,19 @@
+/* Fixed widths, so a status change ("Synced" to "Syncing · 62.0%") never moves
+   the figures. The account's name gets the rest. */
+.address {
+  width: 272px;
+}
+.balance {
+  width: 146px;
+}
+.sync {
+  width: 176px;
+}
+.menu {
+  width: 48px;
+}
+@media (max-width: 1079px) {
+  .balance {
+    width: 134px;
+  }
+}

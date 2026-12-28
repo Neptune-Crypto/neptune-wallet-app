@@ -5,9 +5,15 @@ import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts, useLoadingContacts } from "@/store/contact/hooks";
 import { useAppDispatch } from "@/store/hooks";
-import { Box, LoadingOverlay, Modal, ScrollArea, Tabs, Text, TextInput } from "@mantine/core";
+import { searchList } from "@/utils/list-search";
+import { Box, Flex, LoadingOverlay, Modal, ScrollArea, Tabs, Text, TextInput } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+
+// A row's height in px, rounded up so a list that fits gets no scrollbar.
+const ROW_HEIGHT = 61;
+
+const isOwn = (element: Contact) => element.type === "owner";
 
 export default function SelecteContact({
   opened,
@@ -35,17 +41,17 @@ export default function SelecteContact({
     setQuery("");
   }, [opened]);
 
-  const needle = query.trim().toLowerCase();
-  const list = (contracts ?? []).filter(
-    (element) =>
-      needle === "" ||
-      element.aliasName.toLowerCase().includes(needle) ||
-      element.address.toLowerCase().includes(needle)
-  );
+  const all = contracts ?? [];
+  const list = searchList(all, (element) => element.aliasName, query);
   // Saved contacts and the wallet's own addresses (type "owner", for moving
   // funds between accounts) are listed apart.
-  const contacts = list.filter((element) => element.type !== "owner");
-  const myAccounts = list.filter((element) => element.type === "owner");
+  const contacts = list.filter((element) => !isOwn(element));
+  const myAccounts = list.filter(isOwn);
+
+  // The longer of the two whole lists sets the height, from three rows to six.
+  // It stays the same on both tabs and during a search, so nothing moves.
+  const own = all.filter(isOwn).length;
+  const height = ROW_HEIGHT * Math.min(6, Math.max(3, own, all.length - own));
 
   const renderRow = (element: Contact) => (
     <button
@@ -64,11 +70,13 @@ export default function SelecteContact({
 
   const renderList = (items: Contact[], emptyMessage: string) =>
     items.length > 0 ? (
-      <ScrollArea.Autosize mah={360} type="auto" scrollbarSize={8}>
+      <ScrollArea h={height} type="auto" scrollbarSize={8}>
         {items.map(renderRow)}
-      </ScrollArea.Autosize>
+      </ScrollArea>
     ) : (
-      <EmptyTable message={needle ? "Nothing matches the search" : emptyMessage} />
+      <Flex h={height}>
+        <EmptyTable message={query.trim() ? "Nothing matches the search" : emptyMessage} />
+      </Flex>
     );
 
   return (

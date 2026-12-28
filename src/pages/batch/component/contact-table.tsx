@@ -1,16 +1,20 @@
 import ContactAvatar from "@/components/contact-avatar";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
+import ListSearch from "@/components/list-search";
 import MonoText from "@/components/mono-text";
 import NameButton from "@/components/name-button";
+import RenameDialog from "@/components/rename-dialog";
 import Tag from "@/components/tag";
 import { Contact } from "@/database/types/contact";
 import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts, useContactsLoaded, useLoadingContacts } from "@/store/contact/hooks";
 import { useAppDispatch } from "@/store/hooks";
+import { PaymentFilter } from "@/utils/activity";
 import { openConfirm } from "@/utils/confirm";
+import { searchList } from "@/utils/list-search";
 import { notify } from "@/utils/notify";
-import { deleteContactAddress } from "@/utils/storage";
+import { deleteContactAddress, updateContactAddress } from "@/utils/storage";
 import { addressTypeTag, useAddressTypes } from "@/utils/use-address-types";
 import {
   ActionIcon,
@@ -22,14 +26,13 @@ import {
   ScrollArea,
   Table,
   Text,
-  TextInput,
 } from "@mantine/core";
 import {
   IconArrowUpRight,
   IconDots,
+  IconHistory,
   IconPencil,
   IconPlus,
-  IconSearch,
   IconTrash,
 } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
@@ -49,6 +52,7 @@ export default function ContactTable() {
   const navigate = useNavigate();
   const [showAddContact, setShowAddContact] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
+  const [renaming, setRenaming] = useState<Contact | null>(null);
   const [query, setQuery] = useState("");
   const addressTypes = useAddressTypes(customContacts.map((element) => element.address));
   useEffect(() => {
@@ -62,6 +66,26 @@ export default function ContactTable() {
     } catch (error: any) {
       notify.error(error, "Please try again.", "Couldn't delete contact");
     }
+  }
+
+  async function handleRename(aliasName: string) {
+    if (!renaming) return;
+    try {
+      await updateContactAddress({
+        originalAddress: renaming.address,
+        contact: { ...renaming, aliasName },
+      });
+      dispatch(queryAllContacts());
+      notify.success(`Renamed to "${aliasName}".`, "Contact renamed");
+      setRenaming(null);
+    } catch (error: any) {
+      notify.error(error, "Please try again.", "Couldn't rename contact");
+    }
+  }
+
+  function seePayments({ aliasName, address }: Contact) {
+    const filter: PaymentFilter = { name: aliasName, address };
+    navigate("/history", { state: filter });
   }
 
   // Deleting a saved payment address is destructive; require confirmation.
@@ -80,35 +104,29 @@ export default function ContactTable() {
     });
   }
 
-  const needle = query.trim().toLowerCase();
-  const shown = customContacts.filter(
-    (element) =>
-      needle === "" ||
-      element.aliasName.toLowerCase().includes(needle) ||
-      element.address.toLowerCase().includes(needle)
-  );
+  const shown = searchList(customContacts, (element) => element.aliasName, query);
 
   const rows = shown.map((element) => (
     <Table.Tr key={element.address}>
       <Table.Td>
         <Flex direction="row" align="center" gap={12}>
           <ContactAvatar name={element.aliasName} />
-          <NameButton
-            name={element.aliasName}
-            editLabel="edit contact"
-            wrap
-            onEdit={() => setEditingContact(element)}
-          />
+          <Box miw={0}>
+            <Flex>
+              <NameButton
+                name={element.aliasName}
+                editLabel="rename"
+                onEdit={() => setRenaming(element)}
+              />
+            </Flex>
+            <MonoText value={element.address} copyLabel="Copy address" c="var(--ink-2)" />
+          </Box>
         </Flex>
       </Table.Td>
       <Table.Td>
-        <MonoText value={element.address} copyLabel="Copy address" c="var(--ink-2)" />
-        {/* Held open while the type is looked up, so the row keeps its height. */}
-        <Flex mt={4} mih={22}>
-          {addressTypes[element.address] && (
-            <Tag>{addressTypeTag(addressTypes[element.address])}</Tag>
-          )}
-        </Flex>
+        {addressTypes[element.address] && (
+          <Tag>{addressTypeTag(addressTypes[element.address])}</Tag>
+        )}
       </Table.Td>
       <Table.Td>
         <Flex direction={"row"} gap={4} align={"center"} justify="flex-end">
@@ -127,6 +145,12 @@ export default function ContactTable() {
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
+              <Menu.Item
+                leftSection={<IconHistory size={16} />}
+                onClick={() => seePayments(element)}
+              >
+                See payments
+              </Menu.Item>
               <Menu.Item
                 leftSection={<IconPencil size={16} />}
                 onClick={() => setEditingContact(element)}
@@ -150,6 +174,7 @@ export default function ContactTable() {
   return (
     <WithTitlePageHeader
       title="Contacts"
+      subtitle="Names for the addresses you pay. Kept on this computer only."
       buttons={
         <Button leftSection={<IconPlus size={16} />} onClick={() => setShowAddContact(true)}>
           Add contact
@@ -162,21 +187,20 @@ export default function ContactTable() {
         close={() => setEditingContact(null)}
         contact={editingContact}
       />
+      <RenameDialog
+        title="Rename contact"
+        name={renaming?.aliasName}
+        onClose={() => setRenaming(null)}
+        onSave={handleRename}
+      />
       {customContacts.length > 0 && (
-        <Flex direction={"row"} justify="space-between" align="center" mb={12}>
-          <TextInput
-            w={340}
-            aria-label="Search contacts"
-            placeholder="Search name or address"
-            leftSection={<IconSearch size={16} />}
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-          />
-          <Text fz={13} c="var(--ink-2)">
-            {needle ? `${shown.length} of ${customContacts.length}` : customContacts.length}{" "}
-            {customContacts.length === 1 ? "contact" : "contacts"}
-          </Text>
-        </Flex>
+        <ListSearch
+          query={query}
+          onChange={setQuery}
+          found={shown.length}
+          total={customContacts.length}
+          noun={["contact", "contacts"]}
+        />
       )}
       <Box
         pos="relative"
@@ -197,11 +221,11 @@ export default function ContactTable() {
             type="auto"
             scrollbarSize={8}
           >
-            <Table stickyHeader>
+            <Table stickyHeader layout="fixed">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Name</Table.Th>
                   <Table.Th>Address</Table.Th>
+                  <Table.Th w={{ base: 116, md: 200 }}>Type</Table.Th>
                   <Table.Th w={150} />
                 </Table.Tr>
               </Table.Thead>

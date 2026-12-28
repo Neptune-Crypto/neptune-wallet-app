@@ -42,7 +42,7 @@ export default function ResyncModal({
   opened: boolean;
   close: () => void;
   /** The active account's name. */
-  account?: string;
+  account: string;
 }) {
   const [from, setFrom] = useState<ScanFrom>(SCAN_FROM_START);
   const [height, setHeight] = useState<number | null>(0);
@@ -81,16 +81,12 @@ export default function ResyncModal({
     <Modal
       opened={opened}
       onClose={close}
-      title="Rescan the blockchain"
+      title={`Rescan "${account}"`}
       size={560}
       {...steadyDialog(600)}
     >
       <FocusTrap.InitialFocus />
-      <Text mb={16}>
-        Use this when{" "}
-        {account ? <span style={{ fontWeight: 600 }}>{account}</span> : "the active account"}'s
-        balance or history looks wrong or incomplete.
-      </Text>
+      <Text mb={16}>Use this when the account's balance or history looks wrong or incomplete.</Text>
       <StartBlockField
         label="Scan from"
         from={from}

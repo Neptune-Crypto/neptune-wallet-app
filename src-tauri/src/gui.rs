@@ -169,18 +169,6 @@ async fn async_before_exit() {
     println!("gracefully shutdown");
 }
 
-#[cfg(desktop)]
-fn toggle_window_visibility<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    match app.get_webview_window("main") {
-        Some(window) if window.is_visible().unwrap_or_default() => {
-            let _ = window.hide();
-            #[cfg(target_os = "macos")]
-            let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-        }
-        _ => show_main_window(app),
-    }
-}
-
 /// Brings the main window to the front, creating it again if it was closed.
 #[cfg(desktop)]
 fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
@@ -294,7 +282,7 @@ fn build_tray_menu(app: &mut App) -> anyhow::Result<()> {
             } = event
             {
                 let app = crate::service::get_state::<tauri::AppHandle>();
-                toggle_window_visibility(&app);
+                show_main_window(&app);
             }
         })
         .build(app)?;

@@ -1,4 +1,4 @@
-import { parseLogLine } from "@/utils/log-line";
+import { logHeading, parseLogLine } from "@/utils/log-line";
 import { format } from "date-fns";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -13,18 +13,30 @@ test("a coloured tracing line splits into columns", () => {
   assert.equal(line.level, "INFO");
   assert.equal(line.module, "neptune_wallet::service");
   assert.equal(line.message, "starting rpc server");
-  // The backend stamps UTC; the column shows local time.
-  assert.equal(line.time, format(new Date("2026-12-13T14:10:07.123456Z"), "HH:mm:ss"));
+  // The backend stamps UTC; the page shows local time.
+  const instant = new Date("2026-12-13T14:10:07.123456Z");
+  assert.equal(line.day, format(instant, "yyyy-MM-dd"));
+  assert.equal(line.time, format(instant, "HH:mm:ss"));
   assert.equal(
     line.text,
     "2026-12-13T14:10:07.123456Z  INFO neptune_wallet::service: starting rpc server"
   );
 });
 
+test("a line belongs to its local day, not the UTC one", () => {
+  for (const clock of ["00:30:00", "23:30:00"]) {
+    const instant = new Date(`2026-12-13T${clock}`);
+    const line = parseLogLine(`${instant.toISOString()}  INFO wallet: message`);
+    assert.equal(line.day, "2026-12-13");
+    assert.equal(line.time, clock);
+  }
+});
+
 test("a timestamp without a zone is shown as written", () => {
   const line = parseLogLine(
     "2026-12-13 14:31:07 ERROR neptune_wallet::rpc_client: Connection timeout"
   );
+  assert.equal(line.day, "2026-12-13");
   assert.equal(line.time, "14:31:07");
   assert.equal(line.level, "ERROR");
   assert.equal(line.module, "neptune_wallet::rpc_client");
@@ -46,7 +58,34 @@ test("a line without a module keeps the whole rest as its message", () => {
 
 test("an unrecognised line comes back as a bare message", () => {
   const line = parseLogLine("   at some::frame (file.rs:10)");
+  assert.equal(line.day, "");
   assert.equal(line.time, "");
   assert.equal(line.level, "");
   assert.equal(line.message, "   at some::frame (file.rs:10)");
+});
+
+test("a copied log starts with the app and the system", () => {
+  const windows = {
+    os_type: "Windows",
+    version: { Semantic: [10, 0, 26300] },
+    edition: "Windows 11 Pro",
+    bitness: "X64",
+    architecture: "x86_64",
+  };
+  assert.equal(
+    logHeading("4.4.0", "52d94a9", windows),
+    "Neptune Wallet 4.4.0 (52d94a9), Windows 11 Pro 10.0.26300, x86_64"
+  );
+  const linux = { os_type: "Fedora", version: { Custom: "41 beta" }, bitness: "X64" };
+  assert.equal(
+    logHeading("4.4.0", "52d94a9", linux),
+    "Neptune Wallet 4.4.0 (52d94a9), Fedora 41 beta"
+  );
+  const rolling = { os_type: "Arch", version: { Rolling: null }, bitness: "X64" };
+  assert.equal(logHeading("4.4.0", undefined, rolling), "Neptune Wallet 4.4.0, Arch");
+  // Nothing has been read yet.
+  assert.equal(
+    logHeading("", undefined, { os_type: "", version: "", bitness: "" }),
+    "Neptune Wallet"
+  );
 });

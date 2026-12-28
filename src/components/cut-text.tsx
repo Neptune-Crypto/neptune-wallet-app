@@ -7,8 +7,9 @@ interface CutTextProps {
   fw?: number;
 }
 
-// Someone else's text on one line: cut short visibly, isolated so its writing
-// direction cannot reorder what is around it, and in full in a tooltip when cut.
+// A name or someone else's text on one line: cut short visibly, isolated so its
+// writing direction cannot reorder what is around it, and in full in a tooltip
+// when cut.
 export default function CutText({ text, fz, fw }: CutTextProps) {
   const [cut, setCut] = useState(false);
   return (

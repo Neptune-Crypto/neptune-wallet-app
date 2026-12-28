@@ -15,6 +15,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { MerageHistory } from "@/store/types";
 import { useCurrentWalledId } from "@/store/wallet/hooks";
+import { PaymentFilter, pays } from "@/utils/activity";
 import { receivedTitle } from "@/utils/address-name";
 import { describeRecipients } from "@/utils/contact-name";
 import { formatDayHeading, formatTime } from "@/utils/format";
@@ -22,8 +23,8 @@ import { useAmountText } from "@/utils/hide-amounts";
 import { useListRefresh } from "@/utils/use-list-refresh";
 import { useNow } from "@/utils/use-now";
 import { useRowsShown } from "@/utils/use-rows-shown";
-import { Box, Flex, LoadingOverlay, Text } from "@mantine/core";
-import { IconArrowDownLeft, IconArrowUpRight, IconChevronRight } from "@tabler/icons-react";
+import { Box, Flex, LoadingOverlay, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { IconArrowDownLeft, IconArrowUpRight, IconChevronRight, IconX } from "@tabler/icons-react";
 import { ReactNode, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DetailModal, { ActivityDetail } from "./datail-modal";
 import PendingRow from "./pending-row";
@@ -92,15 +93,19 @@ const ActivityRow = memo(function ActivityRow({
 });
 
 /**
- * The Activity tab: a toolbar with the entry count and `controls`, then
- * `children` (the chart), then the list.
+ * The Activity tab: a toolbar with the entry count, the `filter` and
+ * `controls`, then `children` (the chart), then the list.
  */
 export default function ActivityList({
   historyType,
+  filter,
+  onClearFilter,
   controls,
   children,
 }: {
   historyType: string;
+  filter: PaymentFilter | null;
+  onClearFilter: () => void;
   controls: ReactNode;
   children?: ReactNode;
 }) {
@@ -121,7 +126,7 @@ export default function ActivityList({
   // first list for an account and filter only sets what counts as seen.
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
   const seen = useRef<{ key: string; ids: Set<string> } | null>(null);
-  const listKey = activityKey({ addressId, historyType });
+  const listKey = activityKey({ addressId, historyType, filter });
   // Before paint, so a new row is tinted from its first frame.
   useLayoutEffect(() => {
     if (activityFor !== listKey || !historyList) return;
@@ -133,7 +138,7 @@ export default function ActivityList({
   }, [historyList, activityFor, listKey]);
 
   useListRefresh(`${serverUrl} ${listKey}`, () => {
-    dispatch(queryActivityHistory({ serverUrl, addressId, historyType }));
+    dispatch(queryActivityHistory({ serverUrl, addressId, historyType, filter }));
     dispatch(queryExecutionHistorys({ addressId, serverUrl }));
   });
 
@@ -148,8 +153,9 @@ export default function ActivityList({
 
   // The stored pending list can still belong to the account that was active a
   // moment ago; never show it under another account.
-  const pending =
-    historyType !== "Received" && pendingAddressId === addressId ? (pendingList ?? []) : [];
+  const pending = (
+    historyType !== "Received" && pendingAddressId === addressId ? (pendingList ?? []) : []
+  ).filter((item) => !filter || pays(item.batchOutput, filter.address));
   const confirmed = historyList ?? [];
   const { shown, more } = useRowsShown(listKey, confirmed.length);
 
@@ -189,21 +195,44 @@ export default function ActivityList({
 
   // Counted only once the list shown is the one asked for.
   const count = activityFor === listKey ? pending.length + confirmed.length : 0;
+  const counted = `${count.toLocaleString("en-US")} ${count === 1 ? "transaction" : "transactions"}`;
+  // The recipients are known only for sends made with this app on this computer.
+  const emptyMessage = !filter
+    ? (EMPTY_MESSAGE[historyType] ?? EMPTY_MESSAGE.All)
+    : filter.own
+      ? "No payments on this address"
+      : "No record of a payment to this contact";
 
   return (
     <Flex direction="column" gap={12}>
       <DetailModal detail={detail} opened={showDetail} onClose={() => setShowDetail(false)} />
       <Flex justify="space-between" align="center" mih={36} gap={16}>
-        <Text c="var(--ink-2)">
-          {count > 0 &&
-            `${count.toLocaleString("en-US")} ${count === 1 ? "transaction" : "transactions"}`}
-        </Text>
+        {filter ? (
+          <Flex align="center" gap={10} miw={0}>
+            <Text c="var(--ink-2)" style={{ whiteSpace: "nowrap" }}>
+              {count > 0 ? counted : "Transactions"} {filter.own ? "on" : "with"}
+            </Text>
+            <Tooltip label="Show all transactions">
+              <UnstyledButton
+                className="tag filter-chip"
+                data-tone="accent"
+                aria-label={`${filter.name}, show all transactions`}
+                onClick={onClearFilter}
+              >
+                <span>{filter.name}</span>
+                <IconX size={14} aria-hidden />
+              </UnstyledButton>
+            </Tooltip>
+          </Flex>
+        ) : (
+          <Text c="var(--ink-2)">{count > 0 && counted}</Text>
+        )}
         <Flex align="center" gap={12}>
           {controls}
         </Flex>
       </Flex>
       {children}
-      <Box pos="relative" className="panel panel-clip" mih={120}>
+      <Box pos="relative" className="panel panel-clip" mih={rows.length > 0 ? 0 : 120}>
         {/* A refresh of the same list keeps its rows; another account's or
             filter's rows stay hidden until the new list arrives. */}
         <LoadingOverlay
@@ -211,9 +240,7 @@ export default function ActivityList({
           zIndex={10}
           overlayProps={{ radius: 14, blur: 2 }}
         />
-        {rows.length > 0
-          ? rows
-          : !loading && <EmptyTable message={EMPTY_MESSAGE[historyType] ?? EMPTY_MESSAGE.All} />}
+        {rows.length > 0 ? rows : !loading && <EmptyTable message={emptyMessage} />}
         {more}
       </Box>
     </Flex>

@@ -1,4 +1,5 @@
 import { Contact } from "@/database/types/contact";
+import { shorten } from "@/utils/format";
 
 // Resolve an address to its human name: a saved contact's alias, or — for the
 // wallet's own addresses (type "owner") — the account name marked as such.
@@ -15,10 +16,14 @@ export function contactDisplayName(contacts: Contact[], address?: string): strin
 
 /**
  * Names the recipients of a transaction in a few words: "Alice", "Alice and
- * Bob", "Alice and 2 others". Addresses without a saved name are counted, not
- * shown: "2 addresses", "Alice and 1 address".
+ * Bob", "Alice and 2 others". A sole recipient without a saved name is shown by
+ * its shortened address; among several they are counted: "2 addresses", "Alice
+ * and 1 address".
  */
 export function describeRecipients(contacts: Contact[], addresses: string[]): string {
+  if (addresses.length === 1) {
+    return contactDisplayName(contacts, addresses[0]) ?? shorten(addresses[0].trim());
+  }
   const names: string[] = [];
   let unnamed = 0;
   for (const address of addresses) {

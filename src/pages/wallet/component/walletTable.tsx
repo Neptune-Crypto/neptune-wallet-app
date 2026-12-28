@@ -1,6 +1,7 @@
 import { get_block_interval_ms } from "@/commands/config";
 import { removeWallet, renameWallet } from "@/commands/wallet";
 import Amount from "@/components/amount";
+import CutText from "@/components/cut-text";
 import DialogFooter from "@/components/dialog-footer";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
@@ -17,11 +18,12 @@ import {
 import { queryWallets } from "@/store/wallet/wallet-slice";
 import { openConfirm } from "@/utils/confirm";
 import { formatAmount, formatPercent } from "@/utils/format";
+import { fundsNote } from "@/utils/funds-note";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
 import { deleteContactAddress } from "@/utils/storage";
-import { syncStatus } from "@/utils/sync-status";
+import { formatLag, syncStatus } from "@/utils/sync-status";
 import { useSwitchAccount } from "@/utils/use-switch-account";
 import {
   Box,
@@ -38,25 +40,12 @@ import {
   useModalsStack,
 } from "@mantine/core";
 import { modals } from "@mantine/modals";
-import { IconAlertTriangle, IconPlus } from "@tabler/icons-react";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import BigNumber from "bignumber.js";
 import { useEffect, useState } from "react";
 import ActionMenu from "./action-menu";
-import AddWalletModal from "./add-wallet-modal";
 import ExportWalletModal from "./export-wallet-modal";
-
-/**
- * Converts "blocks behind" into the human time the account is lagging by,
- * using the network's target block interval (fetched from the backend — it is
- * per-network, so no constant belongs here).
- */
-function formatLag(blocksBehind: number, blockIntervalMs: number) {
-  const mins = (blocksBehind * blockIntervalMs) / 60_000;
-  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
-  if (mins < 90) return plural(Math.round(mins), "minute");
-  if (mins < 48 * 60) return plural(Math.round(mins / 60), "hour");
-  return plural(Math.round(mins / (24 * 60)), "day");
-}
+import classes from "./walletTable.module.css";
 
 /** Per-account sync status, judged against the latest known chain block. */
 function SyncStatusCell({
@@ -73,12 +62,6 @@ function SyncStatusCell({
   /** Network's target block interval; null until fetched — lag then shows as blocks. */
   blockIntervalMs: number | null;
 }) {
-  // Human-time lag when the interval is known, plain block count until then
-  // (also the graceful fallback if the interval query failed).
-  const lag = (behind: number) =>
-    blockIntervalMs != null
-      ? formatLag(behind, blockIntervalMs)
-      : `${behind.toLocaleString("en-US")} ${behind === 1 ? "block" : "blocks"}`;
   // The wallet-list snapshot only refreshes on refetches; for the active
   // account the sync events carry the processed height live.
   const syncHeight =
@@ -136,7 +119,7 @@ function SyncStatusCell({
       // switches to it. Time-first: "how old is this balance" is the question
       // the cell answers; exact block counts live in the tooltip.
       color = "var(--warning-mark)";
-      label = `${lag(behind)} behind`;
+      label = `${formatLag(behind, blockIntervalMs)} behind`;
       detail = `${behind.toLocaleString("en-US")} blocks behind. Synced to ${height} of ${latestBlock.toLocaleString("en-US")}.`;
     }
   }
@@ -167,27 +150,41 @@ function SyncStatusCell({
 
 // Body of the delete-account confirmation. Stateful (acknowledgement checkbox
 // gates the Delete button), which modals.openConfirmModal cannot express.
-function DeleteAccountConfirm({ wallet, onConfirm }: { wallet: Wallet; onConfirm: () => void }) {
+function DeleteAccountConfirm({
+  wallet,
+  latestBlock,
+  blockIntervalMs,
+  onConfirm,
+}: {
+  wallet: Wallet;
+  latestBlock: number;
+  blockIntervalMs: number | null;
+  onConfirm: () => void;
+}) {
   const [acknowledged, setAcknowledged] = useState(false);
   const hasFunds = /[1-9]/.test(wallet.balance || "");
   const shown = formatAmount(wallet.balance);
   const shownAmount = hasFunds && shown === "0.0000" ? "less than 0.0001" : shown;
   const [amountsHidden] = useHideAmounts();
+  const note = fundsNote({
+    held: hasFunds ? (amountsHidden ? "funds" : `${shownAmount} NPT`) : null,
+    syncHeight: wallet.sync_height,
+    latestBlock,
+    blockIntervalMs,
+  });
   return (
     <Flex direction={"column"} gap={16}>
       <Text>
         "{wallet.name}" and its secret key are erased from this computer. Without your seed phrase
         backup, you will permanently lose access to its funds.
       </Text>
-      {hasFunds ? (
+      {note.warn ? (
         <div className="note" data-tone="warning">
           <IconAlertTriangle size={18} />
-          <span>
-            {amountsHidden ? "This account holds funds." : `This account holds ${shownAmount} NPT.`}
-          </span>
+          <span>{note.text}</span>
         </div>
       ) : (
-        <Text c="dimmed">This account's balance is 0.0000 NPT.</Text>
+        <Text c="dimmed">{note.text}</Text>
       )}
       <Checkbox
         size="sm"
@@ -230,8 +227,6 @@ export default function WalletTable() {
       .catch(() => {});
   }, []);
   const dispatch = useAppDispatch();
-  const [showAddWalletModal, setShowAddWalletModal] = useState(false);
-
   const [showExportWalletModal, setShowExportWalletModal] = useState(false);
   const [exportWalletData, setExportWalletData] = useState({} as Wallet);
 
@@ -252,7 +247,7 @@ export default function WalletTable() {
     new BigNumber(0)
   );
 
-  const { switchAccount: changeWallet, heldBySend } = useSwitchAccount();
+  const { switchAccount: changeWallet } = useSwitchAccount();
 
   const stack = useModalsStack(["export-page", "rename-page"]);
   async function confirmRemoveWallet(wallet: Wallet) {
@@ -303,7 +298,12 @@ export default function WalletTable() {
     modals.open({
       title: "Delete this account?",
       children: (
-        <DeleteAccountConfirm wallet={wallet} onConfirm={() => confirmRemoveWallet(wallet)} />
+        <DeleteAccountConfirm
+          wallet={wallet}
+          latestBlock={latestBlock}
+          blockIntervalMs={blockIntervalMs}
+          onConfirm={() => confirmRemoveWallet(wallet)}
+        />
       ),
     });
   }
@@ -334,11 +334,11 @@ export default function WalletTable() {
       return;
     }
     openConfirm({
-      title: "Import randomness file",
+      title: `Import randomness into "${wallet.name}"`,
       children: (
         <Text>
           Recovers funds from an incoming randomness (.dat) file, such as one exported from
-          neptune-core. What it finds is added to "{wallet.name}".
+          neptune-core, and adds them to the account.
         </Text>
       ),
       labels: { confirm: "Choose file", cancel: "Cancel" },
@@ -373,7 +373,7 @@ export default function WalletTable() {
     >
       <Table.Td>
         <Flex direction={"row"} align={"center"} gap={8}>
-          <Text fw={560}>{element.name}</Text>
+          <CutText text={element.name} fw={560} />
           {currentWalletID === element.id && <Tag tone="accent">Active</Tag>}
         </Flex>
       </Table.Td>
@@ -388,7 +388,7 @@ export default function WalletTable() {
       <Table.Td ta="right">
         <Amount value={balanceOf(element)} fw={620} />
       </Table.Td>
-      <Table.Td style={{ paddingLeft: 32 }}>
+      <Table.Td style={{ paddingLeft: 26 }}>
         <SyncStatusCell
           wallet={element}
           latestBlock={latestBlock}
@@ -397,7 +397,7 @@ export default function WalletTable() {
           blockIntervalMs={blockIntervalMs}
         />
       </Table.Td>
-      <Table.Td onClick={(e) => e.stopPropagation()}>
+      <Table.Td ta="right" style={{ paddingLeft: 0 }} onClick={(e) => e.stopPropagation()}>
         <ActionMenu
           isCurrentWallet={currentWalletID == element.id}
           switchWallet={() => changeWallet(element)}
@@ -415,6 +415,7 @@ export default function WalletTable() {
     <Flex direction={"column"} gap={8} style={{ flex: 1, minHeight: 0 }}>
       <ExportWalletModal
         id={exportWalletData.id}
+        account={exportWalletData.name}
         opened={showExportWalletModal}
         closeModal={() => setShowExportWalletModal(false)}
       />
@@ -451,35 +452,9 @@ export default function WalletTable() {
           </DialogFooter>
         </Modal>
       </Modal.Stack>
-      <AddWalletModal opened={showAddWalletModal} onClose={() => setShowAddWalletModal(false)} />
-      <Flex direction={"row"} justify={"space-between"} align={"center"} mb={4}>
-        <Flex direction={"row"} align={"baseline"} gap={12}>
-          <Text fw={620}>Accounts</Text>
-          {wallets.length > 1 && (
-            <Text c="var(--ink-2)">
-              All accounts{" "}
-              <Text span fw={620} c="var(--ink)">
-                <Amount value={totalBalance} unit />
-              </Text>
-            </Text>
-          )}
-        </Flex>
-        <Button
-          variant="default"
-          size="xs"
-          // Held during a send, since a new account becomes the active one.
-          onClick={() => {
-            if (!heldBySend("Add an account")) setShowAddWalletModal(true);
-          }}
-          leftSection={<IconPlus size={15} />}
-        >
-          Add account
-        </Button>
-      </Flex>
       {/* No offsetScrollbars: it pads the right edge by the scrollbar size whenever
-          the list scrolls, pushing the table 8px out of line with the balance cards
-          and the portfolio total above. The thin auto scrollbar overlays instead —
-          same behavior as the History/Send page scroll areas. */}
+          the list scrolls, pushing the table 8px out of line with the balance cards.
+          The thin auto scrollbar overlays instead, as on the History and Send pages. */}
       <ScrollArea
         className="panel panel-clip"
         style={{ flex: "0 1 auto", minHeight: 0 }}
@@ -497,23 +472,35 @@ export default function WalletTable() {
             zIndex={1000}
             overlayProps={{ radius: 14, blur: 2 }}
           />
-          <Table stickyHeader highlightOnHover>
+          <Table stickyHeader highlightOnHover layout="fixed" aria-label="Accounts">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Account</Table.Th>
-                <Table.Th className="wide-only">Address</Table.Th>
-                {/* Fixed widths, so a status change ("Synced" to "Syncing · 62.0%")
-                    never moves the figures. */}
-                <Table.Th ta="right" w={150}>
+                <Table.Th className={`wide-only ${classes.address}`}>Address</Table.Th>
+                <Table.Th ta="right" className={classes.balance}>
                   Balance (NPT)
                 </Table.Th>
-                <Table.Th w={190} style={{ paddingLeft: 32 }}>
+                <Table.Th className={classes.sync} style={{ paddingLeft: 26 }}>
                   Sync status
                 </Table.Th>
-                <Table.Th w={60} />
+                <Table.Th className={classes.menu} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>{rows}</Table.Tbody>
+            {wallets.length > 1 && (
+              <Table.Tfoot>
+                <Table.Tr>
+                  <Table.Td>
+                    <Text fw={620}>Total</Text>
+                  </Table.Td>
+                  <Table.Td className="wide-only" />
+                  <Table.Td ta="right">
+                    <Amount value={totalBalance} fw={620} />
+                  </Table.Td>
+                  <Table.Td colSpan={2} />
+                </Table.Tr>
+              </Table.Tfoot>
+            )}
           </Table>
         </Box>
       </ScrollArea>
