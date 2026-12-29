@@ -272,8 +272,8 @@ impl WalletState {
             .iter()
             .map(|x| x.utxo.get_native_currency_amount())
             .fold(NativeCurrencyAmount::zero(), |acc, x| acc + x);
-        info!(
-            "Found {} not-yet-claimed and unspent UTXOs for a value of {value} NPT.",
+        debug!(
+            "Imported coins that are not spent yet: {}, worth {value} NPT",
             incoming_utxos.len()
         );
 
@@ -288,8 +288,9 @@ impl WalletState {
                 .await
             {
                 Ok(msmp) => msmp,
-                Err(_) => {
-                    warn!("Failed to restore membership proof for AOCL index {aocl_index}");
+                Err(e) => {
+                    warn!("Skipped a coin of the imported randomness, as it could not be checked: {e:#}");
+                    debug!("AOCL leaf index of the skipped coin: {aocl_index}");
                     continue;
                 }
             };
@@ -317,7 +318,11 @@ impl WalletState {
             if valid {
                 confirmed_valid.push(incoming);
             } else {
-                error!("Recovery data contains UTXOs that cannot be claimed. Skipping those. AOCL index: {}", incoming.aocl_index);
+                warn!("Skipped a coin of the imported randomness: it cannot be claimed");
+                debug!(
+                    "AOCL leaf index of the skipped coin: {}",
+                    incoming.aocl_index
+                );
             }
         }
 
@@ -479,8 +484,8 @@ impl WalletState {
                 } else {
                     "none".to_owned()
                 };
-                info!(
-                    "Received UTXO in block {height}. Value: {}. Timelock: {timelock_info}",
+                debug!(
+                    "Received a coin in block {height}, amount: {} NPT, time-lock: {timelock_info}",
                     incoming_utxo.utxo.get_native_currency_amount(),
                 );
 

@@ -28,6 +28,7 @@ use tracing::debug;
 use tracing::error;
 use tracing::trace;
 
+use crate::config::DEFAULT_NODE;
 use crate::wallet::wallet_block::WalletBlock;
 
 static NODE_RPC_CLIENT: Lazy<NodeRpcClient> = Lazy::new(|| NodeRpcClient::new(""));
@@ -53,6 +54,9 @@ impl NodeRpcClient {
     }
 
     pub(crate) fn set_rest_server(&self, rest: String) {
+        if rest != DEFAULT_NODE {
+            crate::logger::hide_node(&rest);
+        }
         let client = HttpClient::new(rest);
         self.rest_server.store(
             Box::into_raw(Box::new(client)),

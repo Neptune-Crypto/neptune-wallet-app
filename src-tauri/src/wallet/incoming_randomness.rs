@@ -11,7 +11,6 @@ use neptune_wallet::twenty_first::tip5::Digest;
 use strum::IntoEnumIterator;
 use tracing::debug;
 use tracing::trace;
-use tracing::warn;
 
 use crate::wallet::UtxoRecoveryData;
 
@@ -136,7 +135,10 @@ impl super::WalletState {
             if all_privacy_preimages.contains(&incoming.receiver_preimage) {
                 ret.push(incoming);
             } else {
-                warn!("Does not have a key for entry in incoming randomness. Missing key for AOCL leaf {}", incoming.aocl_index);
+                debug!(
+                    "No key for the imported coin with AOCL leaf index {}",
+                    incoming.aocl_index
+                );
             }
         }
 

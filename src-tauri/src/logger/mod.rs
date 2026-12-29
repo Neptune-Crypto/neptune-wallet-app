@@ -1,8 +1,11 @@
+mod private;
+
 use std::collections::VecDeque;
 use std::io::Write;
 use std::str::FromStr;
 use std::sync::Mutex;
 
+pub(crate) use private::hide_node;
 use tracing::Level;
 use tracing::Metadata;
 use tracing_subscriber::filter;
@@ -71,7 +74,7 @@ struct LineWriter {
 
 impl Write for LineWriter {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        let line = String::from_utf8_lossy(buf).into_owned();
+        let line = private::without_private(&String::from_utf8_lossy(buf));
 
         let debug = cfg!(any(
             feature = "dev-release",

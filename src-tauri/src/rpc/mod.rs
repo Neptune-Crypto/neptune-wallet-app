@@ -8,6 +8,7 @@ use anyhow::anyhow;
 use anyhow::Result;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
+use axum::extract::MatchedPath;
 use axum::extract::Path;
 use axum::extract::Request;
 use axum::http;
@@ -238,7 +239,7 @@ pub(crate) trait WalletRpc {
             .map_err(|e| RestError(e.to_string()))?
             .display_lossless();
 
-        info!("Recovered: {recovered} NPT through imported randomness");
+        debug!("Recovered from the imported randomness: {recovered} NPT");
 
         Ok(recovered)
     }
@@ -362,7 +363,8 @@ pub(crate) trait WalletRpc {
             .await
             .map_err(|e| anyhow!("{}", e))?;
 
-        info!("proven tx {}", tx.txid());
+        info!("Sent a payment");
+        debug!("Transaction id of the payment: {}", tx.txid());
 
         Ok(SendResponse {
             txid: tx.txid().to_string(),
@@ -496,15 +498,19 @@ async fn log_middleware(
     request: Request<Body>,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    let path = request.uri().path().to_string();
-    match path.as_str() {
+    // Failures are logged by route, as the path can hold a transaction id.
+    let route = request.extensions().get::<MatchedPath>().map_or_else(
+        || "unknown route".to_string(),
+        |route| route.as_str().to_string(),
+    );
+    match route.as_str() {
         "/rpc/scan/state"
         | "/rpc/block/tip_height"
         | "/rpc/mempool/incoming"
         | "/rpc/mempool/pendingtx" => {}
         _ => {
-            info!(
-                "Received '{} {}' from '{addr}'",
+            debug!(
+                "Received {} {} from {addr}",
                 request.method(),
                 request.uri()
             );
@@ -519,7 +525,7 @@ async fn log_middleware(
     if res_parts.status != StatusCode::OK {
         error!(
             "Response error: '{}' {}",
-            path,
+            route,
             String::from_utf8_lossy(&body_bytes)
         );
     }

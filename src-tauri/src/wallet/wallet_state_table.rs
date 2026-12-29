@@ -19,6 +19,7 @@ use sqlx_migrator::Info;
 use sqlx_migrator::Migrate;
 use sqlx_migrator::Migrator;
 use sqlx_migrator::Plan;
+use tracing::debug;
 use tracing::info;
 use tracing::trace;
 
@@ -531,20 +532,24 @@ impl WalletState {
         }
 
         // remove from pending so it will not be updated again
+        let mut confirmed = HashSet::new();
         for (id, _) in utxos {
-            info!("checking utxo {} for pending", id);
             if let Some(txid) = self
                 .updater
                 .try_remove_pending_by_utxo_id(tx, id, Some(outputs))
                 .await?
             {
-                info!("removing pending tx {}", txid);
                 sqlx::query::<Sqlite>("UPDATE wallet_state_utxos SET spent_txid = ? WHERE id = ?")
                     .bind(&txid)
                     .bind(id)
                     .execute(&mut *tx)
                     .await?;
+                confirmed.insert(txid);
             };
+        }
+        for txid in confirmed {
+            info!("A sent payment was confirmed");
+            debug!("Transaction id of the confirmed payment: {txid}");
         }
 
         Ok(())
@@ -743,7 +748,8 @@ impl WalletState {
         tx.commit().await?;
 
         for txid in forgotten {
-            info!("forgot payment {txid}: the rescan did not find its coins again");
+            info!("Forgot a sent payment: the rescan did not find its coins again");
+            debug!("Transaction id of the forgotten payment: {txid}");
         }
 
         Ok(())

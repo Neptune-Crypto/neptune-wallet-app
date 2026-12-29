@@ -686,8 +686,6 @@ impl super::WalletState {
     ) -> anyhow::Result<Transaction> {
         let primitive_witness = transaction_details.primitive_witness();
 
-        debug!("primitive witness for transaction: {}", primitive_witness);
-
         info!(
             "Start: generate proof for {}-in {}-out transaction",
             primitive_witness.input_utxos.utxos.len(),

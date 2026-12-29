@@ -49,6 +49,7 @@ const AUTO_LOCK_MINUTES_KEY: &str = "auto_lock_minutes";
 const DEFAULT_AUTO_LOCK_MINUTES: u64 = 15;
 const FIAT_CURRENCY_KEY: &str = "fiat_currency";
 const PAYMENT_LINK_HANDLER_KEY: &str = "payment_link_handler";
+pub(crate) const DEFAULT_NODE: &str = "https://wallet.neptunefundamentals.org";
 const SEND_PASSWORD_KEY: &str = "send_password";
 impl Config {
     pub(crate) async fn new(data_dir: &PathBuf) -> Result<Self> {
@@ -175,7 +176,7 @@ impl Config {
         Ok(self
             .get_data::<String>(key)
             .await?
-            .unwrap_or("https://wallet.neptunefundamentals.org".to_string()))
+            .unwrap_or(DEFAULT_NODE.to_string()))
     }
 
     pub(crate) async fn password_matches(&self, password: &str) -> Result<bool> {
