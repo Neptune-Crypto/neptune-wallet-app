@@ -1,9 +1,7 @@
 import {
   amountRefusal,
-  LinkHandler,
   LinkReading,
   PAYMENT_LINK_EVENT,
-  paymentLinkHandler,
   setPaymentLinkHandler,
   takePaymentLink,
 } from "@/commands/payment-link";
@@ -13,6 +11,8 @@ import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { isSendFilled } from "@/pages/batch/send-filled";
 import { useSending } from "@/store/execution/hooks";
+import { useAppDispatch } from "@/store/hooks";
+import { queryLinkHandler, updateLinkHandler } from "@/store/settings/settings-slice";
 import { formatAmount } from "@/utils/format";
 import { notify } from "@/utils/notify";
 import { addressTypeTag } from "@/utils/use-address-types";
@@ -59,6 +59,7 @@ function PayeeText({ text, after }: { text: string; after?: string }) {
  */
 export default function PaymentLinkDialog() {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const sending = useSending();
   const [reading, setReading] = useState<LinkReading | null>(null);
   const [replaced, setReplaced] = useState(false);
@@ -92,8 +93,9 @@ export default function PaymentLinkDialog() {
       clearTimeout(timer);
       timer = setTimeout(collect, COALESCE_MS);
     });
-    paymentLinkHandler()
-      .then((handler: LinkHandler) => active && setLost(handler.choice === "lost"))
+    dispatch(queryLinkHandler())
+      .unwrap()
+      .then(({ data }) => active && setLost(data.choice === "lost"))
       .catch(() => {});
     return () => {
       active = false;
@@ -122,7 +124,7 @@ export default function PaymentLinkDialog() {
   async function answerLost(on: boolean) {
     setBusy(true);
     try {
-      await setPaymentLinkHandler(on);
+      dispatch(updateLinkHandler(await setPaymentLinkHandler(on)));
       setLost(false);
       if (on) notify.success("Links that start with neptunecash: open here again.");
     } catch (error) {

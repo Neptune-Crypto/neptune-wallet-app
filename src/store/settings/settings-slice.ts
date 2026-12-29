@@ -12,6 +12,7 @@ import {
 import { get_log_level } from "@/commands/log";
 import { get_platform, os_info } from "@/commands/os";
 import { get_send_password_required } from "@/commands/password";
+import { LinkHandler, paymentLinkHandler } from "@/commands/payment-link";
 import { AUTO_LOCK_NEVER } from "@/constant";
 import { NptPrice } from "@/utils/fiat";
 import { handleServiceUrl } from "@/utils/url";
@@ -46,6 +47,7 @@ const initialState: SettingsState = {
   fiatCurrency: null,
   fiatChoices: [],
   nptPrice: undefined,
+  linkHandler: null,
 };
 
 const settingsSlice = createSlice({
@@ -63,6 +65,9 @@ const settingsSlice = createSlice({
     },
     updateFiatCurrency: (state, action) => {
       state.fiatCurrency = action.payload;
+    },
+    updateLinkHandler: (state, action) => {
+      state.linkHandler = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -104,6 +109,13 @@ const settingsSlice = createSlice({
     });
     builder.addCase(queryNptPrice.fulfilled, (state, action) => {
       state.nptPrice = action.payload.data;
+    });
+    builder.addCase(queryLinkHandler.fulfilled, (state, action) => {
+      state.linkHandler = action.payload.data;
+    });
+    // If the first read fails, Settings leaves payment links out.
+    builder.addCase(queryLinkHandler.rejected, (state) => {
+      state.linkHandler ??= { holder: "unsupported", choice: null };
     });
   },
 });
@@ -250,7 +262,24 @@ export const queryNptPrice = createAsyncThunk<{ data: NptPrice | null }>(
   }
 );
 
-export const { updateAutoLockMinutes, updateDiskCache, updateFiatCurrency, updateSendPassword } =
-  settingsSlice.actions;
+export const queryLinkHandler = createAsyncThunk<{ data: LinkHandler }>(
+  "/api/settings/queryLinkHandler",
+  async () => {
+    try {
+      return { data: await paymentLinkHandler() };
+    } catch (error) {
+      console.error("Failed to read the payment link handler:", error);
+      throw error;
+    }
+  }
+);
+
+export const {
+  updateAutoLockMinutes,
+  updateDiskCache,
+  updateFiatCurrency,
+  updateLinkHandler,
+  updateSendPassword,
+} = settingsSlice.actions;
 
 export default settingsSlice.reducer;

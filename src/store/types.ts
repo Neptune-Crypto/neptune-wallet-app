@@ -1,3 +1,4 @@
+import { LinkHandler } from "@/commands/payment-link";
 import { Contact } from "@/database/types/contact";
 import { ExecutionHistory } from "@/database/types/localhistory";
 import {
@@ -161,6 +162,9 @@ export interface SettingsState {
   fiatChoices: string[];
   // Undefined until the first answer; null when there was no price.
   nptPrice: NptPrice | null | undefined;
+  // Which app opens payment links. Read on each unlock and each visit to
+  // Settings, as another app can take them at any time; null until known.
+  linkHandler: LinkHandler | null;
 }
 
 export interface BlockCacheFile {

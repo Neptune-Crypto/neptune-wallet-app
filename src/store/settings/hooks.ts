@@ -42,3 +42,7 @@ export const useFiatChoices = () => {
 export const useNptPrice = () => {
   return useAppSelector((state) => state.settings.nptPrice);
 };
+
+export const useLinkHandler = () => {
+  return useAppSelector((state) => state.settings.linkHandler);
+};

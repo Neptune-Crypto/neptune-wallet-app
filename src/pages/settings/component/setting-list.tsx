@@ -1,6 +1,6 @@
 import { set_auto_lock_minutes, set_disk_cache, set_network } from "@/commands/config";
 import { set_send_password_required } from "@/commands/password";
-import { LinkHandler, paymentLinkHandler, setPaymentLinkHandler } from "@/commands/payment-link";
+import { setPaymentLinkHandler } from "@/commands/payment-link";
 import { AUTO_LOCK_NEVER, AUTO_LOCK_OPTIONS, NETWORKS } from "@/constant";
 import ExportWalletModal from "@/pages/wallet/component/export-wallet-modal";
 import { useAppDispatch } from "@/store/hooks";
@@ -10,6 +10,7 @@ import {
   useCurrentPlatform,
   useDataDir,
   useDiskCache,
+  useLinkHandler,
   useSendPassword,
   useSettingActionData,
 } from "@/store/settings/hooks";
@@ -19,9 +20,11 @@ import {
   queryDiskCache,
   queryDiskCacheFiles,
   queryFiatSetting,
+  queryLinkHandler,
   querySendPassword,
   updateAutoLockMinutes,
   updateDiskCache,
+  updateLinkHandler,
   updateSendPassword,
 } from "@/store/settings/settings-slice";
 import { querySyncBlockStatus } from "@/store/sync/sync-slice";
@@ -144,24 +147,16 @@ export default function SettingList() {
   >(null);
   const closeDialog = () => setDialog(null);
   const platform = useCurrentPlatform();
-  const [linkHandler, setLinkHandler] = useState<LinkHandler | null>(null);
-  const [linkHandlerUnread, setLinkHandlerUnread] = useState(false);
+  const linkHandler = useLinkHandler();
   useEffect(() => {
     setSelectedNetwork(network);
   }, [network]);
-  useEffect(() => {
-    paymentLinkHandler()
-      .then(setLinkHandler)
-      .catch((error) => {
-        console.error("Failed to read the payment link handler:", error);
-        setLinkHandlerUnread(true);
-      });
-  }, []);
   useEffect(() => {
     dispatch(queryDiskCache());
     dispatch(queryDataDir());
     dispatch(queryAutoLockMinutes());
     dispatch(querySendPassword());
+    dispatch(queryLinkHandler());
     dispatch(queryDiskCacheFiles());
     dispatch(queryFiatSetting());
   }, []);
@@ -178,7 +173,7 @@ export default function SettingList() {
 
   async function changeLinkHandler(on: boolean) {
     try {
-      setLinkHandler(await setPaymentLinkHandler(on));
+      dispatch(updateLinkHandler(await setPaymentLinkHandler(on)));
       notify.success(
         on
           ? "Links that start with neptunecash: now open here."
@@ -301,29 +296,27 @@ export default function SettingList() {
             onChange={changeNetwork}
           />
         </BaseItem>
-        {/* Drawn with the page; the switch shows once the system has been read. */}
-        {LINK_PLATFORMS.includes(platform) &&
-          !linkHandlerUnread &&
-          linkHandler?.holder !== "unsupported" && (
-            <BaseItem
-              icon={<IconLink size={17} />}
-              label="Payment links"
-              description={
-                <LinkDescription shown={linkHandler?.holder === "other" ? "other" : "usual"} />
-              }
-            >
-              <Switch
-                // Mounted afresh with the state read, so it does not slide to it
-                // as if just turned on.
-                key={linkHandler ? "read" : "reading"}
-                aria-label="Open payment links in this wallet"
-                checked={linkHandler?.holder === "this"}
-                disabled={!linkHandler}
-                style={linkHandler ? undefined : { visibility: "hidden" }}
-                onChange={(event) => changeLinkHandler(event.currentTarget.checked)}
-              />
-            </BaseItem>
-          )}
+        {/* The row shows at once, the switch when the first answer is in. */}
+        {LINK_PLATFORMS.includes(platform) && linkHandler?.holder !== "unsupported" && (
+          <BaseItem
+            icon={<IconLink size={17} />}
+            label="Payment links"
+            description={
+              <LinkDescription shown={linkHandler?.holder === "other" ? "other" : "usual"} />
+            }
+          >
+            <Switch
+              // Mounted afresh with the state read, so it does not slide to it
+              // as if just turned on.
+              key={linkHandler ? "read" : "reading"}
+              aria-label="Open payment links in this wallet"
+              checked={linkHandler?.holder === "this"}
+              disabled={!linkHandler}
+              style={linkHandler ? undefined : { visibility: "hidden" }}
+              onChange={(event) => changeLinkHandler(event.currentTarget.checked)}
+            />
+          </BaseItem>
+        )}
         <BaseItem
           icon={<IconTerminal2 size={17} />}
           label="Local API"
