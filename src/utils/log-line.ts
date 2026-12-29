@@ -1,5 +1,4 @@
 import { Info } from "@/store/types";
-import { format } from "date-fns";
 
 export type LogLevel = "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR";
 
@@ -28,6 +27,8 @@ const LEVELS: Record<Exclude<LogFilter, "Debug">, LogLine["level"][]> = {
 export const passesFilter = (line: LogLine, filter: LogFilter) =>
   filter === "Debug" || LEVELS[filter].includes(line.level);
 
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+
 const ANSI = /\u001b\[[0-9;]*m/g;
 const HEAD =
   /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(\.\d+)?(Z)?\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+(.*)$/s;
@@ -48,8 +49,12 @@ export function parseLogLine(raw: string): LogLine {
   if (utc) {
     const instant = new Date(`${day}T${time}${fraction ?? ""}Z`);
     if (!Number.isNaN(instant.getTime())) {
-      day = format(instant, "yyyy-MM-dd");
-      time = format(instant, "HH:mm:ss");
+      // By hand, as date-fns takes too long for thousands of lines.
+      const [month, date] = [instant.getMonth() + 1, instant.getDate()].map(twoDigits);
+      day = `${instant.getFullYear()}-${month}-${date}`;
+      time = [instant.getHours(), instant.getMinutes(), instant.getSeconds()]
+        .map(twoDigits)
+        .join(":");
     }
   }
   const target = TARGET.exec(rest);

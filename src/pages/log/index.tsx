@@ -27,6 +27,9 @@ const NOTHING_TO_SHOW: Record<LogFilter, string> = {
   Debug: "No messages",
 };
 
+// The height of a line that does not wrap, as log.module.css makes it.
+const LINE_HEIGHT = 25.5;
+
 // Memoized so a new line leaves the rows above alone.
 const LogRow = memo(function LogRow({ line }: { line: LogLine }) {
   return (
@@ -87,7 +90,7 @@ export function LogView() {
   const lines = useMemo(() => {
     const next = new Map<string, LogLine>();
     (logs ?? []).forEach((raw, index) => {
-      const key = next.has(raw) ? `${index} ${raw}` : raw;
+      const key = next.has(raw) ? `${raw} ${index}` : raw;
       next.set(key, parsed.current.get(key) ?? parseLogLine(raw));
     });
     parsed.current = next;
@@ -100,9 +103,10 @@ export function LogView() {
         passesFilter(line, filter) && (needle === "" || line.text.toLowerCase().includes(needle))
     );
   }, [lines, filter, query]);
-  const rows = useMemo(() => rowsByDay(shown), [shown]);
-
-  const { viewport, list, atEnd, onScroll, toEnd } = useTailScroll(shown, classes.line);
+  const keys = useMemo(() => shown.map(([key]) => key), [shown]);
+  const scroll = useTailScroll(keys, classes.line, LINE_HEIGHT);
+  const { viewport, list, above, below, from, to, atEnd, onScroll, toEnd } = scroll;
+  const rows = useMemo(() => rowsByDay(shown.slice(from, to)), [shown, from, to]);
 
   function emptyMessage() {
     if (lines.length > 0 && query.trim() !== "") return "Nothing matches the search";
@@ -171,7 +175,9 @@ export function LogView() {
           style={{ flex: 1, minHeight: 0 }}
         >
           <div className={classes.view} ref={list}>
+            <div ref={above} />
             {rows}
+            <div ref={below} />
             {shown.length === 0 && <EmptyTable message={emptyMessage()} />}
           </div>
         </ScrollArea>
