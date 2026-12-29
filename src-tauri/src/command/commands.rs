@@ -14,6 +14,7 @@ use crate::config::wallet::ScanConfig;
 use crate::config::wallet::WalletData;
 use crate::config::Config;
 use crate::rpc_client;
+use crate::service::price;
 use crate::wallet::block_cache::BlockCacheFile;
 use crate::wallet::block_cache::PersistBlockCache;
 use crate::wallet::fake_archival_state::generate_snapshot;
@@ -197,6 +198,43 @@ pub(crate) async fn set_auto_lock_minutes(minutes: u64) -> Result<()> {
 pub(crate) async fn get_auto_lock_minutes() -> Result<u64> {
     let config = crate::service::get_state::<Arc<Config>>();
     config.get_auto_lock_minutes().await.into_tauri_result()
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct FiatSetting {
+    /// The currency chosen, null while fiat values are off.
+    currency: Option<String>,
+    choices: [&'static str; price::CURRENCIES.len()],
+}
+
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn get_fiat_setting() -> Result<FiatSetting> {
+    let config = crate::service::get_state::<Arc<Config>>();
+    Ok(FiatSetting {
+        currency: config.get_fiat_currency().await.into_tauri_result()?,
+        choices: price::CURRENCIES,
+    })
+}
+
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn set_fiat_currency(currency: Option<String>) -> Result<()> {
+    let config = crate::service::get_state::<Arc<Config>>();
+    config
+        .set_fiat_currency(currency.as_deref())
+        .await
+        .into_tauri_result()
+}
+
+/// The page calls this every minute; most calls make no request.
+#[cfg_attr(feature = "gui", tauri::command)]
+#[cfg_attr(not(feature = "gui"), allow(unused))]
+pub(crate) async fn npt_price() -> Result<Option<price::NptPrice>> {
+    let config = crate::service::get_state::<Arc<Config>>();
+    price::price_for(&config, &price::COINGECKO)
+        .await
+        .into_tauri_result()
 }
 
 /// Only tells the page whether to ask; the send checks the password itself.

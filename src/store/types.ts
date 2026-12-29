@@ -9,6 +9,7 @@ import {
   SentPayment,
   WalletBalanceData,
 } from "@/utils/api/types";
+import { NptPrice } from "@/utils/fiat";
 import { RestoreNotice, RestoreProgress } from "@/utils/restore";
 
 export interface WalletState {
@@ -155,6 +156,11 @@ export interface SettingsState {
   // Whether each send asks for the wallet password; null until known.
   sendPassword: boolean | null;
   dataDir: string;
+  // The currency amounts are also shown in; null while fiat values are off.
+  fiatCurrency: string | null;
+  fiatChoices: string[];
+  // Undefined until the first answer; null when there was no price.
+  nptPrice: NptPrice | null | undefined;
 }
 
 export interface BlockCacheFile {

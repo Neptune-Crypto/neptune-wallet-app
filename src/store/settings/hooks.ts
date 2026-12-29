@@ -30,3 +30,15 @@ export const useSendPassword = () => {
 export const useDataDir = () => {
   return useAppSelector((state) => state.settings.dataDir);
 };
+
+export const useFiatCurrency = () => {
+  return useAppSelector((state) => state.settings.fiatCurrency);
+};
+
+export const useFiatChoices = () => {
+  return useAppSelector((state) => state.settings.fiatChoices);
+};
+
+export const useNptPrice = () => {
+  return useAppSelector((state) => state.settings.nptPrice);
+};

@@ -4,6 +4,13 @@ import { differenceInCalendarDays, format } from "date-fns";
 export const MINUS = "−";
 export const ELLIPSIS = "…";
 
+/** An NPT amount as a number. Anything that is not one counts as zero. */
+export function toAmount(value: BigNumber.Value | null | undefined): BigNumber {
+  const raw = typeof value === "string" ? value.replace(/\s/g, "") : (value ?? 0);
+  const amount = new BigNumber(raw === "" ? 0 : raw);
+  return amount.isFinite() ? amount : new BigNumber(0);
+}
+
 export interface AmountParts {
   sign: string;
   /** The whole part, with grouped thousands. */
@@ -21,9 +28,7 @@ export function amountParts(
   value: BigNumber.Value | null | undefined,
   signed = false
 ): AmountParts {
-  const raw = typeof value === "string" ? value.replace(/\s/g, "") : (value ?? 0);
-  let amount = new BigNumber(raw === "" ? 0 : raw);
-  if (!amount.isFinite()) amount = new BigNumber(0);
+  const amount = toAmount(value);
   const shown = amount.abs().decimalPlaces(4, BigNumber.ROUND_DOWN);
   const fixed = shown.toFormat(4, BigNumber.ROUND_DOWN, {
     decimalSeparator: ".",

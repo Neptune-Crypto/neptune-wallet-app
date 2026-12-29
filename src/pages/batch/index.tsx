@@ -2,6 +2,7 @@ import { amountRefusal, LinkReading, readPaymentLink } from "@/commands/payment-
 import { AddressValidation, validateAddress } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import BottomBar from "@/components/bottom-bar";
+import Fiat from "@/components/fiat";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader.tsx";
 import CoinNote from "@/pages/batch/component/coin-note.tsx";
 import TransferForm from "@/pages/batch/component/transfer-form.tsx";
@@ -615,7 +616,9 @@ export default function BatchTranferPage() {
     behind <= 1 &&
     balanceWalletId === currentWalletID &&
     Number(balanceData?.total_balance ?? 0) === 0;
-  const leftAfter = bigNumberMinus(spendCeiling, totalWithFee);
+  const summaryTotal = sending
+    ? bigNumberPlusToString(sentAmount(sending.recipients), sending.fee || "0")
+    : totalWithFee;
   // Before any amount, a total would be the fee alone and read as a send.
   const noAmount = (
     <Text span c="var(--ink-3)">
@@ -698,31 +701,10 @@ export default function BatchTranferPage() {
         <div className="kv">
           <Text fw={620}>Total</Text>
           <Text fz={18} fw={650} c={!sending && overBalance ? "var(--color-negative)" : undefined}>
-            {sending || hasAnyAmount ? (
-              <Amount
-                value={
-                  sending
-                    ? bigNumberPlusToString(sentAmount(sending.recipients), sending.fee || "0")
-                    : totalWithFee
-                }
-                unit
-                shown
-              />
-            ) : (
-              noAmount
-            )}
+            {sending || hasAnyAmount ? <Amount value={summaryTotal} unit shown /> : noAmount}
           </Text>
         </div>
-        {!sending && hasAnyAmount && !overBalance && (
-          <div className="kv" style={{ paddingTop: 0 }}>
-            <Text fz={13} c="var(--ink-2)">
-              {selectionKnown ? "Left of the selected coins" : "Left to spend afterwards"}
-            </Text>
-            <Text fz={13} c="var(--ink-2)">
-              <Amount value={leftAfter} />
-            </Text>
-          </div>
-        )}
+        {(sending || hasAnyAmount) && <Fiat value={summaryTotal} shown />}
       </Box>
       {!sending && (
         <>
@@ -1003,6 +985,7 @@ export default function BatchTranferPage() {
               <Text fz={18} fw={650} c={overBalance ? "var(--color-negative)" : undefined}>
                 {hasAnyAmount ? <Amount value={totalWithFee} unit shown /> : noAmount}
               </Text>
+              {hasAnyAmount && <Fiat value={totalWithFee} shown />}
             </Flex>
             {sendDisabledReason ? (
               <Text fz={13} c={reasonColour}>
@@ -1011,9 +994,6 @@ export default function BatchTranferPage() {
             ) : hasAnyAmount ? (
               <Text fz={13} c="var(--ink-2)">
                 Includes the <Amount value={feeInvalid ? "0" : fee} shown /> fee
-                {" · "}
-                <Amount value={leftAfter} />{" "}
-                {selectionKnown ? "left of the selected coins" : "left afterwards"}
               </Text>
             ) : (
               <Text fz={13} c="var(--ink-2)">

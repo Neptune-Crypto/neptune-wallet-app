@@ -7,6 +7,9 @@ use tauri_plugin_dialog::DialogExt;
 #[cfg(feature = "gui")]
 use tracing::trace;
 
+/// Sent with requests to outside services. Some refuse a request without one.
+pub(crate) const USER_AGENT: &str = "NeptuneCrypto/NeptuneWallet";
+
 #[cfg(feature = "gui")]
 #[derive(Debug, Serialize)]
 pub(crate) struct BuildInfo {
@@ -43,7 +46,7 @@ pub(crate) async fn update_info() -> Result<UpdateInfo, String> {
     let client = reqwest::Client::new();
     let resp = client
         .get(url)
-        .header("User-Agent", "NeptuneCrypto/NeptuneWallet")
+        .header("User-Agent", USER_AGENT)
         .send()
         .await
         .map_err(|e| e.to_string())?;

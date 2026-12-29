@@ -1,6 +1,7 @@
 import Amount from "@/components/amount";
 import ContactAvatar from "@/components/contact-avatar";
 import DialogFooter from "@/components/dialog-footer";
+import Fiat from "@/components/fiat";
 import MonoText from "@/components/mono-text";
 import WalletPasswordInput, { usePasswordCheck } from "@/components/wallet-password-input";
 import { useAllContacts } from "@/store/contact/hooks";
@@ -71,7 +72,11 @@ export default function ReviewSendModal(props: Props) {
                   </Text>
                   <MonoText value={item.toAddress} copyLabel="Copy address" c="var(--ink-2)" />
                 </Box>
-                <Amount value={item.amount} shown fw={620} />
+                <Box ta="right">
+                  <Amount value={item.amount} shown fw={620} />
+                  {/* For one recipient, the value under the total is enough. */}
+                  {recipients.length > 1 && <Fiat value={item.amount} shown />}
+                </Box>
               </Flex>
               {/* Under the address and the amount both, for the room the link's text needs. */}
               {linkNotes[item.index] && (
@@ -93,6 +98,7 @@ export default function ReviewSendModal(props: Props) {
               <Amount value={total} unit shown />
             </Text>
           </div>
+          <Fiat value={total} shown />
         </Box>
         <div className="note" data-tone="warning" style={{ marginTop: 8 }}>
           <IconAlertTriangle size={18} />

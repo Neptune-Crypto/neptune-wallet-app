@@ -52,3 +52,13 @@
   align-items: center;
   gap: 8px;
 }
+/* A currency in its list: the code, then the name. */
+.currency {
+  color: var(--ink-2);
+}
+.currency > span {
+  display: inline-block;
+  width: 42px;
+  font-weight: 560;
+  color: var(--ink);
+}

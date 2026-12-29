@@ -1,5 +1,6 @@
 import Amount from "@/components/amount";
 import CrossFade from "@/components/cross-fade";
+import Fiat from "@/components/fiat";
 import IncomingModal from "@/components/incoming-modal";
 import InfoHint from "@/components/info-hint";
 import { useAllContacts } from "@/store/contact/hooks";
@@ -65,7 +66,7 @@ function Part({ label, value, icon, hint, lead, inProgress }: PartProps) {
       </dt>
       <dd className={classes.value}>
         <CrossFade value={value}>
-          <Amount value={value} />
+          <Amount value={value} unit />
         </CrossFade>
       </dd>
     </div>
@@ -112,7 +113,7 @@ function Incoming() {
       </span>
       <span className={classes.value}>
         <CrossFade value={sum ?? ""}>
-          {sum === null ? "–" : <Amount value={sum} signed />}
+          {sum === null ? "–" : <Amount value={sum} signed unit />}
         </CrossFade>
       </span>
     </>
@@ -179,6 +180,7 @@ export default function BalanceCard() {
             <Amount value={total} unit />
           </CrossFade>
         </span>
+        <Fiat value={total} />
       </div>
       <div className={`panel ${classes.side}`}>
         <dl className={classes.parts}>

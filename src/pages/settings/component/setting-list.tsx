@@ -18,6 +18,7 @@ import {
   queryDataDir,
   queryDiskCache,
   queryDiskCacheFiles,
+  queryFiatSetting,
   querySendPassword,
   updateAutoLockMinutes,
   updateDiskCache,
@@ -52,6 +53,7 @@ import classes from "../settings.module.css";
 import BaseItem from "./base-item";
 import BlockCacheModal from "./block-cache-modal";
 import EditRemoteModal from "./edit-remote-modal";
+import FiatSetting from "./fiat-setting";
 import ResetPasswordModal from "./reset-password-modal";
 import ResyncModal from "./resync-modal";
 import SendPasswordModal from "./send-password-modal";
@@ -161,6 +163,7 @@ export default function SettingList() {
     dispatch(queryAutoLockMinutes());
     dispatch(querySendPassword());
     dispatch(queryDiskCacheFiles());
+    dispatch(queryFiatSetting());
   }, []);
 
   async function changeDiskCache(enable: boolean) {
@@ -423,6 +426,9 @@ export default function SettingList() {
             </BaseItem>
           </Group>
         )}
+        <Group title="Display">
+          <FiatSetting selectWidth={SELECT_WIDTH} />
+        </Group>
       </div>
       <Group title="Data and storage" className={classes.storage}>
         <BaseItem

@@ -4,6 +4,7 @@ import {
   qrSegmentsFit,
   utf8Length,
 } from "@/commands/payment-link";
+import FiatLine from "@/components/fiat-line";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { qrFileName } from "@/utils/address-name";
@@ -43,6 +44,8 @@ const REDRAW_MS = 200;
 // dialog keeps 5% of the width each side and about 380 px for the column, and
 // above and below it about 130 px for its frame.
 const QR_SIZE = "min(540px, calc(90vw - 380px), calc(100vh - 130px))";
+// Tighter in a low window, so the column fits without scrolling.
+const COLUMN_GAP = "min(16px, 1.9vh)";
 // The large view fills the window, less the dialog's title row and padding.
 const LARGE_QR_SIZE = "min(calc(100vw - 40px), calc(100vh - 84px))";
 
@@ -315,7 +318,7 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
         >
           {address && code}
         </Flex>
-        <Flex direction="column" gap="md" w={300} style={{ flex: "none" }}>
+        <Flex direction="column" gap={COLUMN_GAP} w={300} style={{ flex: "none" }}>
           <Box>
             <Text fz={14} fw={500}>
               Address
@@ -324,24 +327,27 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
                 characters can still be checked against the code. */}
             <MonoText value={address} chars={12} copy={false} c="var(--ink-2)" />
           </Box>
-          <NumberInput
-            label="Amount"
-            placeholder="Any amount"
-            allowNegative={false}
-            // As the app shows every amount.
-            decimalScale={4}
-            thousandSeparator=","
-            hideControls
-            value={amount}
-            onChange={(value) => setAmount(value.toString())}
-            error={amountError}
-            rightSection={
-              <Text fz={13} c="var(--ink-3)" pr={10}>
-                NPT
-              </Text>
-            }
-            rightSectionWidth={48}
-          />
+          <Box>
+            <NumberInput
+              label="Amount"
+              placeholder="Any amount"
+              allowNegative={false}
+              // As the app shows every amount.
+              decimalScale={4}
+              thousandSeparator=","
+              hideControls
+              value={amount}
+              onChange={(value) => setAmount(value.toString())}
+              error={amountError}
+              rightSection={
+                <Text fz={13} c="var(--ink-3)" pr={10}>
+                  NPT
+                </Text>
+              }
+              rightSectionWidth={48}
+            />
+            {!amountError && <FiatLine amount={amount} />}
+          </Box>
           <TextInput
             label="Your name"
             placeholder="For example, Alice's shop"

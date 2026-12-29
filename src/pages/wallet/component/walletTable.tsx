@@ -3,9 +3,11 @@ import { removeWallet, renameWallet } from "@/commands/wallet";
 import Amount from "@/components/amount";
 import CutText from "@/components/cut-text";
 import DialogFooter from "@/components/dialog-footer";
+import Fiat from "@/components/fiat";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { useAppDispatch } from "@/store/hooks";
+import { useFiatCurrency } from "@/store/settings/hooks";
 import { useLatestBlock, useSyncedBlock } from "@/store/sync/hooks";
 import { Wallet } from "@/store/types";
 import {
@@ -237,6 +239,7 @@ export default function WalletTable() {
   // that is still the previous account, until the new one's figure arrives.
   const balanceData = useBalanceData();
   const balanceWalletId = useBalanceWalletId();
+  const fiatOn = useFiatCurrency() !== null;
   const balanceOf = (w: Wallet) =>
     w.id === balanceWalletId ? balanceData.total_balance : w.balance;
 
@@ -385,8 +388,9 @@ export default function WalletTable() {
           <MonoText value={element.address} c="var(--ink-2)" />
         </Flex>
       </Table.Td>
-      <Table.Td ta="right">
+      <Table.Td ta="right" className={classes.figure}>
         <Amount value={balanceOf(element)} fw={620} />
+        <Fiat value={balanceOf(element)} tip={false} />
       </Table.Td>
       <Table.Td style={{ paddingLeft: 26 }}>
         <SyncStatusCell
@@ -472,7 +476,14 @@ export default function WalletTable() {
             zIndex={1000}
             overlayProps={{ radius: 14, blur: 2 }}
           />
-          <Table stickyHeader highlightOnHover layout="fixed" aria-label="Accounts">
+          <Table
+            stickyHeader
+            highlightOnHover
+            layout="fixed"
+            aria-label="Accounts"
+            className={classes.table}
+            data-fiat={fiatOn || undefined}
+          >
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Account</Table.Th>
@@ -494,8 +505,9 @@ export default function WalletTable() {
                     <Text fw={620}>Total</Text>
                   </Table.Td>
                   <Table.Td className="wide-only" />
-                  <Table.Td ta="right">
+                  <Table.Td ta="right" className={classes.figure}>
                     <Amount value={totalBalance} fw={620} />
+                    <Fiat value={totalBalance} tip={false} />
                   </Table.Td>
                   <Table.Td colSpan={2} />
                 </Table.Tr>

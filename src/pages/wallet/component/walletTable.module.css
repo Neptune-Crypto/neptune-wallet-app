@@ -6,6 +6,25 @@
 .balance {
   width: 146px;
 }
+/* Room for a value under each balance, there before the price arrives, so the
+   rows do not jump. */
+.table[data-fiat] tbody td {
+  height: 66px;
+}
+.table[data-fiat] tfoot td {
+  height: 62px;
+}
+.table[data-fiat] .figure {
+  padding-block: 8px;
+}
+/* A long value runs out to the left, so the figures stay in line. */
+.figure :global(.fiat) {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 2px;
+  line-height: 16px;
+  color: var(--ink-3);
+}
 .sync {
   width: 176px;
 }

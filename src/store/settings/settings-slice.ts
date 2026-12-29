@@ -1,15 +1,19 @@
 import { get_server_url, snapshot_dir } from "@/commands/app";
 import {
+  FiatSetting,
   get_auto_lock_minutes,
   get_disk_cache,
+  get_fiat_setting,
   get_list_cache,
   get_network,
   get_rest_url,
+  npt_price,
 } from "@/commands/config";
 import { get_log_level } from "@/commands/log";
 import { get_platform, os_info } from "@/commands/os";
 import { get_send_password_required } from "@/commands/password";
 import { AUTO_LOCK_NEVER } from "@/constant";
+import { NptPrice } from "@/utils/fiat";
 import { handleServiceUrl } from "@/utils/url";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { BlockCacheFile, Info, SettingActionData, SettingsState } from "../types";
@@ -39,6 +43,9 @@ const initialState: SettingsState = {
   diskCache: null,
   sendPassword: null,
   dataDir: "",
+  fiatCurrency: null,
+  fiatChoices: [],
+  nptPrice: undefined,
 };
 
 const settingsSlice = createSlice({
@@ -53,6 +60,9 @@ const settingsSlice = createSlice({
     },
     updateSendPassword: (state, action) => {
       state.sendPassword = action.payload;
+    },
+    updateFiatCurrency: (state, action) => {
+      state.fiatCurrency = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -87,6 +97,13 @@ const settingsSlice = createSlice({
     });
     builder.addCase(queryDataDir.fulfilled, (state, action) => {
       state.dataDir = action.payload.data;
+    });
+    builder.addCase(queryFiatSetting.fulfilled, (state, action) => {
+      state.fiatCurrency = action.payload.data.currency;
+      state.fiatChoices = action.payload.data.choices;
+    });
+    builder.addCase(queryNptPrice.fulfilled, (state, action) => {
+      state.nptPrice = action.payload.data;
     });
   },
 });
@@ -215,6 +232,25 @@ export const queryDataDir = createAsyncThunk<{ data: string }>(
   }
 );
 
-export const { updateAutoLockMinutes, updateDiskCache, updateSendPassword } = settingsSlice.actions;
+export const queryFiatSetting = createAsyncThunk<{ data: FiatSetting }>(
+  "/api/settings/queryFiatSetting",
+  async () => {
+    return {
+      data: await get_fiat_setting(),
+    };
+  }
+);
+
+export const queryNptPrice = createAsyncThunk<{ data: NptPrice | null }>(
+  "/api/settings/queryNptPrice",
+  async () => {
+    return {
+      data: await npt_price(),
+    };
+  }
+);
+
+export const { updateAutoLockMinutes, updateDiskCache, updateFiatCurrency, updateSendPassword } =
+  settingsSlice.actions;
 
 export default settingsSlice.reducer;

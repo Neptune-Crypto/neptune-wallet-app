@@ -1,5 +1,6 @@
 import { isPaymentLink, readQrCode } from "@/commands/payment-link";
 import ContactAvatar from "@/components/contact-avatar";
+import FiatLine from "@/components/fiat-line";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { useAllContacts } from "@/store/contact/hooks";
@@ -224,42 +225,44 @@ export default function TransferForm(props: Props) {
           }
         />
       )}
-      <NumberInput
-        ref={amountRef}
-        w={200}
-        aria-label="Amount"
-        placeholder="Amount"
-        allowNegative={false}
-        // Four decimals, as the app shows every amount, so the review shows
-        // exactly what is sent.
-        decimalScale={4}
-        value={data.amount}
-        onChange={(value) => onChangeAmount(value.toString())}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.repeat) onSubmit();
-        }}
-        hideControls
-        thousandSeparator=","
-        error={amountError}
-        rightSectionPointerEvents="all"
-        rightSection={
-          <Flex align="center" gap={8} pr={10}>
-            <Button
-              variant="light"
-              size="compact-xs"
-              radius="xl"
-              onClick={onMax}
-              aria-label="Use the maximum available amount"
-            >
-              Max
-            </Button>
-            <Text fz={13} c="var(--ink-3)">
-              NPT
-            </Text>
-          </Flex>
-        }
-        rightSectionWidth={92}
-      />
+      <Box w={200}>
+        <NumberInput
+          ref={amountRef}
+          aria-label="Amount"
+          placeholder="Amount"
+          allowNegative={false}
+          // Four decimals, as the app shows every amount, so the review shows
+          // exactly what is sent.
+          decimalScale={4}
+          value={data.amount}
+          onChange={(value) => onChangeAmount(value.toString())}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.repeat) onSubmit();
+          }}
+          hideControls
+          thousandSeparator=","
+          error={amountError}
+          rightSectionPointerEvents="all"
+          rightSection={
+            <Flex align="center" gap={8} pr={10}>
+              <Button
+                variant="light"
+                size="compact-xs"
+                radius="xl"
+                onClick={onMax}
+                aria-label="Use the maximum available amount"
+              >
+                Max
+              </Button>
+              <Text fz={13} c="var(--ink-3)">
+                NPT
+              </Text>
+            </Flex>
+          }
+          rightSectionWidth={92}
+        />
+        {!amountError && <FiatLine amount={data.amount} />}
+      </Box>
       {showRemove && (
         <Tooltip label="Remove recipient">
           <ActionIcon

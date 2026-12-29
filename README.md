@@ -143,6 +143,9 @@ computer or home network.
   become public, and your other coins are not affected.
 - When the app starts, it asks GitHub whether there is a new version, so GitHub sees your IP
   address.
+- **Settings > Display > Fiat values** shows roughly what your NPT is worth, and is off by default.
+  While it is on, the wallet asks CoinGecko for the NPT price every 10 minutes. CoinGecko sees
+  your IP address, but never your balance, addresses or payments.
 - Block explorer links in the app open `neptunefundamentals.org` in your browser, which then
   sees what you looked up.
 

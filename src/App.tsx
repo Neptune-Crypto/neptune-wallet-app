@@ -1,6 +1,7 @@
 import { notify } from "@/utils/notify";
 import { RestoreNotice, RestoreProgress, restoreNoticeText } from "@/utils/restore";
 import { useAutoLock } from "@/utils/use-auto-lock";
+import { useNptPriceUpdates } from "@/utils/use-fiat";
 import "@mantine/charts/styles.css";
 import "@mantine/core/styles.css";
 import { listen } from "@tauri-apps/api/event";
@@ -32,6 +33,7 @@ import {
   queryCurrentPlatform,
   queryDataDir,
   queryDiskCache,
+  queryFiatSetting,
   querySendPassword,
   querySettingActionData,
 } from "./store/settings/settings-slice";
@@ -66,6 +68,7 @@ function App() {
       <InitApp />
       <PaymentWatcher />
       <AutoLockWatcher />
+      <NptPriceWatcher />
       <ViewPort />
       {/* After the page, so Tab reaches the window buttons last. */}
       <WindowTitlebarCard />
@@ -110,6 +113,7 @@ const InitApp = (): null => {
     dispatch(queryDiskCache());
     dispatch(querySendPassword());
     dispatch(queryDataDir());
+    dispatch(queryFiatSetting());
   }, [dispatch]);
 
   useEffect(() => {
@@ -213,6 +217,10 @@ const PaymentWatcher = (): null => {
 // switching pages doesn't remount the watcher and restart the countdown.
 const AutoLockWatcher = (): null => {
   useAutoLock();
+  return null;
+};
+const NptPriceWatcher = (): null => {
+  useNptPriceUpdates();
   return null;
 };
 const NotificationCard = (): null => {

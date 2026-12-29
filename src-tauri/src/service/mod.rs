@@ -1,4 +1,5 @@
 pub(crate) mod app;
+pub(crate) mod price;
 pub(crate) mod state;
 
 use std::time::Duration;

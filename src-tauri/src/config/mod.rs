@@ -21,6 +21,7 @@ use tokio::sync::Mutex;
 
 use crate::payment_link::handler::Choice;
 use crate::rpc::tls;
+use crate::service::price::CURRENCIES;
 
 mod config_migrate;
 pub(crate) mod consts;
@@ -46,6 +47,7 @@ const PASSWORD_TEST: &str = "hello world!";
 const PASSWORD_TEST_KEY: &str = "password_test";
 const AUTO_LOCK_MINUTES_KEY: &str = "auto_lock_minutes";
 const DEFAULT_AUTO_LOCK_MINUTES: u64 = 15;
+const FIAT_CURRENCY_KEY: &str = "fiat_currency";
 const PAYMENT_LINK_HANDLER_KEY: &str = "payment_link_handler";
 const SEND_PASSWORD_KEY: &str = "send_password";
 impl Config {
@@ -381,6 +383,22 @@ impl Config {
             .unwrap_or(DEFAULT_AUTO_LOCK_MINUTES))
     }
 
+    /// `None` turns fiat values off.
+    pub(crate) async fn set_fiat_currency(&self, code: Option<&str>) -> Result<()> {
+        if let Some(code) = code.filter(|code| !CURRENCIES.contains(code)) {
+            return Err(anyhow!("unknown currency: {code}"));
+        }
+        self.set_data(FIAT_CURRENCY_KEY, &code).await
+    }
+
+    /// The currency amounts are also shown in, `None` while fiat values are off.
+    pub(crate) async fn get_fiat_currency(&self) -> Result<Option<String>> {
+        let code = self.get_data::<Option<String>>(FIAT_CURRENCY_KEY).await?;
+        Ok(code
+            .flatten()
+            .filter(|code| CURRENCIES.contains(&code.as_str())))
+    }
+
     /// On unless turned off in Settings, and never for a wallet whose password
     /// is empty.
     pub(crate) async fn send_password_required(&self) -> Result<bool> {
@@ -486,6 +504,29 @@ mod tests {
 
         config.set_auto_lock_minutes(5).await.unwrap();
         assert_eq!(5, config.get_auto_lock_minutes().await.unwrap());
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn fiat_currency_roundtrip() {
+        let dir = unit_test_dir();
+        let config = Config::new(&dir).await.unwrap();
+        assert_eq!(None, config.get_fiat_currency().await.unwrap());
+
+        config.set_fiat_currency(Some("EUR")).await.unwrap();
+        assert!(config.set_fiat_currency(Some("eur")).await.is_err());
+        let reopened = Config::new(&dir).await.unwrap();
+        assert_eq!(
+            Some("EUR"),
+            reopened.get_fiat_currency().await.unwrap().as_deref()
+        );
+
+        config.set_fiat_currency(None).await.unwrap();
+        assert_eq!(None, config.get_fiat_currency().await.unwrap());
+
+        // Stored by a version that offered another currency.
+        config.set_data(FIAT_CURRENCY_KEY, &"XYZ").await.unwrap();
+        assert_eq!(None, config.get_fiat_currency().await.unwrap());
     }
 
     #[tokio::test]

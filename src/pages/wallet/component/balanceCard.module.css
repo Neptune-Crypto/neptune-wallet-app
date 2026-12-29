@@ -65,6 +65,15 @@
   opacity: 0.85;
 }
 
+.total :global(.fiat) {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: inherit;
+  opacity: 0.8;
+  transition: opacity 150ms ease;
+}
+
 .side {
   display: flex;
   flex-direction: column;
@@ -112,6 +121,10 @@
   color: var(--ink);
   transition: opacity 150ms ease;
 }
+/* Keeps the smaller unit from making the line taller. */
+.value :global(.amount-unit) {
+  line-height: 1;
+}
 .part[data-lead] .name {
   font-weight: 560;
   color: var(--ink);
@@ -153,6 +166,7 @@
 }
 
 .cards[data-loading] .figure,
+.cards[data-loading] :global(.fiat),
 .cards[data-loading] .value {
   opacity: 0.5;
 }

@@ -1,4 +1,5 @@
 import { BlockCacheFile } from "@/store/types";
+import { NptPrice } from "@/utils/fiat";
 import { invoke } from "@tauri-apps/api/core";
 export async function get_network(): Promise<string> {
   return await invoke("get_network", {});
@@ -36,6 +37,26 @@ export async function get_auto_lock_minutes(): Promise<number> {
 
 export async function set_auto_lock_minutes(minutes: number) {
   await invoke("set_auto_lock_minutes", { minutes });
+}
+
+export interface FiatSetting {
+  /** The currency amounts are also shown in, null while fiat values are off. */
+  currency: string | null;
+  choices: string[];
+}
+
+export async function get_fiat_setting(): Promise<FiatSetting> {
+  return await invoke("get_fiat_setting", {});
+}
+
+/** Null turns fiat values off. */
+export async function set_fiat_currency(currency: string | null) {
+  await invoke("set_fiat_currency", { currency });
+}
+
+/** Null while fiat values are off, or before a price could be read. */
+export async function npt_price(): Promise<NptPrice | null> {
+  return await invoke("npt_price", {});
 }
 
 export async function get_list_cache(): Promise<BlockCacheFile[]> {
