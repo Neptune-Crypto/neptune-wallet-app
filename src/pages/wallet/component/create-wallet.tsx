@@ -14,17 +14,20 @@ import { useEffect, useState } from "react";
 import onboarding from "../../home/onboarding.module.css";
 
 export default function CreateWallet({
+  name,
+  onNameChange,
   onCreated,
   onCancel,
   mnemonic,
   refreshMnemonic,
 }: {
+  name: string;
+  onNameChange: (name: string) => void;
   onCreated: () => void;
   onCancel: () => void;
   mnemonic: string;
   refreshMnemonic: () => void;
 }) {
-  const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const { serverUrl } = useSettingActionData();
   const [revealedOnce, setRevealedOnce] = useState(false);
@@ -62,7 +65,7 @@ export default function CreateWallet({
         data-autofocus
         label="Account name"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => onNameChange(event.target.value)}
         placeholder="Savings, for example"
       />
       <Input.Wrapper

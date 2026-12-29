@@ -11,13 +11,16 @@ import { Button, Flex, TextInput } from "@mantine/core";
 import { useState } from "react";
 
 export default function ImportWallet({
+  name,
+  onNameChange,
   onCreated,
   onCancel,
 }: {
+  name: string;
+  onNameChange: (name: string) => void;
   onCreated: () => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState("");
   const [seed, setSeed] = useState(EMPTY_SEED_PHRASE_INPUT);
   const [loading, setLoading] = useState(false);
   const latestBlock = useLatestBlock();
@@ -52,7 +55,7 @@ export default function ImportWallet({
         data-autofocus
         placeholder="Savings, for example"
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => onNameChange(event.target.value)}
       />
       <SeedPhraseFields value={seed} onChange={setSeed} />
       <DialogFooter>

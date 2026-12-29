@@ -19,6 +19,8 @@ export default function AddWalletModal({
   onClose: () => void;
 }) {
   const [section, setSection] = useState("create");
+  // Shared by both tabs, so switching between them keeps it.
+  const [name, setName] = useState("");
   const dispatch = useAppDispatch();
   const { serverUrl } = useSettingActionData();
   const [mnemonic, setMnemonic] = useState("");
@@ -39,7 +41,14 @@ export default function AddWalletModal({
     }
   }, [section, opened]);
   return (
-    <Modal opened={opened} size={"lg"} {...steadyDialog(640)} onClose={onClose} title="Add account">
+    <Modal
+      opened={opened}
+      size={"lg"}
+      {...steadyDialog(640)}
+      onClose={onClose}
+      onExitTransitionEnd={() => setName("")}
+      title="Add account"
+    >
       <SegmentedControl
         value={section}
         onChange={(value: any) => setSection(value)}
@@ -51,6 +60,8 @@ export default function AddWalletModal({
       />
       {section === "create" && (
         <CreateWallet
+          name={name}
+          onNameChange={setName}
           mnemonic={mnemonic}
           onCancel={onClose}
           onCreated={() => {
@@ -67,7 +78,12 @@ export default function AddWalletModal({
         />
       )}
       {section === "import" && (
-        <ImportWallet onCancel={onClose} onCreated={async () => onCreated()} />
+        <ImportWallet
+          name={name}
+          onNameChange={setName}
+          onCancel={onClose}
+          onCreated={async () => onCreated()}
+        />
       )}
     </Modal>
   );
