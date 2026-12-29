@@ -11,6 +11,19 @@ export function toAmount(value: BigNumber.Value | null | undefined): BigNumber {
   return amount.isFinite() ? amount : new BigNumber(0);
 }
 
+/**
+ * An amount with a decimal comma, such as "0,5" or "1.190,50 NPT", as a plain
+ * number with a dot. Any other text is unchanged, "123,456" too, as the app
+ * groups thousands that way.
+ */
+export function commaToDot(text: string): string {
+  const number = text.trim().replace(/\s*NPT$/i, "");
+  const grouped = /^[1-9]\d{0,2},\d{3}$/.test(number);
+  const hasDecimalComma = /^(\d{1,3}([.\s]\d{3})+|\d*),\d+$/.test(number);
+  if (grouped || !hasDecimalComma) return text;
+  return number.replace(/[.\s]/g, "").replace(",", ".");
+}
+
 export interface AmountParts {
   sign: string;
   /** The whole part, with grouped thousands. */

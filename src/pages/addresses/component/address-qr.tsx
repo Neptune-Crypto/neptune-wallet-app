@@ -4,6 +4,7 @@ import {
   qrSegmentsFit,
   utf8Length,
 } from "@/commands/payment-link";
+import AmountInput from "@/components/amount-input";
 import FiatLine from "@/components/fiat-line";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
@@ -11,17 +12,7 @@ import { qrFileName } from "@/utils/address-name";
 import { AddressRecord, NeptuneKeyType } from "@/utils/api/types";
 import { notify } from "@/utils/notify";
 import { addressTypeTag } from "@/utils/use-address-types";
-import {
-  Box,
-  Button,
-  Flex,
-  Modal,
-  NumberInput,
-  Text,
-  TextInput,
-  Tooltip,
-  UnstyledButton,
-} from "@mantine/core";
+import { Box, Button, Flex, Modal, Text, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
 import {
   IconArrowsMinimize,
   IconCheck,
@@ -328,16 +319,11 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
             <MonoText value={address} chars={12} copy={false} c="var(--ink-2)" />
           </Box>
           <Box>
-            <NumberInput
+            <AmountInput
               label="Amount"
               placeholder="Any amount"
-              allowNegative={false}
-              // As the app shows every amount.
-              decimalScale={4}
-              thousandSeparator=","
-              hideControls
               value={amount}
-              onChange={(value) => setAmount(value.toString())}
+              onChange={setAmount}
               error={amountError}
               rightSection={
                 <Text fz={13} c="var(--ink-3)" pr={10}>

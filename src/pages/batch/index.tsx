@@ -1,6 +1,7 @@
 import { amountRefusal, LinkReading, readPaymentLink } from "@/commands/payment-link";
 import { AddressValidation, validateAddress } from "@/commands/wallet";
 import Amount from "@/components/amount";
+import AmountInput from "@/components/amount-input";
 import BottomBar from "@/components/bottom-bar";
 import Fiat from "@/components/fiat";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader.tsx";
@@ -40,7 +41,6 @@ import {
   Button,
   Flex,
   List,
-  NumberInput,
   ScrollArea,
   SegmentedControl,
   Stack,
@@ -942,16 +942,13 @@ export default function BatchTranferPage() {
                     }}
                   />
                   {feeChoice === CUSTOM_FEE && (
-                    <NumberInput
+                    <AmountInput
                       mt={10}
                       w={200}
                       aria-label="Custom network fee"
                       value={fee}
-                      onChange={(value) => setFee(value.toString())}
-                      allowNegative={false}
-                      decimalScale={4}
+                      onChange={setFee}
                       placeholder="0.3, for example"
-                      hideControls
                       error={feeInvalid ? "Enter a fee." : undefined}
                       rightSection={
                         <Text fz={13} c="var(--ink-3)">

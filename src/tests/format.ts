@@ -1,5 +1,6 @@
 import {
   amountParts,
+  commaToDot,
   formatAgo,
   formatAmount,
   formatClock,
@@ -19,6 +20,38 @@ test("Disk space is shown in MB or GB", () => {
   assert.strictEqual(formatSize(30_000), "1 MB");
   assert.strictEqual(formatSize(84_400_000), "84 MB");
   assert.strictEqual(formatSize(2_349_000_000), "2.3 GB");
+});
+
+test("Only a comma that can't group thousands is a decimal comma", () => {
+  for (const [text, expected] of [
+    ["0,5", "0.5"],
+    [",5", ".5"],
+    ["12,34", "12.34"],
+    ["0,123", "0.123"],
+    ["1234,567", "1234.567"],
+    ["1.190,50", "1190.50"],
+    ["1.190,500", "1190.500"],
+    ["1 190,50", "1190.50"],
+    ["1\u00a0234\u00a0567,8", "1234567.8"],
+    [" 0,5 NPT\n", "0.5"],
+  ]) {
+    assert.strictEqual(commaToDot(text), expected);
+  }
+  for (const text of [
+    "123,456",
+    "1,190.0000",
+    "1,234,567",
+    "1,234,567.89",
+    "1190.5",
+    "1190",
+    "1.5,3",
+    "5,",
+    ",",
+    "",
+    "nolgam1,5",
+  ]) {
+    assert.strictEqual(commaToDot(text), text);
+  }
 });
 
 test("Amounts keep four decimals and group thousands", () => {

@@ -1,4 +1,5 @@
 import { isPaymentLink, readQrCode } from "@/commands/payment-link";
+import AmountInput from "@/components/amount-input";
 import ContactAvatar from "@/components/contact-avatar";
 import FiatLine from "@/components/fiat-line";
 import MonoText from "@/components/mono-text";
@@ -13,7 +14,6 @@ import {
   Box,
   Button,
   Flex,
-  NumberInput,
   Text,
   TextInput,
   Tooltip,
@@ -226,21 +226,15 @@ export default function TransferForm(props: Props) {
         />
       )}
       <Box w={200}>
-        <NumberInput
+        <AmountInput
           ref={amountRef}
           aria-label="Amount"
           placeholder="Amount"
-          allowNegative={false}
-          // Four decimals, as the app shows every amount, so the review shows
-          // exactly what is sent.
-          decimalScale={4}
           value={data.amount}
-          onChange={(value) => onChangeAmount(value.toString())}
+          onChange={onChangeAmount}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.repeat) onSubmit();
           }}
-          hideControls
-          thousandSeparator=","
           error={amountError}
           rightSectionPointerEvents="all"
           rightSection={
