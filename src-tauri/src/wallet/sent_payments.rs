@@ -176,8 +176,8 @@ impl WalletState {
         // The node can have it again since the last look.
         match tokio::time::timeout(MEMPOOL_WAIT, self.look_in_mempool(node, now)).await {
             Ok(Ok(_)) => {}
-            Ok(Err(e)) => warn!("could not look in the node's mempool: {e:#}"),
-            Err(_) => warn!("the node took too long to show its mempool"),
+            Ok(Err(e)) => warn!("Could not look in the node's mempool: {e:#}"),
+            Err(_) => warn!("The node took too long to show its mempool"),
         }
 
         let payment: Option<(bool, bool, Option<String>)> = sqlx::query_as(

@@ -58,7 +58,6 @@ use serde::Serialize;
 use sqlx::Row;
 use sqlx::SqliteConnection;
 use tracing::debug;
-use tracing::error;
 use tracing::warn;
 
 use crate::wallet::fast_restore::HeldCoin;
@@ -327,7 +326,7 @@ impl WatchOnlyKey {
         for (aocl_index, addition_record) in (num_aocl_leafs_prior..).zip(addition_records.iter()) {
             if let Some((utxo, sender_randomness)) = found.get(addition_record) {
                 if !utxo.all_type_script_states_are_valid() {
-                    warn!("Received watch-only UTXO with unresolvable type script");
+                    warn!("Skipped a coin of a watch-only address: its type script is unknown or invalid");
                     continue;
                 }
 
@@ -443,7 +442,7 @@ impl super::WalletState {
         let tracks_balance = preimage_stored.is_some();
         let zero = NativeCurrencyAmount::from_nau(0).display_lossless();
         debug!(
-            "Added watch-only address {id} ({}), tracks_balance={tracks_balance}",
+            "Added watch-only address {id}, type: {}, tracks the balance: {tracks_balance}",
             key.key_type_str()
         );
 
@@ -603,7 +602,7 @@ impl super::WalletState {
                 // as `locked` would promise an unlock that may never come, so
                 // it lands in `balance` only. These UTXOs should never have
                 // been recorded.
-                error!("Watch-only UTXO {watch_only_id} is unspendable but has no release date");
+                warn!("A coin of watch-only address {watch_only_id} cannot be spent and has no release date");
                 continue;
             };
 

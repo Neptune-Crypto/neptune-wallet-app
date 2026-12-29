@@ -73,7 +73,7 @@ static RPC_CLOSER: Lazy<Mutex<Option<RpcHandler>>> = Lazy::new(|| Mutex::new(Non
 static GET_FAILURES: Lazy<DashMap<String, LastFailure>> = Lazy::new(DashMap::new);
 
 pub(crate) async fn stop_rpc_server() -> Result<()> {
-    info!("stopping rpc server");
+    debug!("Stopping the local API");
     let mut closer = RPC_CLOSER.lock().await;
     if let Some(handler) = closer.take() {
         handler.stop().await?;
@@ -94,8 +94,8 @@ impl RpcHandler {
             .map_err(|_| anyhow!("the receiver dropped"))?;
         let abort = self.handler.abort_handle();
         let timeout = tokio::time::timeout(std::time::Duration::from_secs(10), self.handler).await;
-        if let Err(err) = timeout {
-            error!("rpc server handler timeout: {:?}", err);
+        if timeout.is_err() {
+            warn!("The local API did not stop within 10 seconds, ending it");
             abort.abort();
         }
         Ok(())
@@ -242,8 +242,6 @@ pub(crate) trait WalletRpc {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
         let addresses = wallet.known_addresses(key_type).await?;
 
-        debug!("Returning {} addresses of type {key_type}", addresses.len());
-
         Ok(addresses)
     }
 
@@ -301,8 +299,8 @@ pub(crate) trait WalletRpc {
     }
 
     async fn send_to_address(params: SendToAddressParams) -> Result<SendResponse, RestError> {
-        trace!(
-            "Sending to address: Accept lustrations: {}",
+        debug!(
+            "Sending a payment, lustration accepted: {}",
             params.accept_lustrations
         );
 
@@ -358,7 +356,11 @@ pub(crate) trait WalletRpc {
 
     /// Stops the send under way, unless its transaction is already on its way.
     fn stop_send() -> StopOutcome {
-        crate::wallet::send_stop::SENDS.stop()
+        let outcome = crate::wallet::send_stop::SENDS.stop();
+        if matches!(outcome, StopOutcome::Stopped) {
+            info!("The user stopped the send");
+        }
+        outcome
     }
 
     async fn coins_needed(params: CoinsNeededParams) -> Result<CoinsNeeded, RestError> {
@@ -469,6 +471,7 @@ pub(crate) async fn start_rpc_server() -> Result<(), anyhow::Error> {
         closer: tx,
         handler,
     });
+    debug!("Started the local API at {address}");
 
     Ok(())
 }

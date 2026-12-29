@@ -107,7 +107,7 @@ impl super::WalletState {
             let mut tx = self.pool.begin().await?;
             self.get_unspent_utxos(&mut tx).await?
         };
-        trace!("Num unspent utxos (not mined): {}", utxos.len());
+        trace!("Unspent coins: {}", utxos.len());
 
         let pending_ids = self.updater.get_pending_spent_utxos().await?;
         let now = Timestamp::now();
@@ -121,10 +121,7 @@ impl super::WalletState {
                     .is_none_or(|release| release <= now)
             })
             .collect();
-        trace!(
-            "Num spendable utxos (not mined, not in mempool, not locked): {}",
-            utxos.len()
-        );
+        trace!("Coins that are free to spend: {}", utxos.len());
 
         Ok(utxos)
     }
@@ -173,7 +170,7 @@ impl super::WalletState {
             .into_iter()
             .filter(|utxo| !must_include_inputs.contains(&utxo.id))
             .collect();
-        trace!("Choosing inputs from {} UTXOs", unspent.len());
+        trace!("Coins to choose from: {}", unspent.len());
 
         let total_amount = outputs
             .iter()
@@ -181,14 +178,14 @@ impl super::WalletState {
             .sum::<i128>()
             + fee.to_nau();
         trace!(
-            "Total amount required: {}",
+            "Amount needed, with the fee: {} NPT",
             NativeCurrencyAmount::from_nau(total_amount)
         );
 
         let inputs = self
             .get_unspent_inputs_with_ids(&must_include_inputs)
             .await?;
-        trace!("Number of preselected inputs: {}", inputs.len());
+        trace!("Coins chosen beforehand: {}", inputs.len());
 
         let mut inputs = inputs
             .into_iter()
@@ -240,12 +237,8 @@ impl super::WalletState {
             )));
         }
 
-        trace!("Selected a total of {} inputs", inputs.len());
+        trace!("Coins chosen in total: {}", inputs.len());
         let (inputs, tip) = self.unlock_utxos(inputs).await?;
-        trace!("Managed to unlock {} inputs", inputs.len());
-
-        trace!("Inputs length is: {}", inputs.len());
-        trace!("db_idxs.len() = {}", db_idxs.len());
         ensure!(
             inputs.len() == db_idxs.len(),
             "Inputs and db_idxs must have the same length"
@@ -273,14 +266,9 @@ impl super::WalletState {
         }
 
         let (msmps_recovery_data, tip_header) = loop {
-            trace!("Requesting {} ms membership proofs", index_sets.len());
             let msmps_recovery_data = rpc_client::node_rpc_client()
                 .restore_msmps(index_sets.clone())
                 .await?;
-            trace!(
-                "Received {} ms membership proofs",
-                msmps_recovery_data.membership_proofs.len()
-            );
 
             let tip_header = rpc_client::node_rpc_client().get_tip_header().await?;
 

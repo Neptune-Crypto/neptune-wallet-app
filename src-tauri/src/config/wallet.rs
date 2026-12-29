@@ -157,6 +157,19 @@ impl Config {
         Ok(wallets)
     }
 
+    /// How the log names an account: by its number, which stays the same, and its
+    /// name, if that can be read.
+    pub(crate) async fn account_in_log(&self, id: i64) -> String {
+        let name = sqlx::query_scalar::<_, String>("select name from wallets where id = ?")
+            .bind(id)
+            .fetch_optional(&self.db)
+            .await;
+        match name {
+            Ok(Some(name)) => format!("{id} \"{name}\""),
+            _ => id.to_string(),
+        }
+    }
+
     pub(crate) async fn update_wallet_balance(&self, id: i64, balance: String) -> Result<()> {
         let mut conn = self.db.acquire().await?;
         sqlx::query("update wallets set balance = ? where id = ?")
@@ -252,4 +265,30 @@ pub(crate) fn mnemonic_to_address(mnemonic: &[String], network: Network) -> Resu
     let spending_key = SpendingKey::from(generation_spending_key);
 
     spending_key.to_address().to_bech32m(network)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::unit_test_dir;
+
+    #[tokio::test]
+    async fn the_log_names_an_account() {
+        let config = Config::new(&unit_test_dir()).await.unwrap();
+        let mnemonic = SecretKeyMaterial::from(WalletEntropy::devnet_wallet()).to_phrase();
+        let id = config
+            .add_wallet("Savings", mnemonic, ScanConfig::default())
+            .await
+            .unwrap();
+        assert_eq!(format!("{id} \"Savings\""), config.account_in_log(id).await);
+
+        config.update_wallet_name(id, "Holidays").await.unwrap();
+        assert_eq!(
+            format!("{id} \"Holidays\""),
+            config.account_in_log(id).await
+        );
+
+        config.remove_wallet(id).await.unwrap();
+        assert_eq!(id.to_string(), config.account_in_log(id).await);
+    }
 }

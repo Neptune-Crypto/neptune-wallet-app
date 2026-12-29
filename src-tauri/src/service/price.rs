@@ -87,7 +87,7 @@ impl Latest {
             Ok(price) => {
                 let again = if self.price.is_some() { " again" } else { "" };
                 self.price = Some(price);
-                let line = format!("Got the NPT price from CoinGecko{again}.");
+                let line = format!("Got the NPT price from CoinGecko{again}");
                 (Outcome::Price, Level::INFO, line)
             }
             Err(error) => {
@@ -304,11 +304,11 @@ mod tests {
         for (source, level, words) in [
             (&unreachable, Level::WARN, "every minute: "),
             (&unreachable, Level::DEBUG, "every minute: "),
-            (&source, Level::INFO, "Got the NPT price from CoinGecko."),
+            (&source, Level::INFO, "Got the NPT price from CoinGecko"),
             (
                 &source,
                 Level::DEBUG,
-                "Got the NPT price from CoinGecko again.",
+                "Got the NPT price from CoinGecko again",
             ),
             (
                 &source,
@@ -324,12 +324,13 @@ mod tests {
             (
                 &source,
                 Level::INFO,
-                "Got the NPT price from CoinGecko again.",
+                "Got the NPT price from CoinGecko again",
             ),
         ] {
             let (logged_at, line) = latest.update(source.request().await);
             assert_eq!(logged_at, level, "{line}");
             assert!(line.contains(words), "{line}");
+            assert_eq!(line.ends_with("again"), words.ends_with("again"), "{line}");
             assert!(!line.contains("http://"), "{line}");
         }
     }

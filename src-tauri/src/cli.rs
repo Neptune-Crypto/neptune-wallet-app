@@ -89,7 +89,7 @@ pub(crate) async fn run() {
 
 async fn run_server(args: RunArgs) -> Result<()> {
     let data_dir = DataDirectory::get(args.global.data_dir, Network::Main)?.root_dir_path();
-    info!("data_dir: {}", data_dir.to_string_lossy());
+    info!("Data folder: {}", data_dir.to_string_lossy());
     let config = crate::config::Config::new(&data_dir).await.unwrap();
     let config = Arc::new(config);
 

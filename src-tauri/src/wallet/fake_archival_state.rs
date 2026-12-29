@@ -88,21 +88,19 @@ impl FakeArchivalState {
         let num_blocks = last_block + 1 - first_block;
 
         if self.is_cached(first_block, last_block).await? {
-            debug!("Blocks {first_block}-{last_block} already in cache, skipping request");
+            debug!("Blocks {first_block} to {last_block} are in the cache already");
             return self.request_ahead(last_block + 1, batch_size).await;
         }
 
         if let Some(blocks) = self.read_block_from_snapshot(first_block, num_blocks).await {
             // add to temp cache as it is already in snapshot
             self.block_cache.add_blocks_temp(blocks.into_iter()).await?;
-            trace!("Read blocks from snapshot");
             return Ok(());
         }
 
         let blocks = match self.take_ahead(first_block).await? {
             Some(blocks) => blocks,
             None => {
-                trace!("Requesting blocks from server");
                 let request = rpc_client::node_rpc_client()
                     .request_block_by_height_range(first_block, num_blocks);
                 self.unless_stopped(request).await??
@@ -150,7 +148,9 @@ impl FakeArchivalState {
             cancel
                 .run_until_cancelled(request)
                 .await?
-                .inspect_err(|e| debug!("blocks ahead from {first_block}: {e:#}"))
+                .inspect_err(|e| {
+                    debug!("Could not download the blocks ahead, from block {first_block}: {e:#}")
+                })
                 .ok()
         });
         *ahead = Some(BatchAhead {
@@ -200,7 +200,6 @@ impl FakeArchivalState {
             return Ok(Some(block.clone()));
         }
 
-        debug!("get_block_by_height: requesting block {height} from rest server");
         let request = rpc_client::node_rpc_client().request_block(height);
         let result = self.unless_stopped(request).await??;
         if self.block_cache.is_persist() {
@@ -335,7 +334,6 @@ impl SnapshotMetadata {
         let dict_pos = 17u64 + ((self.range.end - self.range.start) * BlockPosition::SIZE as u64);
         file.seek(SeekFrom::Start(dict_pos)).await?;
         let dict_size = file.read_u64_le().await?;
-        info!("dict_size: {}", dict_size);
         let mut dict = vec![0u8; dict_size as usize];
         file.read_exact(&mut dict).await?;
         Ok(dict)
@@ -406,7 +404,7 @@ pub(crate) async fn generate_snapshot(
     let mut block_sizes = Vec::with_capacity(size);
     for height in range {
         if (height - 1) % 100 == 0 {
-            info!("Getting snapshot block {}", height);
+            info!("Getting blocks for the snapshot, from block {height}");
             state.prepare(height, 100).await?;
         }
         let block = state
@@ -420,13 +418,13 @@ pub(crate) async fn generate_snapshot(
     }
     file.sync_all().await?;
 
-    info!("training zstd dictionary...");
+    info!("Training the zstd dictionary of the snapshot");
     let dict = zstd::dict::from_continuous(&blocks, &block_sizes, 32 * 1024)?;
     file.write_u64_le(dict.len() as u64).await?;
     file.write_all(&dict).await?;
     file.sync_all().await?;
 
-    info!("writing blocks...");
+    info!("Writing the blocks of the snapshot");
     let mut cursor = 0;
     let mut block_positions = Vec::with_capacity(size);
     for block_size in block_sizes {
@@ -449,7 +447,7 @@ pub(crate) async fn generate_snapshot(
 
     file.sync_all().await?;
 
-    info!("snapshot written to {:?}", path);
+    info!("Wrote the snapshot to {}", path.display());
 
     Ok(())
 }
@@ -465,7 +463,7 @@ impl SnapshotReader {
         let mut snapshots = LinkedList::new();
         let mut read_dir = tokio::fs::read_dir(dir)
             .await
-            .context("list snapshot dir")?;
+            .context("could not list the folder")?;
         while let Some(entry) = read_dir.next_entry().await? {
             let path = entry.path();
             if let Some(ext) = path.extension() {
@@ -481,6 +479,8 @@ impl SnapshotReader {
             }
         }
 
+        debug!("Snapshot files found: {}", snapshots.len());
+
         Ok(Self { snapshots })
     }
 
@@ -488,8 +488,9 @@ impl SnapshotReader {
         for metadata in &self.snapshots {
             if metadata.network == SnapshotNetwork(network) && metadata.contains_block(range) {
                 debug!(
-                    "Reading blocks {:?} from snapshot {}",
-                    range,
+                    "Reading blocks {} to {} from snapshot {}",
+                    range.start,
+                    range.end - 1,
                     metadata.path.file_name().unwrap().to_string_lossy()
                 );
                 match Self::read_block_from_snapshot(metadata, range).await {
@@ -647,7 +648,7 @@ mod tests {
 
         let instant = Instant::now();
         state.prepare(5, 10).await.unwrap();
-        info!("prepare time: {:?}", instant.elapsed());
+        info!("Prepare time: {:?}", instant.elapsed());
 
         let block = state.get_block_by_height(14).await.unwrap().unwrap();
 
@@ -658,7 +659,7 @@ mod tests {
 
         let instant = Instant::now();
         state.prepare(200, 10).await.unwrap();
-        info!("prepare time: {:?}", instant.elapsed());
+        info!("Prepare time: {:?}", instant.elapsed());
 
         assert!(state.prepare(200, 11).await.is_err());
 

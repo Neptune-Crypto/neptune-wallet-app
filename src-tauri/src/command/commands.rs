@@ -50,6 +50,7 @@ pub(crate) async fn set_remote_rest(rest: String) -> Result<()> {
     let config = crate::service::get_state::<Arc<Config>>();
     config.set_remote_rest(&rest).await.into_tauri_result()?;
 
+    info!("Changed to {}", rpc_client::node_name(&rest));
     rpc_client::node_rpc_client().set_rest_server(rest);
     if let Some(sync_state) = crate::service::try_get_state::<Arc<SyncState>>() {
         sync_state.node_changed();
@@ -257,7 +258,10 @@ pub(crate) async fn set_send_password_required(required: bool, password: String)
     config
         .set_send_password_required(required, &password)
         .await
-        .into_tauri_result()
+        .into_tauri_result()?;
+    let change = if required { "on" } else { "off" };
+    info!("Turned the password to send {change}");
+    Ok(())
 }
 
 /// Lets a dialog check the password before it closes, since a send answers
@@ -311,6 +315,11 @@ pub(crate) async fn add_wallet(
         .add_wallet(&name, phrase, wallet_config)
         .await
         .into_tauri_result()?;
+    info!(
+        "{} account {}",
+        if is_new { "Created" } else { "Imported" },
+        config.account_in_log(id).await
+    );
 
     Ok(id)
 }
@@ -319,10 +328,12 @@ pub(crate) async fn add_wallet(
 #[cfg_attr(not(feature = "gui"), allow(unused))]
 pub(crate) async fn remove_wallet(id: i64) -> Result<()> {
     let config = crate::service::get_state::<Arc<Config>>();
+    let account = config.account_in_log(id).await;
     config.remove_wallet(id).await.into_tauri_result()?;
     wallet_file::delete_wallet(config.as_ref(), id)
         .await
         .into_tauri_result()?;
+    info!("Deleted account {account}");
     Ok(())
 }
 
@@ -334,10 +345,12 @@ pub(crate) async fn rename_wallet(id: i64, name: String) -> Result<()> {
         return Err("Account name cannot be empty.".to_string());
     }
     let config = crate::service::get_state::<Arc<Config>>();
+    let account = config.account_in_log(id).await;
     config
         .update_wallet_name(id, name)
         .await
         .into_tauri_result()?;
+    info!("Renamed account {account} to \"{name}\"");
     Ok(())
 }
 
@@ -355,8 +368,12 @@ pub(crate) async fn export_wallet(password: String, id: i64) -> Result<Vec<Strin
     let mnemonic: Vec<String> = config
         .get_wallet_mnemonic(id)
         .await
-        .context("failed to get wallet mnemonic")
+        .context("could not read the seed phrase")
         .into_tauri_result()?;
+    info!(
+        "Showed the seed phrase of account {}",
+        config.account_in_log(id).await
+    );
     Ok(mnemonic)
 }
 
@@ -413,6 +430,7 @@ pub(crate) async fn input_password(password: String) -> Result<()> {
         return Err(e).context("wrong password").into_tauri_result();
     }
     config.unlock();
+    info!("Unlocked the wallet");
 
     // Unlocking after a manual lock: the sync state was left running, so only
     // the RPC server needs bringing back. At first startup there is no sync
@@ -433,8 +451,9 @@ pub(crate) async fn set_password(old_password: String, password: String) -> Resu
     config
         .set_password(&old_password, password.as_str())
         .await
-        .context("failed to set password")
+        .context("could not set the password")
         .into_tauri_result()?;
+    info!("Set a new password");
     Ok(())
 }
 
@@ -470,9 +489,10 @@ pub(crate) async fn try_password() -> Result<bool> {
 pub(crate) async fn lock_wallet() -> Result<()> {
     let config = crate::service::get_state::<Arc<Config>>();
     config.lock().await;
+    info!("Locked the wallet");
     crate::rpc::stop_rpc_server()
         .await
-        .context("failed to stop RPC server")
+        .context("could not stop the local API")
         .into_tauri_result()?;
     Ok(())
 }

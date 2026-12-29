@@ -233,10 +233,7 @@ impl super::WalletState {
                 }
             };
 
-            if let Err(stopped) = stop.begin_broadcast() {
-                info!("Send stopped by the user before its broadcast.");
-                return Err(stopped.into());
-            }
+            stop.begin_broadcast()?;
 
             let _ = crate::service::app::emit_event_to(
                 "main",
@@ -278,15 +275,11 @@ impl super::WalletState {
                 .await
             {
                 Ok(_txid) => break proven,
-                Err(BroadcastError::NotConfirmable) => {
-                    info!("Node rejected the transaction as not confirmable.");
-                    stop.broadcast_refused();
-                }
+                Err(BroadcastError::NotConfirmable) => stop.broadcast_refused(),
                 Err(e) => return Err(e.into()),
             }
 
             if attempt == MAX_SEND_ATTEMPTS {
-                warn!("The node refused the transaction in all {MAX_SEND_ATTEMPTS} attempts.");
                 // A refused transaction is in no mempool, so recording it as
                 // pending would strand its inputs.
                 return Err(SendError::NotConfirmable(NotConfirmableError(format!(
@@ -297,9 +290,9 @@ impl super::WalletState {
             }
 
             attempt += 1;
-            info!(
-                "Rebuilding the transaction against the node's new tip \
-                 (attempt {attempt} of {MAX_SEND_ATTEMPTS})."
+            warn!(
+                "Too many blocks arrived during the proof, so the node refused the transaction. \
+                 Proving it again, attempt {attempt} of {MAX_SEND_ATTEMPTS}"
             );
             pinned_inputs = proven.db_ids;
         };
@@ -687,7 +680,7 @@ impl super::WalletState {
         let primitive_witness = transaction_details.primitive_witness();
 
         info!(
-            "Start: generate proof for {}-in {}-out transaction",
+            "Proving a transaction, inputs: {}, outputs: {}",
             primitive_witness.input_utxos.utxos.len(),
             primitive_witness.output_utxos.utxos.len()
         );

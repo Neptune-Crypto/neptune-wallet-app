@@ -14,6 +14,8 @@
 use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
+use std::fmt::Display;
+use std::fmt::Formatter;
 use std::range::Range;
 
 use anyhow::ensure;
@@ -213,6 +215,16 @@ pub(crate) enum Fallback {
     /// that has just switched its index on answers before the index is
     /// filled, and so would leave coins out without a sign.
     Behind,
+}
+
+impl Display for Fallback {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::NoIndex => "the node keeps no coin index",
+            Self::Capped => "an address has too many payments for the node's coin index",
+            Self::Behind => "the node's coin index is not up to date",
+        })
+    }
 }
 
 /// How a restore ended. Either way the normal scan goes on from the block

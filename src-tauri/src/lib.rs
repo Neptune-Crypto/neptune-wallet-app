@@ -120,7 +120,7 @@ pub(crate) fn add_commands_middleware<R: tauri::Runtime>(
 
         // `get_logs` is too noisy here. Just ignore it.
         if cmd_name != "get_logs" {
-            tracing::debug!("Executing command: '{cmd_name}'");
+            tracing::debug!("Executing command: {cmd_name}");
         }
 
         add_commands(invoke)

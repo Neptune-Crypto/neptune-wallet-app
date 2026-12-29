@@ -392,7 +392,7 @@ impl WalletState {
     /// Update both the ephemeral and the persisted key index
     pub(crate) async fn set_key_index(&self, key_type: KeyType, value: u64) -> Result<()> {
         let db_id = Self::db_id(key_type);
-        trace!("setting {db_id} key index to: {value}");
+        trace!("Storing the key index of {db_id}: {value}");
         let value_db = value.to_string();
         let query = format!("INSERT INTO wallet_state_keys (id, value) VALUES ('{db_id}', ?) ON CONFLICT(id) DO UPDATE SET value = ?");
         sqlx::query(&query)
@@ -439,7 +439,7 @@ impl WalletState {
     ) -> Result<()> {
         let tip = Tip { height, digest };
 
-        trace!("Setting tip to: ({height}, {digest:x})");
+        trace!("Storing the last scanned block: {height}, hash: {digest:x}");
 
         let value_db = serde_json::to_string(&tip)?;
         sqlx::query("INSERT INTO wallet_state_keys (id, value) VALUES ('tip', ?) ON CONFLICT(id) DO UPDATE SET value = ?")
@@ -482,7 +482,11 @@ impl WalletState {
         match row {
             Ok(row) => {
                 let tip: Tip = serde_json::from_str(&row.get::<String, _>(0))?;
-                trace!("Got tip from database: ({}, {:x})", tip.height, tip.digest);
+                trace!(
+                    "Read the last scanned block: {}, hash: {:x}",
+                    tip.height,
+                    tip.digest
+                );
                 Ok(Some((tip.height, tip.digest)))
             }
             Err(sqlx::Error::RowNotFound) => Ok(None),

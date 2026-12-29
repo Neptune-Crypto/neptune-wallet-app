@@ -55,7 +55,10 @@ impl super::WalletState {
                 let end = start + self.num_future_keys();
                 let keys = self.keys(Range { start, end }, key_type);
 
-                trace!("Scanning {key_type} in ({start}..{end})");
+                trace!(
+                    "Looking for used {key_type} keys, from {start} to {}",
+                    end - 1
+                );
 
                 let max = keys
                     .iter()
@@ -64,10 +67,9 @@ impl super::WalletState {
                     .max();
 
                 if let Some(max) = max {
-                    debug!("found match {key_type}, key index: {max}");
+                    debug!("Found a used {key_type} key, index: {max}");
                     max_index = Some(max);
                 } else {
-                    debug!("{key_type}: Ending scan");
                     break;
                 }
             }
@@ -127,8 +129,7 @@ impl super::WalletState {
             .collect();
 
         let num_keys: usize = all_keys.values().map(|x| x.len()).sum();
-        debug!("Num keys: {num_keys}");
-        debug!("Num privacy preimages: {}", all_privacy_preimages.len());
+        debug!("Keys to compare the imported coins with: {num_keys}");
 
         let mut ret = vec![];
         for incoming in incoming_utxos {

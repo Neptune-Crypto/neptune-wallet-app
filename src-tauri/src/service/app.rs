@@ -5,7 +5,7 @@ use tauri::Emitter;
 #[cfg(all(feature = "gui", desktop))]
 use tauri_plugin_dialog::DialogExt;
 #[cfg(feature = "gui")]
-use tracing::trace;
+use tracing::debug;
 
 /// Sent with requests to outside services. Some refuse a request without one.
 pub(crate) const USER_AGENT: &str = "NeptuneCrypto/NeptuneWallet";
@@ -50,13 +50,15 @@ pub(crate) async fn update_info() -> Result<UpdateInfo, String> {
         .send()
         .await
         .map_err(|e| e.to_string())?;
-    trace!("Response from update info on GitHub was: {}", resp.status());
+    debug!(
+        "Asked GitHub for the newest release, status: {}",
+        resp.status()
+    );
 
     let resp = resp
         .json::<GitHubRelease>()
         .await
         .map_err(|e| e.to_string())?;
-    trace!("Decoded response of release info");
 
     let update_info = UpdateInfo {
         // Return '3.0.0', not 'v3.0.0' as tag usually is.

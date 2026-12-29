@@ -26,7 +26,6 @@ use once_cell::sync::Lazy;
 use thiserror::Error;
 use tracing::debug;
 use tracing::error;
-use tracing::trace;
 
 use crate::config::DEFAULT_NODE;
 use crate::wallet::wallet_block::WalletBlock;
@@ -35,6 +34,15 @@ static NODE_RPC_CLIENT: Lazy<NodeRpcClient> = Lazy::new(|| NodeRpcClient::new(""
 
 pub(crate) fn node_rpc_client() -> &'static NodeRpcClient {
     &NODE_RPC_CLIENT
+}
+
+/// What the log calls the node at `url`, whose address it does not show.
+pub(crate) fn node_name(url: &str) -> &'static str {
+    if url.trim_end_matches('/') == DEFAULT_NODE {
+        "the default node"
+    } else {
+        "a custom node"
+    }
 }
 
 pub(crate) struct NodeRpcClient {
@@ -65,7 +73,7 @@ impl NodeRpcClient {
     }
 
     pub(crate) async fn request_block(&self, height: u64) -> Result<Option<WalletBlock>> {
-        debug!("request: request_block: height: {height}");
+        debug!("Asking the node: request_block, height: {height}");
         let client = self.rest_server();
 
         let height = height.into();
@@ -87,7 +95,7 @@ impl NodeRpcClient {
     }
 
     pub(crate) async fn get_tip_header(&self) -> Result<BlockHeader> {
-        debug!("request: get_tip_header");
+        debug!("Asking the node: get_tip_header");
         let client = self.rest_server();
 
         let header = client.tip_header().await?;
@@ -101,7 +109,7 @@ impl NodeRpcClient {
         block_selector: BlockSelector,
     ) -> Result<Option<BlockHeader>> {
         debug!(
-            "request: get_block_header {}",
+            "Asking the node: get_block_header, block: {}",
             match block_selector {
                 BlockSelector::Digest(digest) => digest.to_hex(),
                 other => other.to_string(),
@@ -116,7 +124,7 @@ impl NodeRpcClient {
     }
 
     pub(crate) async fn is_block_canonical(&self, digest: Digest) -> Result<bool> {
-        debug!("request: is_block_canonical, {digest:x}");
+        debug!("Asking the node: is_block_canonical, block: {digest:x}");
         let client = self.rest_server();
 
         let is_canonical = client.is_block_canonical(digest).await?;
@@ -130,7 +138,7 @@ impl NodeRpcClient {
         addition_records: AdditionRecord,
     ) -> Result<Option<(Digest, BlockHeader)>> {
         debug!(
-            "request: find_utxo_origin, {}",
+            "Asking the node: find_utxo_origin, commitment: {}",
             addition_records.canonical_commitment.to_hex()
         );
         let client = self.rest_server();
@@ -169,7 +177,7 @@ impl NodeRpcClient {
             "Cannot request genesis block from server. It must be produced locally."
         );
         debug!(
-            "request: request_block_by_height_range, from_height: {from_height}; batch_size: {batch_size}"
+            "Asking the node: request_block_by_height_range, from height: {from_height}, blocks: {batch_size}"
         );
         let client = self.rest_server();
         let from_height: BlockHeight = from_height.into();
@@ -187,7 +195,10 @@ impl NodeRpcClient {
         &self,
         tx: Transaction,
     ) -> Result<String, BroadcastError> {
-        debug!("request: broadcast_transaction, with txid: {}", tx.txid());
+        debug!(
+            "Asking the node: broadcast_transaction, transaction id: {}",
+            tx.txid()
+        );
 
         let client = self.rest_server();
 
@@ -201,7 +212,7 @@ impl NodeRpcClient {
         let resp = match resp {
             Ok(resp) => resp,
             Err(e) => {
-                error!("Failed to broadcast transaction: {e}");
+                error!("Could not hand the transaction to the node: {e}");
 
                 return Err(e.into());
             }
@@ -222,7 +233,7 @@ impl NodeRpcClient {
         request: Vec<AbsoluteIndexSet>,
     ) -> Result<RpcMsMembershipSnapshot> {
         debug!(
-            "request: restore_msmps, of {} membership proofs",
+            "Asking the node: restore_msmps, membership proofs: {}",
             request.len()
         );
         let client = self.rest_server();
@@ -237,7 +248,7 @@ impl NodeRpcClient {
         index_sets: Vec<AbsoluteIndexSet>,
     ) -> Result<Vec<bool>> {
         debug!(
-            "request: are_bloom_indices_set of {} index sets",
+            "Asking the node: are_bloom_indices_set, index sets: {}",
             index_sets.len()
         );
         let client = self.rest_server();
@@ -247,7 +258,6 @@ impl NodeRpcClient {
         for index_set in index_sets {
             let resp = client.are_bloom_indices_set(index_set).await?;
 
-            trace!("are set: {}", resp.are_set);
             are_set.push(resp.are_set);
         }
 
@@ -262,7 +272,7 @@ impl NodeRpcClient {
         index_sets: Vec<AbsoluteIndexSet>,
     ) -> Result<Vec<bool>> {
         debug!(
-            "request: batch_are_bloom_indices_set of {} index sets",
+            "Asking the node: batch_are_bloom_indices_set, index sets: {}",
             index_sets.len()
         );
         let resp = self
@@ -280,7 +290,10 @@ impl NodeRpcClient {
         &self,
         flags: Vec<AnnouncementFlag>,
     ) -> Result<Vec<u64>, IndexError> {
-        debug!("request: block_heights_by_flags of {} flags", flags.len());
+        debug!(
+            "Asking the node: block_heights_by_flags, flags: {}",
+            flags.len()
+        );
         let resp = self.rest_server().block_heights_by_flags(flags).await?;
 
         Ok(resp.block_heights.into_iter().map(u64::from).collect())
@@ -292,7 +305,7 @@ impl NodeRpcClient {
         index_sets: Vec<AbsoluteIndexSet>,
     ) -> Result<Vec<u64>, IndexError> {
         debug!(
-            "request: block_heights_by_absolute_index_sets of {} index sets",
+            "Asking the node: block_heights_by_absolute_index_sets, index sets: {}",
             index_sets.len()
         );
         let resp = self
@@ -309,7 +322,7 @@ impl NodeRpcClient {
         addition_records: Vec<AdditionRecord>,
     ) -> Result<Vec<u64>, IndexError> {
         debug!(
-            "request: block_heights_by_addition_records of {} records",
+            "Asking the node: block_heights_by_addition_records, addition records: {}",
             addition_records.len()
         );
         let addition_records = addition_records.into_iter().map(Into::into).collect();
@@ -323,7 +336,7 @@ impl NodeRpcClient {
 
     /// Ids of the transactions that wait in the node's mempool.
     pub(crate) async fn mempool_transaction_ids(&self) -> Result<Vec<Digest>, MempoolError> {
-        debug!("request: mempool_transaction_ids");
+        debug!("Asking the node: mempool_transaction_ids");
         let resp = self.rest_server().transactions().await?;
 
         Ok(resp.transactions.into_iter().map(|id| id.0).collect())
@@ -334,7 +347,7 @@ impl NodeRpcClient {
         &self,
         id: Digest,
     ) -> Result<Option<TransactionKernel>, MempoolError> {
-        debug!("request: mempool_transaction, {id:x}");
+        debug!("Asking the node: mempool_transaction, kernel id: {id:x}");
         let resp = self
             .rest_server()
             .get_transaction_kernel(RpcTransactionKernelId(id))
