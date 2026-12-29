@@ -87,6 +87,19 @@ impl WalletState {
             .collect())
     }
 
+    /// Removes a payment, sent or incoming, that no block can take any more
+    /// from [`Self::sent_payments`] or [`Self::incoming_payments`].
+    pub(crate) async fn remove_expired(&self, id: &str, now: Timestamp) -> Result<()> {
+        let removed =
+            self.updater.remove_expired(id).await? || self.remove_expired_incoming(id, now).await?;
+        ensure!(
+            removed,
+            "This payment has not expired, or it has been removed already."
+        );
+
+        Ok(())
+    }
+
     /// Notes which sent payments the node has dropped, or has again, and
     /// which have expired. Returns whether the account's total changed.
     ///
@@ -448,6 +461,32 @@ mod tests {
             listed
         );
         assert_eq!((0, 5), balance(&wallet).await);
+    }
+
+    #[tokio::test]
+    async fn only_an_expired_payment_can_be_removed() {
+        let (wallet, coin) = wallet_with_a_coin().await;
+        Payment::new(&coin, 5, 0)
+            .record(&wallet, "first", None)
+            .await;
+        let remove = async || wallet.remove_expired("first", at(100)).await;
+
+        assert!(remove().await.is_err());
+        look(&wallet, &node(vec![], 11), 11).await;
+        assert_eq!(SentStatus::Dropped, status(&wallet).await);
+        assert!(remove().await.is_err());
+        assert_eq!((0, 10), balance(&wallet).await);
+
+        look(&wallet, &node(vec![], 72), 73).await;
+        assert_eq!(SentStatus::Expired, status(&wallet).await);
+        remove().await.unwrap();
+        assert!(wallet.sent_payments(at(73)).await.unwrap().is_empty());
+        assert_eq!((10, 0), balance(&wallet).await);
+        assert!(remove().await.is_err());
+
+        // A later look does not bring it back.
+        look(&wallet, &node(vec![], 74), 74).await;
+        assert!(wallet.sent_payments(at(74)).await.unwrap().is_empty());
     }
 
     #[tokio::test]

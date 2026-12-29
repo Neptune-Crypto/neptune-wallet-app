@@ -4,6 +4,7 @@ import DialogFooter from "@/components/dialog-footer";
 import Disclosure from "@/components/disclosure";
 import MonoText from "@/components/mono-text";
 import PaymentSteps from "@/components/payment-steps";
+import RemoveExpired from "@/components/remove-expired";
 import Tag from "@/components/tag";
 import TxOutputs from "@/components/tx-outputs";
 import { useAllContacts } from "@/store/contact/hooks";
@@ -307,6 +308,9 @@ export default function DetailModal({ detail, opened, onClose }: Props) {
               >
                 Free the coins
               </Button>
+            )}
+            {send && listed && state === "expired" && (
+              <RemoveExpired id={send.txid} onRemoved={onClose} />
             )}
             {send && listed && canSendAgain(send) ? (
               <>

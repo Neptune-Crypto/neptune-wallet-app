@@ -9,6 +9,7 @@ import {
   WALLET_FORGET_TX,
   WALLET_INCOMING,
   WALLET_PENDING_HISTORY,
+  WALLET_REMOVE_EXPIRED,
   WALLET_REQUIRES_LUSTRATION,
   WALLET_SEND_TRANSACTION,
   WALLET_STOP_SEND,
@@ -82,6 +83,15 @@ export const forgetPendingTransaction = ({
   let { rpc } = handleServiceUrl(serverUrl);
   return service({
     url: url(`${rpc}${WALLET_FORGET_TX}${txid}`),
+    method: "GET",
+  });
+};
+
+/** For a sent payment, `id` is its transaction ID. */
+export const removeExpiredPayment = ({ serverUrl, id }: { serverUrl: string; id: string }) => {
+  let { rpc } = handleServiceUrl(serverUrl);
+  return service({
+    url: url(`${rpc}${WALLET_REMOVE_EXPIRED}${id}`),
     method: "GET",
   });
 };

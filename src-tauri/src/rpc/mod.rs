@@ -40,6 +40,7 @@ use tower_http::trace::TraceLayer;
 use tracing::*;
 use transaction_status::forget_tx;
 use transaction_status::get_pending_transaction;
+use transaction_status::remove_expired;
 
 use crate::config::consts::RPC_PORT;
 use crate::config::Config;
@@ -448,6 +449,7 @@ pub(crate) async fn start_rpc_server() -> Result<(), anyhow::Error> {
             .route("/rpc/mempool/incoming", get(look_for_payments))
             .route("/rpc/mempool/pendingtx", get(get_pending_transaction))
             .route("/rpc/forget_tx/{id}", get(forget_tx))
+            .route("/rpc/remove_expired/{id}", get(remove_expired))
             .route("/rpc/send", post(send_to_address))
             .route("/rpc/send/stop", post(stop_send))
             .route("/rpc/requires_lustration", post(requires_lustration))

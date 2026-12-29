@@ -35,7 +35,7 @@ import {
   querySendPassword,
   querySettingActionData,
 } from "./store/settings/settings-slice";
-import { useLatestBlock, useRestoreNotice, useSyncedBlock } from "./store/sync/hooks";
+import { useAtTip, useRestoreNotice } from "./store/sync/hooks";
 import {
   handleFinishBlockStatus,
   queryLatestBlock,
@@ -184,9 +184,7 @@ const PaymentWatcher = (): null => {
   const { hasAuth } = useAuth();
   const { serverUrl } = useSettingActionData();
   const walletId = useCurrentWalledId();
-  const latestBlock = useLatestBlock();
-  const syncedBlock = useSyncedBlock();
-  const atTip = latestBlock > 0 && latestBlock <= syncedBlock;
+  const atTip = useAtTip();
   const sent = usePendingSends().map(noteKey).join();
   useEffect(() => {
     if (!hasAuth || !serverUrl) return;

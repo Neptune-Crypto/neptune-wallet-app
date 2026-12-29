@@ -18,6 +18,8 @@ export const MEMPOOL_INCOMING = "/rpc/mempool/incoming";
 export const WALLET_PENDING_HISTORY = "/rpc/mempool/pendingtx";
 // Free the coins of a payment /rpc/forget_tx/${txid}
 export const WALLET_FORGET_TX = "/rpc/forget_tx/";
+// Remove an expired payment, sent or incoming /rpc/remove_expired/${id}
+export const WALLET_REMOVE_EXPIRED = "/rpc/remove_expired/";
 // Send transaction
 export const WALLET_SEND_TRANSACTION = "/rpc/send";
 // Stops the send under way, unless it is already being broadcast

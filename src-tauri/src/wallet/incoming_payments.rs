@@ -11,6 +11,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 use anyhow::Result;
+use neptune_consensus::consensus_rule_set::TX_BACKDATING_LIMIT;
 use neptune_consensus::transaction::transaction_kernel::TransactionKernel;
 use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
 use neptune_mutator_set::addition_record::AdditionRecord;
@@ -417,6 +418,22 @@ impl WalletState {
             .collect()
     }
 
+    /// Forgets a payment that the node dropped and that is too old for any
+    /// block. False if there is none with this `id`.
+    pub(super) async fn remove_expired_incoming(&self, id: &str, now: Timestamp) -> Result<bool> {
+        let removed = sqlx::query(
+            "DELETE FROM incoming_payments \
+             WHERE id = ? AND utxo_id IS NULL AND dropped = 1 AND detected_at <= ?",
+        )
+        .bind(id)
+        .bind(i64::try_from((now - TX_BACKDATING_LIMIT).to_millis())?)
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+
+        Ok(removed > 0)
+    }
+
     /// When the wallet first saw each coin, by the coin's database id. Only
     /// for coins it saw before a block took them.
     pub(super) async fn detection_times(&self) -> Result<HashMap<i64, Timestamp>> {
@@ -773,6 +790,42 @@ pub(super) mod tests {
         scan(&wallet, &block(HEIGHT + 1, &[payment])).await;
         let payments = wallet.incoming_payments().await.unwrap();
         assert!(!payments[0].dropped && payments[0].block.is_some());
+    }
+
+    #[tokio::test]
+    async fn only_an_expired_payment_can_be_removed() {
+        let wallet = test_devnet_wallet().await;
+        scan(&wallet, &block(HEIGHT, &[])).await;
+        let payment = output(KeyType::Generation, 0, 5);
+        let full = Node {
+            waiting: vec![transaction(from_ref(&payment), &[])],
+            height: HEIGHT,
+            ..Default::default()
+        };
+        let empty = Node {
+            height: HEIGHT,
+            ..Default::default()
+        };
+        let id = look(&wallet, &full, 0).await.remove(0).id;
+        let remove = async |hours| wallet.remove_expired(&id, at(hours)).await;
+
+        // The node still has it.
+        assert!(remove(80).await.is_err());
+        // A block can still take it.
+        look(&wallet, &empty, 11).await;
+        assert!(remove(71).await.is_err());
+        assert_eq!(1, wallet.incoming_payments().await.unwrap().len());
+
+        remove(72).await.unwrap();
+        assert!(look(&wallet, &empty, 73).await.is_empty());
+        assert!(remove(73).await.is_err());
+
+        // Should a block have it after all, it is received like any other.
+        scan(&wallet, &block(HEIGHT + 1, from_ref(&payment))).await;
+        let (.., total) = wallet.get_all_balance().await.unwrap();
+        assert_eq!(NativeCurrencyAmount::coins(5), total);
+        assert_eq!(1, wallet.get_balance_history().await.unwrap().len());
+        assert!(remove(74).await.is_err());
     }
 
     #[tokio::test]

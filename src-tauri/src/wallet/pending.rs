@@ -154,6 +154,8 @@ pub(super) enum Ended {
     Replaced,
     /// The user wanted its coins back.
     Freed,
+    /// It expired, and the user took it out of History.
+    Removed,
 }
 
 impl Ended {
@@ -162,6 +164,7 @@ impl Ended {
             Self::Expired => "expired",
             Self::Replaced => "replaced",
             Self::Freed => "freed",
+            Self::Removed => "removed",
         }
     }
 }
@@ -386,6 +389,21 @@ impl TransactionUpdater {
         tx.commit().await?;
 
         Ok(ended > 0)
+    }
+
+    /// Removes an expired payment from [`Self::listed_payments`]. False if it is
+    /// not among them.
+    pub(super) async fn remove_expired(&self, txid: &str) -> Result<bool> {
+        let removed =
+            sqlx::query("UPDATE wallet_state_pending SET ended = ? WHERE id = ? AND ended = ?")
+                .bind(Ended::Removed.as_str())
+                .bind(txid)
+                .bind(Ended::Expired.as_str())
+                .execute(&self.pool)
+                .await?
+                .rows_affected();
+
+        Ok(removed > 0)
     }
 
     /// Marks the links of finished payments, so that they no longer hold coins.

@@ -31,6 +31,11 @@ pub(crate) async fn forget_tx(Path(id): Path<String>) -> Result<ErasedJson, Rest
     Ok(ErasedJson::pretty(true))
 }
 
+pub(crate) async fn remove_expired(Path(id): Path<String>) -> Result<ErasedJson, RestError> {
+    WalletRpcImpl::remove_expired(id).await?;
+    Ok(ErasedJson::pretty(true))
+}
+
 pub(crate) trait TransactionStatusRpc {
     async fn pending_transactions() -> Result<SentPayments, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
@@ -42,6 +47,12 @@ pub(crate) trait TransactionStatusRpc {
     async fn forget_tx(txid: String) -> Result<(), RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
         wallet.forget_tx(&txid).await?;
+        Ok(())
+    }
+    /// Removes an expired payment, sent or incoming, from the list it is on.
+    async fn remove_expired(id: String) -> Result<(), RestError> {
+        let wallet = &get_state::<Arc<SyncState>>().wallet;
+        wallet.remove_expired(&id, Timestamp::now()).await?;
         Ok(())
     }
 }
