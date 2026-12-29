@@ -229,6 +229,10 @@ strong {
 .amount[data-incoming] {
   color: var(--color-positive);
 }
+.amount[data-gone] {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
 /* One weight, as bolder dots are narrower. */
 .amount[data-hidden] {
   font-weight: 500;
@@ -382,6 +386,10 @@ strong {
 .icon-disc[data-tone="pending"] {
   background: var(--warning-soft);
   color: var(--warning);
+}
+.icon-disc[data-tone="negative"] {
+  background: var(--negative-soft);
+  color: var(--color-negative);
 }
 .icon-disc[data-tone="accent"] {
   background: var(--accent-soft);
@@ -581,9 +589,13 @@ button.list-row:focus-visible {
   }
 }
 
+.narrow-only {
+  display: none;
+}
+
 /* Narrow windows: tables tighten so they fit without scrolling sideways, and
-   .wide-only parts hide. Addresses shorten further in tables only, so a dialog
-   that asks to check one keeps the longer form. */
+   .wide-only parts give way to .narrow-only ones. Addresses shorten further in
+   tables only, so a dialog that asks to check one keeps the longer form. */
 @media (max-width: 1079px) {
   .mantine-Table-table .mantine-Table-th,
   .mantine-Table-table .mantine-Table-td {
@@ -592,5 +604,8 @@ button.list-row:focus-visible {
   .mantine-Table-table .mono-extra,
   .wide-only {
     display: none;
+  }
+  .narrow-only {
+    display: inline;
   }
 }

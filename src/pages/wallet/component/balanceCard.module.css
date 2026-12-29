@@ -65,13 +65,17 @@
   opacity: 0.85;
 }
 
-.parts {
+.side {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  padding: 14px 18px;
+}
+.parts {
+  display: flex;
+  flex-direction: column;
   gap: 3px;
   margin: 0;
-  padding: 14px 18px;
 }
 .part {
   display: flex;
@@ -82,7 +86,7 @@
   line-height: 24px;
   white-space: nowrap;
 }
-.part dt {
+.name {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -94,7 +98,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.part dt svg {
+.name svg {
   flex: none;
 }
 .disc {
@@ -102,34 +106,58 @@
   height: 24px;
   margin-right: 4px;
 }
-.part dd {
+.value {
   flex: none;
   margin: 0;
   color: var(--ink);
   transition: opacity 150ms ease;
 }
-.part[data-lead] dt {
+.part[data-lead] .name {
   font-weight: 560;
   color: var(--ink);
 }
-.part[data-lead] dd {
+.part[data-lead] .value {
   font-weight: 620;
 }
 /* A zero part is greyed, not removed, so the card never changes shape. */
-.part[data-zero] dd,
+.part[data-zero] .value,
 .part[data-zero] .disc {
   color: var(--ink-3);
 }
 
+/* The rule keeps it apart from the parts, which add up to the balance. */
+.incoming {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+/* Wider and taller than the line by its padding, for the hover background. */
+.incoming button {
+  width: calc(100% + 16px);
+  margin: -2px -8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.incoming button:hover {
+  background: #f7f8fd;
+}
+.incoming button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.incoming button .name {
+  color: var(--ink);
+}
+
 .cards[data-loading] .figure,
-.cards[data-loading] dd {
+.cards[data-loading] .value {
   opacity: 0.5;
 }
 
 @media (max-width: 1079px) {
-  .parts {
-    padding-inline: 18px;
-  }
   .part {
     gap: 10px;
     font-size: 13px;

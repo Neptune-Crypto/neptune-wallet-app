@@ -5,8 +5,11 @@ export interface BalanceParts {
   total: string;
   /** What a new send can spend right now. */
   available: string;
-  /** The wallet's own outputs, such as change, in sends that are not confirmed yet. */
-  awaiting: string;
+  /**
+   * What sends without a block tie up: the wallet's own outputs, such as
+   * change, or the whole coins of a send that didn't go through.
+   */
+  held: string;
   /** Time-locked coins. */
   locked: string;
 }
@@ -20,12 +23,12 @@ function amount(value: string | undefined): BigNumber {
 export function balanceParts(balance: Partial<WalletBalanceData> | null | undefined): BalanceParts {
   const total = amount(balance?.total_balance);
   const available = amount(balance?.spendable_balance);
-  const awaiting = amount(balance?.pending_change);
-  const locked = BigNumber.max(total.minus(available).minus(awaiting), 0);
+  const held = amount(balance?.held);
+  const locked = BigNumber.max(total.minus(available).minus(held), 0);
   return {
     total: total.toFixed(),
     available: available.toFixed(),
-    awaiting: awaiting.toFixed(),
+    held: held.toFixed(),
     locked: locked.toFixed(),
   };
 }

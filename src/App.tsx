@@ -21,9 +21,11 @@ import {
 import { queryAboutInfo } from "./store/about/about-slice";
 import { checkAuthPassword, startRunRpcServer } from "./store/auth/auth-slice";
 import { useAuth, useStartRpcServer } from "./store/auth/hooks";
-import { updateSendState } from "./store/execution/execution-slice";
-import { useRequesetSendTransactionResponse } from "./store/execution/hooks";
+import { queryAllContacts } from "./store/contact/contact-slice";
+import { queryExecutionHistorys, updateSendState } from "./store/execution/execution-slice";
+import { usePendingSends, useRequesetSendTransactionResponse } from "./store/execution/hooks";
 import { useAppDispatch } from "./store/hooks";
+import { queryIncomingPayments } from "./store/incoming/incoming-slice";
 import { useCurrentPlatform, useSettingActionData } from "./store/settings/hooks";
 import {
   queryAutoLockMinutes,
@@ -33,7 +35,7 @@ import {
   querySendPassword,
   querySettingActionData,
 } from "./store/settings/settings-slice";
-import { useRestoreNotice } from "./store/sync/hooks";
+import { useAtTip, useRestoreNotice } from "./store/sync/hooks";
 import {
   handleFinishBlockStatus,
   queryLatestBlock,
@@ -45,6 +47,10 @@ import {
 } from "./store/sync/sync-slice";
 import { useCurrentWalledId } from "./store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "./store/wallet/wallet-slice";
+import { noteKey } from "./utils/sent";
+
+// How often to look in the node's mempool for the account's payments.
+const LOOK_INTERVAL_MS = 30_000;
 
 function App() {
   const platform = useCurrentPlatform();
@@ -58,6 +64,7 @@ function App() {
       <UpdateHandler />
       <NotificationCard />
       <InitApp />
+      <PaymentWatcher />
       <AutoLockWatcher />
       <ViewPort />
       {/* After the page, so Tab reaches the window buttons last. */}
@@ -148,6 +155,9 @@ const InitApp = (): null => {
       // A processed block can confirm pending transactions and mint change;
       // refetch so available/pending figures update on whatever page is open.
       dispatch(queryWalletBalance({ serverUrl }));
+      // Along with the balance, so that a payment moves from one to the other.
+      dispatch(queryIncomingPayments({ serverUrl }));
+      dispatch(queryExecutionHistorys({ serverUrl }));
       // The accounts table shows the cached per-account total, which the
       // backend rewrites just before emitting this event — refetch the list so
       // the table picks it up (e.g. an incoming tx found while syncing).
@@ -166,6 +176,39 @@ const InitApp = (): null => {
   }
   return null;
 };
+// Once the account is at the tip, and then at intervals and after each block,
+// looks for payments on their way to it and for sent ones that the node no
+// longer has.
+const PaymentWatcher = (): null => {
+  const dispatch = useAppDispatch();
+  const { hasAuth } = useAuth();
+  const { serverUrl } = useSettingActionData();
+  const walletId = useCurrentWalledId();
+  const atTip = useAtTip();
+  const sent = usePendingSends().map(noteKey).join();
+  useEffect(() => {
+    if (!hasAuth || !serverUrl) return;
+    dispatch(queryAllContacts());
+    dispatch(queryExecutionHistorys({ serverUrl }));
+  }, [dispatch, hasAuth, serverUrl, walletId]);
+  // A payment's coins count again once it is dropped.
+  useEffect(() => {
+    if (!hasAuth || !serverUrl) return;
+    dispatch(queryWalletBalance({ serverUrl, quiet: true }));
+    dispatch(queryWallets());
+  }, [dispatch, hasAuth, serverUrl, sent]);
+  useEffect(() => {
+    if (!hasAuth || !serverUrl || !atTip) return;
+    const look = async () => {
+      await dispatch(queryIncomingPayments({ serverUrl, look: true }));
+      dispatch(queryExecutionHistorys({ serverUrl }));
+    };
+    look();
+    const timer = setInterval(look, LOOK_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [dispatch, hasAuth, serverUrl, walletId, atTip]);
+  return null;
+};
 // Mounted above ViewPort so the idle timer spans every page, and outside it so
 // switching pages doesn't remount the watcher and restart the countdown.
 const AutoLockWatcher = (): null => {
@@ -181,7 +224,10 @@ const NotificationCard = (): null => {
     if (requesTransactionResponse.transaction) {
       // Same vocabulary as the send checklist's final step and the
       // "Transactions awaiting network confirmation" section the tx lands in.
-      notify.success("Now awaiting network confirmation.", "Transaction sent");
+      notify.success(
+        "Now awaiting network confirmation.",
+        requesTransactionResponse.again ? "Payment sent again" : "Transaction sent"
+      );
     } else if (
       !requesTransactionResponse.transaction &&
       requesTransactionResponse.message &&

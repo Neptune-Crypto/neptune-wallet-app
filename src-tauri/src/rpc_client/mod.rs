@@ -5,6 +5,7 @@ use std::sync::atomic::Ordering;
 use anyhow::ensure;
 use anyhow::Result;
 use neptune_consensus::block::block_header::BlockHeader;
+use neptune_consensus::transaction::transaction_kernel::TransactionKernel;
 use neptune_consensus::transaction::Transaction;
 use neptune_mempool::transaction_kernel_id::Txid;
 use neptune_mutator_set::addition_record::AdditionRecord;
@@ -15,6 +16,7 @@ use neptune_primitives::block_selector::BlockSelector;
 use neptune_rpc_api::api::rpc::RpcApi;
 use neptune_rpc_api::api::rpc::RpcError;
 use neptune_rpc_api::api::rpc::SubmitTransactionError;
+use neptune_rpc_api::model::block::transaction_kernel::RpcTransactionKernelId;
 use neptune_rpc_api::model::json::JsonError;
 use neptune_rpc_api::model::wallet::mutator_set::RpcMsMembershipSnapshot;
 use neptune_rpc_api::model::wallet::transaction::RpcTransaction;
@@ -314,6 +316,47 @@ impl NodeRpcClient {
 
         Ok(resp.block_heights.into_iter().map(u64::from).collect())
     }
+
+    /// Ids of the transactions that wait in the node's mempool.
+    pub(crate) async fn mempool_transaction_ids(&self) -> Result<Vec<Digest>, MempoolError> {
+        debug!("request: mempool_transaction_ids");
+        let resp = self.rest_server().transactions().await?;
+
+        Ok(resp.transactions.into_iter().map(|id| id.0).collect())
+    }
+
+    /// A transaction of the node's mempool, without its proof.
+    pub(crate) async fn mempool_transaction(
+        &self,
+        id: Digest,
+    ) -> Result<Option<TransactionKernel>, MempoolError> {
+        debug!("request: mempool_transaction, {id:x}");
+        let resp = self
+            .rest_server()
+            .get_transaction_kernel(RpcTransactionKernelId(id))
+            .await?;
+
+        Ok(resp.kernel.map(Into::into))
+    }
+}
+
+/// Why the node's mempool could not be read.
+#[derive(Error, Debug)]
+pub(crate) enum MempoolError {
+    /// The node does not offer the mempool calls.
+    #[error("The node does not show its mempool.")]
+    NotOffered,
+    #[error("{0}")]
+    Other(#[from] anyhow::Error),
+}
+
+impl From<RpcError> for MempoolError {
+    fn from(value: RpcError) -> Self {
+        match value {
+            RpcError::Server(JsonError::MethodNotFound) => Self::NotOffered,
+            other => Self::Other(anyhow::Error::msg(other.to_string())),
+        }
+    }
 }
 
 /// Why the node's coin index gave no answer.
@@ -418,6 +461,15 @@ mod tests {
 
         let other: IndexError = RpcError::Server(JsonError::InternalError).into();
         assert!(matches!(other, IndexError::Other(_)));
+    }
+
+    #[test]
+    fn a_node_that_hides_its_mempool_is_told_apart() {
+        let missing_call: MempoolError = RpcError::Server(JsonError::MethodNotFound).into();
+        assert!(matches!(missing_call, MempoolError::NotOffered));
+
+        let other: MempoolError = RpcError::Server(JsonError::InternalError).into();
+        assert!(matches!(other, MempoolError::Other(_)));
     }
 
     #[test]

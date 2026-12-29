@@ -1,19 +1,22 @@
 import {
   LATEST_BLOCKHEIGHT,
+  MEMPOOL_INCOMING,
   SCAN_BLOCK_STATE,
   WALLET_ACTIVITY_HISTORY,
   WALLET_AVAILABLE_UTXOS,
   WALLET_BALANCE,
   WALLET_COINS_NEEDED,
   WALLET_FORGET_TX,
+  WALLET_INCOMING,
   WALLET_PENDING_HISTORY,
+  WALLET_REMOVE_EXPIRED,
   WALLET_REQUIRES_LUSTRATION,
   WALLET_SEND_TRANSACTION,
   WALLET_STOP_SEND,
 } from "@/constant";
 import service, { url } from "@/utils/api/service";
 import { handleServiceUrl } from "../url";
-import { CoinsNeeded, SendTransactionParam } from "./types";
+import { CoinsNeeded, IncomingPayments, SendTransactionParam, SentPayments } from "./types";
 
 export const requestLatestBlock = ({ serverUrl }: { serverUrl: string }) => {
   let { rpc } = handleServiceUrl(serverUrl);
@@ -47,9 +50,24 @@ export const requestActivityTransactions = ({ serverUrl }: { serverUrl: string }
   });
 };
 
+/** `look` has the wallet look in the node's mempool first. */
+export const requestIncomingPayments = ({
+  serverUrl,
+  look = false,
+}: {
+  serverUrl: string;
+  look?: boolean;
+}) => {
+  let { rpc } = handleServiceUrl(serverUrl);
+  return service<IncomingPayments>({
+    url: url(`${rpc}${look ? MEMPOOL_INCOMING : WALLET_INCOMING}`),
+    method: "GET",
+  });
+};
+
 export const requestPendingTransactions = ({ serverUrl }: { serverUrl: string }) => {
   let { rpc } = handleServiceUrl(serverUrl);
-  return service({
+  return service<SentPayments>({
     url: url(`${rpc}${WALLET_PENDING_HISTORY}`),
     method: "GET",
   });
@@ -65,6 +83,15 @@ export const forgetPendingTransaction = ({
   let { rpc } = handleServiceUrl(serverUrl);
   return service({
     url: url(`${rpc}${WALLET_FORGET_TX}${txid}`),
+    method: "GET",
+  });
+};
+
+/** For a sent payment, `id` is its transaction ID. */
+export const removeExpiredPayment = ({ serverUrl, id }: { serverUrl: string; id: string }) => {
+  let { rpc } = handleServiceUrl(serverUrl);
+  return service({
+    url: url(`${rpc}${WALLET_REMOVE_EXPIRED}${id}`),
     method: "GET",
   });
 };

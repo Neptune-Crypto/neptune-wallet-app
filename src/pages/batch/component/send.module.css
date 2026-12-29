@@ -89,7 +89,10 @@
   min-height: 44px;
 }
 
-.resolved:hover {
+.resolved[data-fixed] {
+  cursor: default;
+}
+.resolved:not([data-fixed]):hover {
   background: #f7f8fd;
 }
 

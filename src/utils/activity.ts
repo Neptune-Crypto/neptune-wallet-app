@@ -17,11 +17,15 @@ export function pays(outputs: SendInputItem[] | undefined, address: string) {
   return !!outputs?.some((output) => output.toAddress.trim() === address);
 }
 
-function matches(entry: MerageHistory, { address, own }: PaymentFilter) {
-  const receivedOn = entry.receivedOn?.some(
-    (key) => key.key_type === own?.keyType && key.key_index === own.keyIndex
+/** Whether one of `keys` is the filter's own address. A filter for a contact has none. */
+export function arrivedOn(keys: (ReceivedOn | null)[], { own }: PaymentFilter) {
+  return (
+    !!own && keys.some((key) => key?.key_type === own.keyType && key.key_index === own.keyIndex)
   );
-  return receivedOn || pays(entry.batchOutput, address);
+}
+
+function matches(entry: MerageHistory, filter: PaymentFilter) {
+  return arrivedOn(entry.receivedOn ?? [], filter) || pays(entry.batchOutput, filter.address);
 }
 
 /**
@@ -63,6 +67,7 @@ export function activityEntries(
         entry.form = send.address;
         entry.outputs = send.outputs;
         entry.batchOutput = send.batchOutput;
+        entry.sentAt = send.timestamp;
       }
     }
     const amount = amount_to_positive_fixed(net);
@@ -74,6 +79,8 @@ export function activityEntries(
     entry.release_date = block[0].release_date;
     entry.utxos = block.map((coin) => ({ id: coin.index, amount: coin.amount }));
     entry.receivedOn = receivingKeys(block);
+    // With several payments in the block, no single time holds for the entry.
+    if (block.length === 1) entry.detectedAt = block[0].detected_at ?? undefined;
     if (filter && !matches(entry, filter)) continue;
     entries.push(entry);
   }

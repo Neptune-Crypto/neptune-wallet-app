@@ -103,7 +103,6 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         session_store::command::get_contact_list_execute,
         session_store::command::get_execution_history_execute,
         session_store::command::add_execution_history_execute,
-        session_store::command::delete_execution_history_execute,
         session_store::command::session_store_del,
         session_store::command::session_store_get,
         session_store::command::session_store_set,

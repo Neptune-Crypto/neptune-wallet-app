@@ -55,6 +55,7 @@ pub(crate) mod balance;
 pub(crate) mod fake_archival_state;
 pub(crate) mod fast_restore;
 pub(crate) mod fork;
+pub(crate) mod incoming_payments;
 pub(crate) mod incoming_randomness;
 mod input;
 pub(crate) mod wallet_block;
@@ -65,6 +66,7 @@ mod key_cache;
 pub(crate) mod keys;
 mod pending;
 pub(crate) mod send_stop;
+pub(crate) mod sent_payments;
 mod spend;
 pub(crate) mod sync;
 pub(crate) mod wallet_file;
@@ -108,6 +110,14 @@ pub(crate) struct WalletState {
     /// send's chosen inputs are not yet recorded anywhere. Separate from
     /// [`Self::spend_lock`] so block application is not blocked for that long.
     send_lock: tokio::sync::Mutex<()>,
+
+    /// What the last look in the node's mempool read. Locked for a whole look,
+    /// so that there is one at a time.
+    mempool_read: tokio::sync::Mutex<incoming_payments::ReadTransactions>,
+
+    /// Whether the node shows its mempool. None until the wallet has read all
+    /// of it or was refused.
+    mempool_shown: std::sync::Mutex<Option<bool>>,
 }
 
 impl WalletState {
@@ -180,6 +190,8 @@ impl WalletState {
             id: wallet_config.id,
             spend_lock: tokio::sync::Mutex::new(()),
             send_lock: tokio::sync::Mutex::new(()),
+            mempool_read: tokio::sync::Mutex::default(),
+            mempool_shown: std::sync::Mutex::default(),
         };
 
         state.migrate_tables().await.context("migrate_tables")?;
@@ -523,7 +535,9 @@ impl WalletState {
             .collect_vec();
 
         debug!("update spent utxos");
-        self.update_spent_utxos(&mut *tx, spent_updates).await?;
+        let outputs = addition_records.into_iter().collect();
+        self.update_spent_utxos(&mut *tx, spent_updates, &outputs)
+            .await?;
 
         debug!("scan for expected utxos");
         // update expected utxo with txid

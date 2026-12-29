@@ -69,6 +69,11 @@ export function formatExact(timestamp: Timestamp): string {
   return format(timestamp, "d MMM yyyy, HH:mm:ss");
 }
 
+/** A moment within days of now, so without the year: "4 Dec, 18:19". */
+export function formatMoment(timestamp: Timestamp): string {
+  return format(timestamp, "d MMM, HH:mm");
+}
+
 /** "45 seconds", "4 minutes", "2 hours", "3 days". */
 export function formatDuration(seconds: number): string {
   const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;

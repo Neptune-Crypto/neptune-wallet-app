@@ -1,0 +1,79 @@
+.steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 8px 0 0;
+}
+/* The line to the next step: solid once this one is done. */
+.step::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 26px;
+  right: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 10px);
+}
+.step:last-child::before {
+  display: none;
+}
+.step[data-state="done"]::before {
+  background: var(--color-positive);
+}
+.mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  color: #fff;
+}
+.step[data-state="done"] .mark {
+  border-color: var(--color-positive);
+  background: var(--color-positive);
+}
+.step[data-state="failed"] .mark {
+  border-color: var(--color-negative);
+  background: var(--color-negative);
+}
+.step[data-state="over"] .mark {
+  border-color: var(--ink-3);
+  background: var(--ink-3);
+}
+.step[data-state="current"] .mark {
+  border-color: var(--warning-mark);
+  background: var(--warning-soft);
+}
+.step[data-state="current"] .mark::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning-mark);
+}
+.title {
+  font-weight: 560;
+  line-height: 20px;
+}
+.step[data-state="todo"] .title {
+  color: var(--ink-3);
+}
+.text {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+}

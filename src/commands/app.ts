@@ -37,12 +37,6 @@ export async function add_execution_history_execute(
   return await invoke("add_execution_history_execute", { params });
 }
 
-export async function delete_execution_history_execute(
-  params: (string | number)[]
-): Promise<Contact[]> {
-  return await invoke("delete_execution_history_execute", { params });
-}
-
 export async function snapshot_dir(): Promise<string> {
   return await invoke("snapshot_dir", {});
 }

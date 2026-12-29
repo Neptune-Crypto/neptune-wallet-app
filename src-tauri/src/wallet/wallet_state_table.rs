@@ -3,6 +3,7 @@ use std::sync::atomic::Ordering;
 
 use anyhow::ensure;
 use anyhow::Result;
+use neptune_mutator_set::addition_record::AdditionRecord;
 use neptune_mutator_set::removal_record::absolute_index_set::AbsoluteIndexSet;
 use neptune_primitives::timestamp::Timestamp;
 use neptune_wallet::address::KeyType;
@@ -192,6 +193,29 @@ sqlx_migrator::sqlite_migration!(
     )]
 );
 
+struct CreateIncomingPaymentsMigration;
+sqlx_migrator::sqlite_migration!(
+    CreateIncomingPaymentsMigration,
+    "wallet_state",
+    "create_incoming_payments",
+    sqlx_migrator::vec_box![],
+    sqlx_migrator::vec_box![(
+        // Payments seen in the node's mempool. `id` is the payment's addition
+        // record, `amount` is nau as a string, `detected_at` is in
+        // milliseconds, and `utxo_id` is set once a block has the payment.
+        "CREATE TABLE incoming_payments (
+        id TEXT PRIMARY KEY,
+        amount TEXT NOT NULL,
+        key_type TEXT NOT NULL,
+        key_index INTEGER NOT NULL,
+        detected_at INTEGER NOT NULL,
+        dropped INTEGER NOT NULL DEFAULT 0,
+        utxo_id INTEGER DEFAULT NULL
+        )", //up
+        "DROP TABLE incoming_payments" //down
+    )]
+);
+
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct UtxoDbData {
     pub(crate) id: i64,
@@ -355,6 +379,7 @@ impl WalletState {
         migrator.add_migration(Box::new(AddWatchOnlySpendTrackingMigration))?;
         migrator.add_migration(Box::new(BackfillSpentHeightMigration))?;
         migrator.add_migration(Box::new(CreateAddressLabelsMigration))?;
+        migrator.add_migration(Box::new(CreateIncomingPaymentsMigration))?;
 
         let mut conn = self.pool.acquire().await?;
         // use apply all to apply all pending migration
@@ -472,6 +497,7 @@ impl WalletState {
         let parked = !utxos.is_empty() && self.updater.has_parked_inputs(&mut *tx).await?;
         for utxo in utxos {
             let id = utxo.create(&mut *tx).await?;
+            Self::confirm_payment(&mut *tx, &utxo.recovery_data, id).await?;
             if parked {
                 self.updater
                     .link_found_coin(&mut *tx, id, &utxo.recovery_data.abs_i())
@@ -482,10 +508,12 @@ impl WalletState {
         Ok(())
     }
 
+    /// `outputs` are the addition records of the block that spends `utxos`.
     pub(crate) async fn update_spent_utxos(
         &self,
         tx: &mut SqliteConnection,
         utxos: Vec<(i64, UtxoBlockInfo)>,
+        outputs: &HashSet<AdditionRecord>,
     ) -> Result<()> {
         for utxo in &utxos {
             let info = serde_json::to_string(&utxo.1)?;
@@ -505,7 +533,11 @@ impl WalletState {
         // remove from pending so it will not be updated again
         for (id, _) in utxos {
             info!("checking utxo {} for pending", id);
-            if let Some(txid) = self.updater.try_remove_pending_by_utxo_id(tx, id).await? {
+            if let Some(txid) = self
+                .updater
+                .try_remove_pending_by_utxo_id(tx, id, Some(outputs))
+                .await?
+            {
                 info!("removing pending tx {}", txid);
                 sqlx::query::<Sqlite>("UPDATE wallet_state_utxos SET spent_txid = ? WHERE id = ?")
                     .bind(&txid)
@@ -748,6 +780,7 @@ impl WalletState {
             self.updater
                 .try_clean_pending_by_utxo(&mut *tx, ids)
                 .await?;
+            Self::await_payments_above(&mut *tx, height_i64).await?;
         }
 
         // The coins deleted below come back as new records if the scan finds
@@ -916,7 +949,7 @@ mod tests {
 
         let mut tx = wallet_state.pool.begin().await.unwrap();
         wallet_state
-            .update_spent_utxos(&mut tx, vec![(id, block_info(12))])
+            .update_spent_utxos(&mut tx, vec![(id, block_info(12))], &HashSet::new())
             .await
             .unwrap();
         tx.commit().await.unwrap();

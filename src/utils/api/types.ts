@@ -3,6 +3,8 @@ export interface SendTransactionParam {
   fee: string;
   inputs: number[];
   accept_lustrations: boolean;
+  /** The id of the dropped payment that this is another try of. */
+  replaces?: string;
   password?: string;
 }
 
@@ -31,7 +33,7 @@ export interface Output {
 
 export interface WalletBalanceData {
   spendable_balance: string;
-  pending_change: string;
+  held: string;
   total_balance: string;
 }
 
@@ -39,9 +41,24 @@ export interface WalletBalanceResponse extends WalletBalanceData {
   wallet_id: number;
 }
 
-export interface PendingTransaction {
+// Matches the Rust SentPayment struct.
+export interface SentPayment {
   tx_id: string;
-  status: string;
+  status: "Pending" | "Dropped" | "Expired";
+  /** When nodes drop it, or did. */
+  drops_at: number;
+  /** When it gets too old for any block, or did. */
+  expires_at: number;
+  /** How many coins it spends, and what they are worth. */
+  coins: number;
+  coins_amount: string;
+  sent_again: boolean;
+  can_free: boolean;
+}
+
+export interface SentPayments {
+  payments: SentPayment[];
+  wallet_id: number;
 }
 
 export interface HistoryData {
@@ -52,6 +69,26 @@ export interface HistoryData {
   release_date: any;
   txid: string;
   received_on?: ReceivedOn | null;
+  /** When the wallet saw the coin's payment, if that was before a block had it. */
+  detected_at?: number | null;
+}
+
+// Matches the Rust IncomingPayment struct.
+export interface IncomingPayment {
+  id: string;
+  amount: string;
+  received_on: ReceivedOn | null;
+  detected_at: number;
+  /** No block took it, and the node no longer has it. */
+  dropped: boolean;
+  block: { height: number; timestamp: number } | null;
+}
+
+export interface IncomingPayments {
+  payments: IncomingPayment[];
+  wallet_id: number;
+  /** Whether the node shows its mempool; null until that is known. */
+  mempool_shown: boolean | null;
 }
 
 // Matches the Rust ReceivedOn struct.

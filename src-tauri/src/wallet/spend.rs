@@ -56,6 +56,9 @@ struct ProvenSend {
 }
 
 impl super::WalletState {
+    /// `replaces` is the id of a payment that the node dropped, if this is
+    /// another try of it.
+    #[expect(clippy::too_many_arguments)]
     pub(crate) async fn send_to_address(
         &self,
         outputs: Vec<(ReceivingAddress, NativeCurrencyAmount)>,
@@ -64,6 +67,7 @@ impl super::WalletState {
         rule: InputSelectionRule,
         must_include_utxos: Vec<i64>,
         accept_lustration: bool,
+        replaces: Option<String>,
     ) -> anyhow::Result<(Transaction, Vec<OutputInfo>), SendError> {
         // Taken before waiting for the lock, so a send queued behind another
         // can be stopped too.
@@ -110,8 +114,14 @@ impl super::WalletState {
             // Fresh per attempt: the node rejects transactions that are too old.
             let now = Timestamp::now();
 
-            // Everything that reads wallet state happens here, under the spend
-            // lock. NOTE: a change output will be added to tx_outputs if needed.
+            // Per attempt too: a block can take the first try while this one is
+            // being proven.
+            if let Some(first) = &replaces {
+                pinned_inputs = self.with_coins_of(first, now, pinned_inputs).await?;
+            }
+
+            // The coins and the tip are read here, under the spend lock.
+            // NOTE: a change output will be added to tx_outputs if needed.
             let (transaction_details, maybe_change_output, db_ids, tx_outputs, tip) = {
                 let _spend_guard = self.spend_lock.lock().await;
 
@@ -364,7 +374,12 @@ impl super::WalletState {
         // Recorded as pending so the balance reflects it and the UI can show it
         // awaiting confirmation. The node maintains the transaction from here.
         self.updater
-            .add_transaction(txid.clone(), proven.transaction_details, proven.db_ids)
+            .add_transaction(
+                txid.clone(),
+                proven.transaction_details,
+                proven.db_ids,
+                replaces.as_deref(),
+            )
             .await?;
 
         // Refresh the accounts list's cached total (otherwise only rewritten on
@@ -388,6 +403,26 @@ impl super::WalletState {
         Ok((proven.transaction, output_infos))
     }
 
+    /// `must_include_utxos` and the coins of the payment `first`, which is to be
+    /// sent again.
+    async fn with_coins_of(
+        &self,
+        first: &str,
+        now: Timestamp,
+        mut must_include_utxos: Vec<i64>,
+    ) -> anyhow::Result<Vec<i64>> {
+        let coins = self
+            .coins_to_send_again(rpc_client::node_rpc_client(), now, first)
+            .await?;
+        for coin in coins {
+            if !must_include_utxos.contains(&coin) {
+                must_include_utxos.push(coin);
+            }
+        }
+
+        Ok(must_include_utxos)
+    }
+
     /// Cheap pre-check: would a transaction built from these parameters require
     /// lustration, and which inputs would it spend?
     ///
@@ -408,8 +443,14 @@ impl super::WalletState {
         outputs: Vec<(ReceivingAddress, NativeCurrencyAmount)>,
         fee: NativeCurrencyAmount,
         rule: InputSelectionRule,
-        must_include_utxos: Vec<i64>,
+        mut must_include_utxos: Vec<i64>,
+        replaces: Option<String>,
     ) -> anyhow::Result<(bool, Vec<i64>)> {
+        if let Some(first) = &replaces {
+            must_include_utxos = self
+                .with_coins_of(first, Timestamp::now(), must_include_utxos)
+                .await?;
+        }
         let (tx_inputs, db_ids, tip) = self
             .create_input(&outputs, fee, rule, must_include_utxos)
             .await?;

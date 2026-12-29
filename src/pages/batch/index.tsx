@@ -7,13 +7,13 @@ import CoinNote from "@/pages/batch/component/coin-note.tsx";
 import TransferForm from "@/pages/batch/component/transfer-form.tsx";
 import { useAllContacts } from "@/store/contact/hooks";
 import {
-  queryExecutionHistorys,
   requestSedExecutionTransaction,
   sendStopped,
   updateSendState,
 } from "@/store/execution/execution-slice.ts";
 import {
   usePendingExecution,
+  usePendingSends,
   useRequesetSendTransactionResponse,
   useSending,
   useSendState,
@@ -46,7 +46,7 @@ import {
   Text,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconInfoCircle, IconPlus } from "@tabler/icons-react";
+import { IconInfoCircle, IconPlus, IconRefresh } from "@tabler/icons-react";
 import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
 
 import {
@@ -59,6 +59,7 @@ import { formatAmount } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { notify } from "@/utils/notify";
+import { canSendAgain, nextFee, toRecipients } from "@/utils/sent";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AddContact from "./component/add-contact";
 import ExecutionCard from "./component/execution-card";
@@ -69,12 +70,17 @@ import classes from "./component/send.module.css";
 import { setSendFilled } from "./send-filled";
 
 const DEFAULT_FEE = "0.3";
+const HIGH_FEE = "0.5";
 const FEE_PRESETS = [
   { value: "0.1", label: "Low · 0.1000" },
   { value: DEFAULT_FEE, label: "Normal · 0.3000" },
-  { value: "0.5", label: "High · 0.5000" },
+  { value: HIGH_FEE, label: "High · 0.5000" },
 ];
 const CUSTOM_FEE = "custom";
+
+function isPreset(fee: string): boolean {
+  return FEE_PRESETS.some((preset) => preset.value === fee);
+}
 
 function omitRow<T>(record: Record<number, T>, row: number): Record<number, T> {
   const next = { ...record };
@@ -123,6 +129,10 @@ export default function BatchTranferPage() {
   // True while the cheap lustration pre-check RPC is in flight (before proving).
   const [preflighting, setPreflighting] = useState(false);
   const [stopped, setStopped] = useState(false);
+  // The id of the payment that didn't go through and that this one replaces.
+  const [again, setAgain] = useState<string>();
+  const pendingSends = usePendingSends();
+  const firstTry = pendingSends.find((send) => send.txid === again);
   const balanceData = useBalanceData();
   const balanceWalletId = useBalanceWalletId();
   const contacts = useAllContacts();
@@ -137,15 +147,40 @@ export default function BatchTranferPage() {
     dispatch(querySendPassword());
   }, []);
   useEffect(() => {
-    const state = location.state as { recipient?: string; paymentRequest?: LinkReading } | null;
+    const state = location.state as {
+      recipient?: string;
+      paymentRequest?: LinkReading;
+      sendAgain?: string;
+    } | null;
     const recipient = state?.recipient;
-    if (state?.paymentRequest) {
+    if (state?.sendAgain) {
+      const send = pendingSends.find(({ txid }) => txid === state.sendAgain);
+      if (send && canSendAgain(send)) {
+        clearDatas();
+        setStopped(false);
+        setReviewOpen(false);
+        setAgain(send.txid);
+        setSendInputs(send.batchOutput);
+        const left = bigNumberMinus(
+          bigNumberPlusToString(
+            balanceData?.spendable_balance || "0",
+            amount_to_positive_fixed(send.payment.coins_amount)
+          ),
+          sentAmount(send.batchOutput)
+        );
+        const nextTry = nextFee(send.fee, HIGH_FEE, left);
+        setFee(nextTry);
+        setCustomFee(!isPreset(nextTry));
+      }
+      navigate(location.pathname, { replace: true, state: null });
+    } else if (state?.paymentRequest) {
       // From the payment link dialog, which said it replaces the recipients.
       setSendInputs([{ index: 0, toAddress: "", amount: "" }]);
       setLinkNotes({});
       setLinkErrors({});
       setStopped(false);
       setReviewOpen(false);
+      setAgain(undefined);
       applyReading(0, state.paymentRequest);
       // So that going back to this page does not fill it in again.
       navigate(location.pathname, { replace: true, state: null });
@@ -192,25 +227,19 @@ export default function BatchTranferPage() {
     notify.info("Coin selection cleared because you switched accounts.", "Selection cleared");
   }, [currentWalletID]);
 
-  useEffect(() => {
-    dispatch(queryExecutionHistorys({ addressId: currentWalletID, serverUrl }));
-  }, [dispatch, currentWalletID, serverUrl]);
-
-  // Refetch the pending list when a block lands (same gate the History page
-  // uses), so a confirmed transaction leaves "Pending transactions" on its
-  // own. The balance refresh for this case is wired app-wide via SYNC_FINISH;
-  // this list is Send-page-local state.
-  useEffect(() => {
-    if (latestBlock && syncedBlock && latestBlock <= syncedBlock) {
-      dispatch(queryExecutionHistorys({ addressId: currentWalletID, serverUrl }));
-    }
-  }, [latestBlock, syncedBlock, currentWalletID, serverUrl]);
-
   // --- Composing-time validation (feedback before the confirm modal) ---
-  const spendableBalance =
-    (balanceData?.spendable_balance ?? "0").toString().replace(/\.$/, "") || "0";
-  const pendingChange = (balanceData?.pending_change ?? "0").toString().replace(/\.$/, "") || "0";
-  const hasPendingChange = Number(pendingChange) > 0;
+  // Another try spends the coins of the first one, so they count as available.
+  const ownCoins = firstTry ? amount_to_positive_fixed(firstTry.payment.coins_amount) : "0";
+  const spendableBalance = bigNumberPlusToString(
+    (balanceData?.spendable_balance ?? "0").toString().replace(/\.$/, "") || "0",
+    ownCoins
+  );
+  const held = bigNumberMinus(
+    (balanceData?.held ?? "0").toString().replace(/\.$/, "") || "0",
+    ownCoins
+  );
+  const hasHeld = held > 0;
+  const someDropped = pendingSends.some((send) => send.payment.status === "Dropped");
   const feeInvalid = fee.toString().trim() === "" || Number.isNaN(Number(fee));
   const totalOut = sendInputs.reduce(
     (sum, item) => bigNumberPlusToString(sum, item.amount || "0"),
@@ -400,6 +429,7 @@ export default function BatchTranferPage() {
       input_rule: "maximum",
       inputs: selectedInputs,
       accept_lustrations: false,
+      replaces: again,
     } as SendTransactionParam;
 
     // Default to the user's own selection; the pre-check refines this to the exact
@@ -440,6 +470,7 @@ export default function BatchTranferPage() {
       input_rule: "maximum",
       inputs,
       accept_lustrations: acceptLustrations,
+      replaces: again,
       password,
     } as SendTransactionParam;
 
@@ -479,7 +510,8 @@ export default function BatchTranferPage() {
       // Refilled from the send's own record, as leaving the page clears the form.
       setSendInputs(stopping.recipients);
       setFee(stopping.fee);
-      setCustomFee(!FEE_PRESETS.some((preset) => preset.value === stopping.fee));
+      setCustomFee(!isPreset(stopping.fee));
+      setAgain(stopping.replaces);
       setStopped(true);
     } else if (outcome === "broadcasting") {
       notify.info("It was already on its way to the network.", "Too late to stop");
@@ -519,15 +551,38 @@ export default function BatchTranferPage() {
   // it again and wipe a coin selection carried in by navigation.
   const handledResponse = useRef(requesTransactionResponse);
   useEffect(() => {
-    if (handledResponse.current === requesTransactionResponse) return;
-    handledResponse.current = requesTransactionResponse;
-    handleRequesTransactionResponse();
-  }, [requesTransactionResponse]);
+    const answered = handledResponse.current !== requesTransactionResponse;
+    if (answered) {
+      handledResponse.current = requesTransactionResponse;
+      handleRequesTransactionResponse();
+      if (requesTransactionResponse.transaction) return;
+    }
+    if (again && !sending && firstTry?.payment.status !== "Dropped") endSendAgain(answered);
+  }, [requesTransactionResponse, again, sending, firstTry?.payment.status]);
+
+  // The first payment no longer allows another try: a block took it, or may
+  // take it after all. `told` when the answer to a send already says so.
+  function endSendAgain(told: boolean) {
+    if (firstTry?.payment.status === "Expired") {
+      // It can no longer go through, so what is filled in is safe to send.
+      setAgain(undefined);
+      return;
+    }
+    clearDatas();
+    setReviewOpen(false);
+    if (told) return;
+    notify.info(
+      firstTry
+        ? `Your first payment${toRecipients(firstTry, contacts)} is waiting for a block again.`
+        : "The first payment has changed. History shows where it stands.",
+      "Not sending again"
+    );
+  }
   function handleRequesTransactionResponse() {
     if (requesTransactionResponse && requesTransactionResponse.transaction) {
       clearDatas();
       // The broadcast moved coins into the pending bucket; refetch so the
-      // available figure and the "awaiting confirmation" hint update without
+      // available figure and the "held by payments" hint update without
       // requiring a page switch. The wallets list carries the accounts table's
       // cached per-account total (rewritten by the backend after the send), so
       // refetch it too — otherwise the table would disagree with the cards.
@@ -549,6 +604,7 @@ export default function BatchTranferPage() {
     setSelectedAmount("");
     setLinkNotes({});
     setLinkErrors({});
+    setAgain(undefined);
     dispatch(updateSendState(""));
   }
 
@@ -566,8 +622,7 @@ export default function BatchTranferPage() {
       –
     </Text>
   );
-  const feeChoice =
-    !customFee && FEE_PRESETS.some((preset) => preset.value === fee) ? fee : CUSTOM_FEE;
+  const feeChoice = !customFee && isPreset(fee) ? fee : CUSTOM_FEE;
   // The limit is a balance, so the sentence leaves it out while amounts are hidden.
   const limit = (value: string) => (amountsHidden ? "" : ` (${formatAmount(value)} NPT)`);
   // Why sending is off when no field explains it. Red only for a problem
@@ -597,8 +652,8 @@ export default function BatchTranferPage() {
             text: selectionKnown
               ? `Amounts plus fee exceed the value of the selected coins${limit(spendCeiling)}.`
               : `Amounts plus fee exceed what can be spent right now${limit(spendableBalance)}.` +
-                (hasPendingChange
-                  ? ` ${amountsHidden ? "Some coins are" : `${formatAmount(pendingChange)} NPT is`} awaiting confirmation and can be spent once your pending transaction confirms.`
+                (hasHeld
+                  ? ` ${amountsHidden ? "Some coins are" : `${formatAmount(held)} NPT is`} held by payments${someDropped ? "" : " and can be spent once a block has them"}.`
                   : ""),
           }
         : undefined;
@@ -686,7 +741,7 @@ export default function BatchTranferPage() {
     <WithTitlePageHeader
       title="Send"
       buttons={
-        // The same figure as Available on the Wallet page.
+        // The same figure as Available on the Wallet page, unless this is another try.
         <Box ta="right">
           <Text c="var(--ink-2)">
             Available{" "}
@@ -694,9 +749,9 @@ export default function BatchTranferPage() {
               <Amount value={spendableBalance} unit />
             </Text>
           </Text>
-          {hasPendingChange && (
+          {hasHeld && (
             <Text fz={13} c="var(--ink-2)">
-              <Amount value={pendingChange} /> awaiting confirmation
+              <Amount value={held} /> held by payments
             </Text>
           )}
         </Box>
@@ -736,6 +791,20 @@ export default function BatchTranferPage() {
                     <span>Stopped. Nothing was sent.</span>
                   </div>
                 )}
+                {again && firstTry && (
+                  <div className="note" style={{ alignItems: "center" }}>
+                    <IconRefresh size={18} />
+                    <span style={{ flex: 1 }}>
+                      <Text span inherit fw={620}>
+                        Sending again{toRecipients(firstTry, contacts)}.
+                      </Text>{" "}
+                      This replaces your first try.
+                    </span>
+                    <Button size="compact-xs" variant="subtle" onClick={clearDatas}>
+                      Cancel
+                    </Button>
+                  </div>
+                )}
                 {hasSelection && (
                   <div className="note" style={{ alignItems: "center" }}>
                     <span style={{ flex: 1 }}>
@@ -769,7 +838,8 @@ export default function BatchTranferPage() {
                   {sendInputs.map((item, index) => (
                     <Fragment key={item.index}>
                       <TransferForm
-                        showRemove={sendInputs.length > 1}
+                        fixed={!!again}
+                        showRemove={!again && sendInputs.length > 1}
                         addressError={
                           linkErrors[item.index] ??
                           (duplicateIndexes.has(index)
@@ -842,29 +912,32 @@ export default function BatchTranferPage() {
                       )}
                     </Fragment>
                   ))}
-                  <Button
-                    size="xs"
-                    variant="subtle"
-                    ml={-10}
-                    leftSection={<IconPlus size={15} />}
-                    onClick={() => {
-                      let newSendInput = {
-                        index: queryNextIndex(),
-                        toAddress: "",
-                        amount: "",
-                      };
-                      setSendInputs([...sendInputs, newSendInput]);
-                    }}
-                  >
-                    Add recipient
-                  </Button>
+                  {!again && (
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      ml={-10}
+                      leftSection={<IconPlus size={15} />}
+                      onClick={() => {
+                        let newSendInput = {
+                          index: queryNextIndex(),
+                          toAddress: "",
+                          amount: "",
+                        };
+                        setSendInputs([...sendInputs, newSendInput]);
+                      }}
+                    >
+                      Add recipient
+                    </Button>
+                  )}
                 </div>
 
                 {hasAnyAmount && !feeInvalid && !overBalance && (
                   <CoinNote
                     total={totalWithFee}
                     fee={fee}
-                    selectedCoins={selectedInputs.length}
+                    selectedCoins={firstTry?.payment.coins ?? selectedInputs.length}
+                    again={!!firstTry}
                     single={sendInputs.length === 1}
                     onUse={(amount) => setSendInputs((prev) => [{ ...prev[0], amount }])}
                   />
@@ -907,7 +980,9 @@ export default function BatchTranferPage() {
                     />
                   )}
                   <Text fz={13} c="var(--ink-2)" mt={10}>
-                    A higher fee makes miners more likely to pick the transaction up sooner.
+                    {firstTry
+                      ? `${amountsHidden ? "" : `Your first try paid ${formatAmount(firstTry.fee)}. `}A higher fee makes a block more likely to take it.`
+                      : "A higher fee makes miners more likely to pick the transaction up sooner."}
                   </Text>
                 </div>
               </>

@@ -40,11 +40,13 @@ use tower_http::trace::TraceLayer;
 use tracing::*;
 use transaction_status::forget_tx;
 use transaction_status::get_pending_transaction;
+use transaction_status::remove_expired;
 
 use crate::config::consts::RPC_PORT;
 use crate::config::Config;
 use crate::service::get_state;
 use crate::wallet::balance::WalletHistory;
+use crate::wallet::incoming_payments::IncomingPayment;
 use crate::wallet::keys::AddressRecord;
 use crate::wallet::send_stop::StopOutcome;
 use crate::wallet::sync::SyncState;
@@ -104,20 +106,33 @@ impl RpcHandler {
 /// 34-decimal amounts survive the trip to the frontend.
 ///
 /// The time-locked balance is not returned directly; it is derivable as:
-/// `locked = total_balance - spendable_balance - pending_change`.
+/// `locked = total_balance - spendable_balance - held`.
 #[derive(Debug, Serialize)]
 pub(crate) struct WalletBalance {
     /// Balance right now excluding locked coins and coins tied up
     /// in outgoing pending transactions.
     pub(crate) spendable_balance: String,
-    /// Change receivable from pending outgoing transactions
-    pub(crate) pending_change: String,
-    /// Total balance including locked coins, as it will stand once all
-    /// outgoing pending transactions are confirmed.
+    /// Change receivable from pending outgoing transactions, and the coins of
+    /// those the node dropped.
+    pub(crate) held: String,
+    /// Total balance including locked coins, as it will stand once the outgoing
+    /// pending transactions that the node has not dropped are confirmed.
     pub(crate) total_balance: String,
     /// The account these figures were read from. It can differ from the active
     /// one while an account switch is under way.
     pub(crate) wallet_id: i64,
+}
+
+/// Payments to the account that no block has taken and those of the last few
+/// blocks, returned by `GET /rpc/wallet/incoming` and
+/// `GET /rpc/mempool/incoming`.
+#[derive(Debug, Serialize)]
+pub(crate) struct IncomingPayments {
+    pub(crate) payments: Vec<IncomingPayment>,
+    /// The account they belong to, as in [`WalletBalance`].
+    pub(crate) wallet_id: i64,
+    /// Whether the node shows its mempool. None until that is known.
+    pub(crate) mempool_shown: Option<bool>,
 }
 
 pub(crate) struct WalletRpcImpl;
@@ -131,10 +146,10 @@ pub(crate) trait WalletRpc {
 
     async fn wallet_balance() -> Result<WalletBalance, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
-        let (spendable_balance, pending_change, total_balance) = wallet.get_all_balance().await?;
+        let (spendable_balance, held, total_balance) = wallet.get_all_balance().await?;
         Ok(WalletBalance {
             spendable_balance: spendable_balance.display_lossless(),
-            pending_change: pending_change.display_lossless(),
+            held: held.display_lossless(),
             total_balance: total_balance.display_lossless(),
             wallet_id: wallet.id,
         })
@@ -149,6 +164,29 @@ pub(crate) trait WalletRpc {
         let history = wallet.get_balance_history().await?;
         Ok(history)
     }
+    /// The incoming payments on record. Empty if the node does not show its
+    /// mempool, since the wallet then cannot tell what becomes of them.
+    async fn incoming_payments() -> Result<IncomingPayments, RestError> {
+        let wallet = &get_state::<Arc<SyncState>>().wallet;
+        let mempool_shown = wallet.mempool_shown();
+        let payments = if mempool_shown == Some(false) {
+            vec![]
+        } else {
+            wallet.incoming_payments().await?
+        };
+        Ok(IncomingPayments {
+            payments,
+            wallet_id: wallet.id,
+            mempool_shown,
+        })
+    }
+
+    /// The incoming payments after a look in the node's mempool.
+    async fn look_for_payments() -> Result<IncomingPayments, RestError> {
+        get_state::<Arc<SyncState>>().look_for_payments().await?;
+        Self::incoming_payments().await
+    }
+
     async fn avaliable_utxos() -> Result<Vec<Utxo>, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
         let mut utxos = {
@@ -319,6 +357,7 @@ pub(crate) trait WalletRpc {
                 rule,
                 params.inputs,
                 params.accept_lustrations,
+                params.replaces,
             )
             .await
             .map_err(|e| anyhow!("{}", e))?;
@@ -371,7 +410,7 @@ pub(crate) trait WalletRpc {
         };
 
         let (requires_lustration, input_ids) = wallet
-            .requires_lustration(outputs, fee, rule, params.inputs)
+            .requires_lustration(outputs, fee, rule, params.inputs, params.replaces)
             .await
             .map_err(|e| RestError(e.to_string()))?;
 
@@ -406,8 +445,11 @@ pub(crate) async fn start_rpc_server() -> Result<(), anyhow::Error> {
             .route("/rpc/wallet/address/{index}", get(wallet_address))
             .route("/rpc/wallet/history", get(history))
             .route("/rpc/wallet/available_utxos", get(avaliable_utxos))
+            .route("/rpc/wallet/incoming", get(incoming_payments))
+            .route("/rpc/mempool/incoming", get(look_for_payments))
             .route("/rpc/mempool/pendingtx", get(get_pending_transaction))
             .route("/rpc/forget_tx/{id}", get(forget_tx))
+            .route("/rpc/remove_expired/{id}", get(remove_expired))
             .route("/rpc/send", post(send_to_address))
             .route("/rpc/send/stop", post(stop_send))
             .route("/rpc/requires_lustration", post(requires_lustration))
@@ -456,7 +498,10 @@ async fn log_middleware(
 ) -> Result<Response, StatusCode> {
     let path = request.uri().path().to_string();
     match path.as_str() {
-        "/rpc/scan/state" | "/rpc/block/tip_height" => {}
+        "/rpc/scan/state"
+        | "/rpc/block/tip_height"
+        | "/rpc/mempool/incoming"
+        | "/rpc/mempool/pendingtx" => {}
         _ => {
             info!(
                 "Received '{} {}' from '{addr}'",
@@ -532,6 +577,18 @@ async fn history() -> Result<ErasedJson, RestError> {
     Ok(ErasedJson::pretty(WalletRpcImpl::history().await?))
 }
 
+async fn incoming_payments() -> Result<ErasedJson, RestError> {
+    Ok(ErasedJson::pretty(
+        WalletRpcImpl::incoming_payments().await?,
+    ))
+}
+
+async fn look_for_payments() -> Result<ErasedJson, RestError> {
+    Ok(ErasedJson::pretty(
+        WalletRpcImpl::look_for_payments().await?,
+    ))
+}
+
 #[derive(Serialize, Deserialize)]
 pub(crate) struct SendToAddressParams {
     pub(crate) outputs: Vec<Output>,
@@ -540,6 +597,9 @@ pub(crate) struct SendToAddressParams {
     #[serde(default)]
     pub(crate) inputs: Vec<i64>,
     pub(crate) accept_lustrations: bool,
+    /// The id of the dropped payment that this is another try of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) replaces: Option<String>,
     /// The wallet password; needed unless "Password to send" is off in Settings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) password: Option<String>,

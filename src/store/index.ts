@@ -5,6 +5,7 @@ import authSlice from "./auth/auth-slice";
 import contactSlice from "./contact/contact-slice";
 import executionSlice from "./execution/execution-slice";
 import historySlice from "./history/history-slice";
+import incomingSlice from "./incoming/incoming-slice";
 import logSlice from "./log/log-slice";
 import settingsSlice from "./settings/settings-slice";
 import syncSlice from "./sync/sync-slice";
@@ -15,6 +16,7 @@ export const store = configureStore({
     wallet: walletSlice,
     about: aboutSlice,
     history: historySlice,
+    incoming: incomingSlice,
     settings: settingsSlice,
     auth: authSlice,
     log: logSlice,

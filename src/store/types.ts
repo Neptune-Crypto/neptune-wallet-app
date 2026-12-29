@@ -1,10 +1,12 @@
 import { Contact } from "@/database/types/contact";
 import { ExecutionHistory } from "@/database/types/localhistory";
 import {
+  IncomingPayment,
   OutputInfo,
   ReceivedOn,
   SendInputItem,
   SendTransactionResponse,
+  SentPayment,
   WalletBalanceData,
 } from "@/utils/api/types";
 import { RestoreNotice, RestoreProgress } from "@/utils/restore";
@@ -63,6 +65,13 @@ export interface HistoryState {
   inExecutionTx: Transaction | null;
 }
 
+export interface IncomingPaymentsState {
+  payments: IncomingPayment[];
+  /** The account they belong to; -1 before the first fetch. */
+  walletId: number;
+  mempoolShown: boolean | null;
+}
+
 export interface Transaction {
   status: string;
   id: string;
@@ -117,6 +126,10 @@ export interface MerageHistory {
   utxos: HistoryUtxo[];
   /** The wallet's own addresses that coins in this block came in on. */
   receivedOn?: ReceivedOn[];
+  /** For a single payment, when the wallet saw it, if that was before the block. */
+  detectedAt?: number;
+  /** For a send made in this app, when it was sent. */
+  sentAt?: number;
 }
 
 export interface HistoryUtxo {
@@ -207,6 +220,11 @@ export interface SyncingData {
   restore_notice?: RestoreNotice | null;
 }
 
+/** A send that no block has taken: this app's record of it, and its state. */
+export interface PendingSend extends ExecutionHistory {
+  payment: SentPayment;
+}
+
 export interface SendInFlight {
   // Matches a result to this send: a stopped send's result arrives later and is ignored.
   requestId: string;
@@ -214,11 +232,14 @@ export interface SendInFlight {
   walletId: number;
   recipients: SendInputItem[];
   fee: string;
+  /** The payment that this is another try of. */
+  replaces?: string;
 }
 
 export interface ExecutionState {
   loadingExecution: boolean;
-  executionData: ExecutionHistory[];
+  executionData: PendingSend[];
+  executionSeq: number;
   // Which account executionData belongs to. The Send page renders the pending
   // list only when this matches the active account — otherwise a stale list
   // from the previously active account flashes until the refetch lands.
@@ -235,6 +256,8 @@ export interface ExecutionState {
     // (publishing their amount and owning address); the Send page prompts and
     // retries just-in-time.
     requiresLustration?: boolean;
+    /** Whether it was another try of a payment that didn't go through. */
+    again?: boolean;
   };
 }
 

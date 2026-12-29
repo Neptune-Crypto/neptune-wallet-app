@@ -9,10 +9,17 @@ export const WALLET_ACTIVITY_HISTORY = "/rpc/wallet/history";
 
 export const WALLET_AVAILABLE_UTXOS = "/rpc/wallet/available_utxos";
 
+// The account's incoming payments, as the wallet has them on record
+export const WALLET_INCOMING = "/rpc/wallet/incoming";
+// The same, after a look in the node's mempool
+export const MEMPOOL_INCOMING = "/rpc/mempool/incoming";
+
 // Transaction history in progress
 export const WALLET_PENDING_HISTORY = "/rpc/mempool/pendingtx";
-// Cancel transaction /rpc/forget_tx/${txid}
+// Free the coins of a payment /rpc/forget_tx/${txid}
 export const WALLET_FORGET_TX = "/rpc/forget_tx/";
+// Remove an expired payment, sent or incoming /rpc/remove_expired/${id}
+export const WALLET_REMOVE_EXPIRED = "/rpc/remove_expired/";
 // Send transaction
 export const WALLET_SEND_TRANSACTION = "/rpc/send";
 // Stops the send under way, unless it is already being broadcast

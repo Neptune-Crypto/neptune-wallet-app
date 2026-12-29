@@ -7,6 +7,7 @@ import { Flex } from "@mantine/core";
 import { useEffect } from "react";
 import AddAccountButton from "./component/add-account-button";
 import BalanceCard from "./component/balanceCard";
+import SentNote from "./component/sent-note";
 import WalletTable from "./component/walletTable";
 
 export default function WalletPage() {
@@ -30,7 +31,10 @@ export default function WalletPage() {
       {/* A wider gap than inside either block, so the active account and the
           list of accounts read as two groups. */}
       <Flex direction={"column"} style={{ width: "100%", flex: 1, minHeight: 0 }} gap={28}>
-        <BalanceCard />
+        <div>
+          <BalanceCard />
+          <SentNote />
+        </div>
         <WalletTable />
       </Flex>
     </WithTitlePageHeader>

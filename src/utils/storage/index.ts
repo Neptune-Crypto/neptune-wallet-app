@@ -2,7 +2,6 @@ import {
   add_contact_address_execute,
   add_execution_history_execute,
   delete_contact_address_execute,
-  delete_execution_history_execute,
   get_contact_list_execute,
   get_execution_history_execute,
   update_contact_address_execute,
@@ -135,18 +134,6 @@ export async function addExecutionHistory({ localHistory }: { localHistory: Exec
   } catch (error: any) {
     console.log("Failed to insert execution history:", error);
     notify.error(error, "Please try again.", "Couldn't save transaction record");
-    return false;
-  }
-}
-
-export async function deleteExecutionHistory({ txid }: { txid: string }): Promise<boolean> {
-  const params = [txid];
-  try {
-    await delete_execution_history_execute(params);
-    return true;
-  } catch (error: any) {
-    console.log("Failed to delete execution history element:", error);
-    notify.error(error, "Please try again.", "Couldn't remove transaction record");
     return false;
   }
 }

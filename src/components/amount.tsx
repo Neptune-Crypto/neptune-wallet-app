@@ -12,6 +12,8 @@ interface AmountProps {
   unit?: boolean;
   /** Green, for money coming in. */
   incoming?: boolean;
+  /** Greyed and struck through, for money that did not move after all. */
+  gone?: boolean;
   /** Stays readable while amounts are hidden: a figure the user is entering or confirming. */
   shown?: boolean;
   fw?: number;
@@ -20,7 +22,16 @@ interface AmountProps {
 
 // Every standalone NPT figure goes through this component; inside a sentence
 // or a label, formatAmount gives the same format as plain text.
-export default function Amount({ value, signed, unit, incoming, shown, fw, style }: AmountProps) {
+export default function Amount({
+  value,
+  signed,
+  unit,
+  incoming,
+  gone,
+  shown,
+  fw,
+  style,
+}: AmountProps) {
   const { sign, whole, decimals } = amountParts(value, signed);
   const [hidden] = useHideAmounts();
   if (hidden && !shown) {
@@ -36,6 +47,7 @@ export default function Amount({ value, signed, unit, incoming, shown, fw, style
     <span
       className="amount"
       data-incoming={incoming || undefined}
+      data-gone={gone || undefined}
       style={{ fontWeight: fw, ...style }}
     >
       {sign}
