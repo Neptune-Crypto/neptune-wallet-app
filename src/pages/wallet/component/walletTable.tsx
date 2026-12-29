@@ -177,7 +177,7 @@ function DeleteAccountConfirm({
   return (
     <Flex direction={"column"} gap={16}>
       <Text>
-        "{wallet.name}" and its secret key are erased from this computer. Without your seed phrase
+        The account and its secret key are erased from this computer. Without your seed phrase
         backup, you will permanently lose access to its funds.
       </Text>
       {note.warn ? (
@@ -299,7 +299,7 @@ export default function WalletTable() {
       return;
     }
     modals.open({
-      title: "Delete this account?",
+      title: `Delete "${wallet.name}"?`,
       children: (
         <DeleteAccountConfirm
           wallet={wallet}

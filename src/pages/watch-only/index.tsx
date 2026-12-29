@@ -184,11 +184,11 @@ export default function WatchOnlyPage() {
 
   function confirmRemove(item: WatchOnlyAddressRecord) {
     openConfirm({
-      title: "Stop watching this address?",
+      title: `Stop watching "${item.name}"?`,
       children: (
         <Text>
-          "{item.name}" is removed from this list. The address and its funds are not affected. If
-          you add it again later, earlier payments only show after a rescan.
+          It is removed from this list. The address and its funds are not affected. If you add it
+          again later, earlier payments only show after a rescan.
         </Text>
       ),
       labels: { confirm: "Remove", cancel: "Cancel" },

@@ -91,11 +91,10 @@ export default function ContactTable() {
   // Deleting a saved payment address is destructive; require confirmation.
   function confirmDelete(contact: Contact) {
     openConfirm({
-      title: "Delete this contact?",
+      title: `Delete "${contact.aliasName}"?`,
       children: (
         <Text>
-          "{contact.aliasName}" is removed from your contacts. To add it again you will need its
-          address.
+          The contact is removed from your list. To add it again you will need its address.
         </Text>
       ),
       labels: { confirm: "Delete", cancel: "Cancel" },
