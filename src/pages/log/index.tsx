@@ -1,34 +1,30 @@
-import { clear_logs, set_log_level } from "@/commands/log";
+import { clear_logs } from "@/commands/log";
 import EmptyTable from "@/components/empty-table";
-import { LOG_LEVELS } from "@/constant";
 import { useBuildInfo, useVersion } from "@/store/about/hooks";
 import { useAppDispatch } from "@/store/hooks";
 import { useLogs } from "@/store/log/hooks";
 import { queryLogMessages } from "@/store/log/log-slice";
 import { useSettingActionData } from "@/store/settings/hooks";
-import { querySettingActionData } from "@/store/settings/settings-slice";
 import { formatDayHeading } from "@/utils/format";
-import { logHeading, LogLine, parseLogLine } from "@/utils/log-line";
-import { notify } from "@/utils/notify";
-import { useTailScroll } from "@/utils/use-tail-scroll";
 import {
-  Button,
-  CopyButton,
-  Flex,
-  ScrollArea,
-  SegmentedControl,
-  Select,
-  Text,
-  TextInput,
-} from "@mantine/core";
+  LOG_FILTERS,
+  LogFilter,
+  logHeading,
+  LogLine,
+  parseLogLine,
+  passesFilter,
+} from "@/utils/log-line";
+import { useTailScroll } from "@/utils/use-tail-scroll";
+import { Button, CopyButton, Flex, ScrollArea, SegmentedControl, TextInput } from "@mantine/core";
 import { IconArrowDown, IconCheck, IconCopy, IconSearch } from "@tabler/icons-react";
 import { memo, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import classes from "./log.module.css";
 
-const LEVEL_FILTERS: Record<string, string | null> = {
-  All: null,
-  Warnings: "WARN",
-  Errors: "ERROR",
+const NOTHING_TO_SHOW: Record<LogFilter, string> = {
+  Errors: "No errors",
+  Warnings: "No warnings or errors",
+  Info: "No messages",
+  Debug: "No messages",
 };
 
 // Memoized so a new line leaves the rows above alone.
@@ -69,30 +65,21 @@ function rowsByDay(lines: [string, LogLine][]) {
 export function LogView() {
   const dispatch = useAppDispatch();
   const logs = useLogs();
-  const [levelFilter, setLevelFilter] = useState("All");
+  const [filter, setFilter] = useState<LogFilter>("Info");
+  const details = filter === "Debug";
   const [query, setQuery] = useState("");
-  const { logLevel, system } = useSettingActionData();
+  const { system } = useSettingActionData();
   const version = useVersion();
   const commit = useBuildInfo()?.commit;
 
-  async function changeLogLevel(value: string | null) {
-    if (!value) return;
-    try {
-      await set_log_level(value);
-      dispatch(querySettingActionData());
-    } catch (error: any) {
-      notify.error(error, "Please try again.", "Couldn't change log level");
-    }
-  }
-
   useEffect(() => {
-    // Fetch immediately on open (the interval's first tick is only after 1s).
-    dispatch(queryLogMessages());
+    // Fetch immediately, as the interval's first tick is only after 1s.
+    dispatch(queryLogMessages(details));
     const timerId = setInterval(() => {
-      dispatch(queryLogMessages());
+      dispatch(queryLogMessages(details));
     }, 1000);
     return () => clearInterval(timerId);
-  }, [dispatch]);
+  }, [dispatch, details]);
 
   // Each line with its key: the raw text, numbered when it repeats. A line already
   // parsed keeps both, so it is not parsed again and its row can skip rendering.
@@ -107,22 +94,19 @@ export function LogView() {
     return [...next];
   }, [logs]);
   const shown = useMemo(() => {
-    const level = LEVEL_FILTERS[levelFilter];
     const needle = query.trim().toLowerCase();
     return lines.filter(
       ([, line]) =>
-        (!level || line.level === level) &&
-        (needle === "" || line.text.toLowerCase().includes(needle))
+        passesFilter(line, filter) && (needle === "" || line.text.toLowerCase().includes(needle))
     );
-  }, [lines, levelFilter, query]);
+  }, [lines, filter, query]);
   const rows = useMemo(() => rowsByDay(shown), [shown]);
 
   const { viewport, list, atEnd, onScroll, toEnd } = useTailScroll(shown, classes.line);
 
   function emptyMessage() {
-    if (lines.length === 0) return "The log is empty";
-    if (query.trim() !== "") return "Nothing matches the search";
-    return `No ${levelFilter.toLowerCase()}`;
+    if (lines.length > 0 && query.trim() !== "") return "Nothing matches the search";
+    return NOTHING_TO_SHOW[filter];
   }
 
   return (
@@ -131,9 +115,9 @@ export function LogView() {
         <Flex direction="row" align="center" gap={10}>
           <SegmentedControl
             aria-label="Show"
-            data={Object.keys(LEVEL_FILTERS)}
-            value={levelFilter}
-            onChange={setLevelFilter}
+            data={[...LOG_FILTERS]}
+            value={filter}
+            onChange={(value) => setFilter(value as LogFilter)}
           />
           <TextInput
             w={240}
@@ -145,17 +129,6 @@ export function LogView() {
           />
         </Flex>
         <Flex direction="row" align="center" gap={10}>
-          <Flex direction="row" align="center" gap={8} mr={6}>
-            <Text c="var(--ink-2)">Record</Text>
-            <Select
-              aria-label="Log level to record"
-              w={120}
-              allowDeselect={false}
-              data={LOG_LEVELS}
-              value={logLevel || null}
-              onChange={changeLogLevel}
-            />
-          </Flex>
           <CopyButton
             value={[
               logHeading(version, commit, system),
@@ -181,7 +154,7 @@ export function LogView() {
             disabled={lines.length === 0}
             onClick={async () => {
               await clear_logs();
-              dispatch(queryLogMessages());
+              dispatch(queryLogMessages(details));
             }}
           >
             Clear

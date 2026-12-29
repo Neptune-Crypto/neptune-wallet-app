@@ -9,7 +9,6 @@ import {
   get_rest_url,
   npt_price,
 } from "@/commands/config";
-import { get_log_level } from "@/commands/log";
 import { get_platform, os_info } from "@/commands/os";
 import { get_send_password_required } from "@/commands/password";
 import { LinkHandler, paymentLinkHandler } from "@/commands/payment-link";
@@ -23,7 +22,6 @@ const initialState: SettingsState = {
   acctionData: {
     serverUrl: "",
     network: "",
-    logLevel: "",
     remoteUrl: "",
     password: "",
     system: {
@@ -136,7 +134,6 @@ export const querySettingActionData = createAsyncThunk<{
   let newData = {
     serverUrl: "",
     network: "",
-    logLevel: "",
     remoteUrl: "",
     password: "",
     system: {
@@ -148,13 +145,7 @@ export const querySettingActionData = createAsyncThunk<{
       architecture: "",
     },
   } as SettingActionData;
-  let requestFunctions = [
-    get_server_url(),
-    get_network(),
-    os_info(),
-    get_rest_url(),
-    get_log_level(),
-  ];
+  let requestFunctions = [get_server_url(), get_network(), os_info(), get_rest_url()];
   let results = await Promise.allSettled(requestFunctions);
   results.forEach((result, index) => {
     switch (index) {
@@ -179,11 +170,6 @@ export const querySettingActionData = createAsyncThunk<{
       case 3:
         if (result.status === "fulfilled") {
           newData.remoteUrl = result.value.toString();
-        }
-        break;
-      case 4:
-        if (result.status === "fulfilled") {
-          newData.logLevel = result.value.toString();
         }
         break;
     }

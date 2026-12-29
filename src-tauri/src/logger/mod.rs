@@ -3,40 +3,75 @@ use std::io::Write;
 use std::str::FromStr;
 use std::sync::Mutex;
 
-use once_cell::sync::OnceCell;
+use tracing::Level;
+use tracing::Metadata;
 use tracing_subscriber::filter;
+use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::fmt::{self};
 use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::reload;
 use tracing_subscriber::util::SubscriberInitExt;
 
-#[cfg(feature = "gui")]
-use crate::config::Config;
+/// How many lines each list of the log keeps.
+const MAX_LINES: usize = 5_000;
 
-static LOG_HANDLER: OnceCell<
-    Mutex<
-        tracing_subscriber::reload::Handle<
-            tracing_subscriber::filter::Targets,
-            tracing_subscriber::Registry,
-        >,
-    >,
-> = OnceCell::new();
-static LOGS: OnceCell<Mutex<VecDeque<Vec<u8>>>> = OnceCell::new();
+static LOG: Mutex<Log> = Mutex::new(Log::new());
 
-struct MemoryLogger {
-    max_lines: usize,
+/// The log, which is only held in memory. Debug and Trace lines have a list of
+/// their own, as there are enough of them to push all others out.
+struct Log {
+    events: VecDeque<(u64, String)>,
+    details: VecDeque<(u64, String)>,
+    /// How many lines were ever added. It gives each line its number, which
+    /// puts the lines of both lists in order.
+    num_added: u64,
 }
 
-impl MemoryLogger {
-    fn new(max_lines: usize) -> Self {
-        MemoryLogger { max_lines }
+impl Log {
+    const fn new() -> Self {
+        Self {
+            events: VecDeque::new(),
+            details: VecDeque::new(),
+            num_added: 0,
+        }
+    }
+
+    fn add(&mut self, line: String, is_detail: bool) {
+        let list = if is_detail {
+            &mut self.details
+        } else {
+            &mut self.events
+        };
+        if list.len() == MAX_LINES {
+            list.pop_front();
+        }
+        list.push_back((self.num_added, line));
+        self.num_added += 1;
+    }
+
+    fn lines(&self, with_details: bool) -> Vec<String> {
+        let details = with_details.then_some(&self.details).into_iter().flatten();
+        let mut lines: Vec<_> = self.events.iter().chain(details).collect();
+        lines.sort_by_key(|(number, _)| *number);
+        lines.into_iter().map(|(_, line)| line.clone()).collect()
+    }
+
+    fn clear(&mut self) {
+        self.events.clear();
+        self.details.clear();
     }
 }
 
-impl Write for MemoryLogger {
+struct MemoryLogger;
+
+/// Adds to the log. The fmt layer writes each line in one go.
+struct LineWriter {
+    is_detail: bool,
+}
+
+impl Write for LineWriter {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        let log_entry = buf.to_owned();
+        let line = String::from_utf8_lossy(buf).into_owned();
 
         let debug = cfg!(any(
             feature = "dev-release",
@@ -44,14 +79,10 @@ impl Write for MemoryLogger {
             debug_assertions
         )) || std::env::var("DEBUG").is_ok();
         if debug {
-            std::io::stdout().write_all(buf)?;
+            std::io::stdout().write_all(line.as_bytes())?;
         }
 
-        let mut logs = unsafe { LOGS.get_unchecked() }.lock().unwrap();
-        logs.push_back(log_entry);
-        while logs.len() > self.max_lines {
-            logs.pop_front();
-        }
+        LOG.lock().unwrap().add(line, self.is_detail);
         Ok(buf.len())
     }
 
@@ -61,88 +92,52 @@ impl Write for MemoryLogger {
 }
 
 impl<'a> MakeWriter<'a> for MemoryLogger {
-    type Writer = Self;
+    type Writer = LineWriter;
 
-    fn make_writer(&'a self) -> Self::Writer {
-        MemoryLogger::new(self.max_lines)
+    fn make_writer(&'a self) -> LineWriter {
+        LineWriter { is_detail: false }
+    }
+
+    fn make_writer_for(&'a self, meta: &Metadata<'_>) -> LineWriter {
+        LineWriter {
+            is_detail: *meta.level() > Level::INFO,
+        }
     }
 }
 
-pub(crate) fn setup_logger(level: Option<String>, max_lines: usize) -> anyhow::Result<()> {
-    let target_filter = build_target_filter(&level.unwrap_or("info".to_string()));
-    let (filter, reload_handle) = reload::Layer::new(target_filter);
-    let _ = LOG_HANDLER.set(Mutex::new(reload_handle));
-
-    let fmt = {
-        let _ = LOGS.set(Mutex::new(VecDeque::with_capacity(max_lines)));
-        let logger = MemoryLogger::new(max_lines);
-        fmt::Layer::default().with_writer(logger)
-    };
-
-    tracing_subscriber::registry().with(filter).with(fmt).init();
-
-    Ok(())
+/// Starts to record lines up to `level`.
+pub(crate) fn setup_logger(level: &str) {
+    let fmt = fmt::Layer::default().with_writer(MemoryLogger);
+    tracing_subscriber::registry()
+        .with(build_target_filter(level))
+        .with(fmt)
+        .init();
 }
 
 fn build_target_filter(level: &str) -> tracing_subscriber::filter::Targets {
-    let level_filter = match filter::LevelFilter::from_str(level) {
-        Ok(level) => level,
-        Err(_) => filter::LevelFilter::INFO,
-    };
+    let level = LevelFilter::from_str(level).unwrap_or(LevelFilter::DEBUG);
     filter::Targets::new().with_targets(vec![
-        ("neptune_cash", level_filter),
-        ("neptune_wallet", level_filter),
-        ("wallet", level_filter),
-        ("hyper_util", filter::LevelFilter::WARN),
-        ("tower_http", filter::LevelFilter::WARN),
-        ("reqwest", filter::LevelFilter::WARN),
+        ("neptune_cash", level),
+        ("neptune_wallet", level),
+        ("wallet", level),
+        ("hyper_util", LevelFilter::WARN),
+        ("tower_http", LevelFilter::WARN),
+        ("reqwest", LevelFilter::WARN),
     ])
 }
 
+/// The lines of the log, the oldest first. Those at Debug and Trace are left
+/// out unless `details` is set.
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg_attr(not(feature = "gui"), allow(unused))]
-pub(crate) fn get_logs() -> Vec<String> {
-    let logs = unsafe { LOGS.get_unchecked() }.lock().unwrap();
-    logs.iter()
-        .map(|s| unsafe { String::from_utf8_unchecked(s.to_owned()) })
-        .collect()
+pub(crate) fn get_logs(details: bool) -> Vec<String> {
+    LOG.lock().unwrap().lines(details)
 }
 
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg(feature = "gui")]
 pub(crate) fn clear_logs() {
-    let mut logs = unsafe { LOGS.get_unchecked() }.lock().unwrap();
-    logs.clear();
-}
-
-#[cfg_attr(feature = "gui", tauri::command)]
-#[cfg(feature = "gui")]
-pub(crate) fn set_log_level(level: &str) {
-    let handler = LOG_HANDLER.get().unwrap().lock().unwrap();
-    if let Err(e) = handler.reload(build_target_filter(level)) {
-        tracing::error!("Failed to reload log handler: {}", e);
-    };
-    let config = crate::service::get_state::<std::sync::Arc<Config>>();
-
-    // TODO: No idea how to fix this problem.
-    #[expect(clippy::let_underscore_future)]
-    let _ = config.set_log_level(level);
-}
-
-#[cfg_attr(feature = "gui", tauri::command)]
-#[cfg(feature = "gui")]
-pub(crate) fn get_log_level() -> String {
-    let handler = LOG_HANDLER.get().unwrap().lock().unwrap();
-    let current = handler.clone_current();
-    if let Some(level) = current {
-        return level
-            .iter()
-            .find(|(target, _)| *target == "neptune_wallet")
-            .unwrap()
-            .1
-            .to_string();
-    }
-    "info".to_string()
+    LOG.lock().unwrap().clear();
 }
 
 #[cfg_attr(feature = "gui", tauri::command)]
@@ -155,5 +150,56 @@ pub(crate) fn log(level: &str, message: &str) {
         "warn" => tracing::warn!("{}", message),
         "error" => tracing::error!("{}", message),
         _ => (),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn details_do_not_push_out_an_error() {
+        let mut log = Log::new();
+        log.add("the scan started".to_string(), false);
+        for number in 0..MAX_LINES + 10 {
+            log.add(format!("detail {number}"), true);
+        }
+        log.add("an error".to_string(), false);
+
+        assert_eq!(vec!["the scan started", "an error"], log.lines(false));
+
+        let all = log.lines(true);
+        assert_eq!(MAX_LINES + 2, all.len());
+        assert_eq!(["the scan started", "detail 10"], all[..2]);
+        assert_eq!("an error", all[MAX_LINES + 1]);
+
+        log.clear();
+        assert!(log.lines(true).is_empty());
+    }
+
+    #[test]
+    fn only_debug_and_trace_lines_are_details() {
+        let subscriber = tracing_subscriber::registry()
+            .with(build_target_filter("trace"))
+            .with(fmt::Layer::default().with_writer(MemoryLogger));
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::trace!(target: "wallet", "marked trace");
+            tracing::debug!(target: "wallet", "marked debug");
+            tracing::info!(target: "wallet", "marked info");
+            tracing::warn!(target: "wallet", "marked warn");
+            tracing::error!(target: "wallet", "marked error");
+        });
+
+        let marked = |details| -> Vec<String> {
+            let lines = get_logs(details).into_iter();
+            lines
+                .filter_map(|line| Some(line.split_once("marked ")?.1.trim_end().to_string()))
+                .collect()
+        };
+        assert_eq!(["info", "warn", "error"], marked(false)[..]);
+        assert_eq!(
+            ["trace", "debug", "info", "warn", "error"],
+            marked(true)[..]
+        );
     }
 }

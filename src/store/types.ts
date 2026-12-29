@@ -178,7 +178,6 @@ export interface BlockCacheFile {
 export interface SettingActionData {
   serverUrl: string;
   network: string;
-  logLevel: string;
   remoteUrl: string;
   password: string;
   system: Info;

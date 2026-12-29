@@ -14,6 +14,20 @@ export interface LogLine {
   text: string;
 }
 
+/** What the log page can show. Each choice includes the more serious lines. */
+export const LOG_FILTERS = ["Errors", "Warnings", "Info", "Debug"] as const;
+export type LogFilter = (typeof LOG_FILTERS)[number];
+
+const LEVELS: Record<Exclude<LogFilter, "Debug">, LogLine["level"][]> = {
+  Errors: ["ERROR"],
+  Warnings: ["ERROR", "WARN"],
+  Info: ["ERROR", "WARN", "INFO"],
+};
+
+/** Debug leaves nothing out. */
+export const passesFilter = (line: LogLine, filter: LogFilter) =>
+  filter === "Debug" || LEVELS[filter].includes(line.level);
+
 const ANSI = /\u001b\[[0-9;]*m/g;
 const HEAD =
   /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(\.\d+)?(Z)?\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+(.*)$/s;

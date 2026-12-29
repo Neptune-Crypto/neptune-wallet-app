@@ -22,9 +22,6 @@ pub(crate) mod wallet;
 #[cfg(test)]
 pub(crate) mod tests;
 
-/// The maximum number of log lines shown
-const MAX_NUM_LINES_IN_LOG: usize = 5_000;
-
 #[cfg(feature = "gui")]
 fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
     let handler: fn(tauri::ipc::Invoke<R>) -> bool = tauri::generate_handler![
@@ -96,10 +93,8 @@ fn add_commands<R: tauri::Runtime>(invoke: tauri::ipc::Invoke<R>) -> bool {
         payment_link::command::set_payment_link_handler,
         payment_link::command::take_payment_link,
         logger::clear_logs,
-        logger::get_log_level,
         logger::get_logs,
         logger::log,
-        logger::set_log_level,
         session_store::command::add_contact_address_execute,
         session_store::command::delete_contact_address_execute,
         session_store::command::update_contact_address_execute,
@@ -142,7 +137,7 @@ pub fn run() {
             .build()
             .unwrap();
         rt.block_on(async {
-            crate::logger::setup_logger(None, MAX_NUM_LINES_IN_LOG).unwrap();
+            crate::logger::setup_logger("info");
             cli::run().await;
         })
     }

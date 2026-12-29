@@ -1,4 +1,4 @@
-import { logHeading, parseLogLine } from "@/utils/log-line";
+import { LOG_FILTERS, logHeading, parseLogLine, passesFilter } from "@/utils/log-line";
 import { format } from "date-fns";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -54,6 +54,15 @@ test("a line without a module keeps the whole rest as its message", () => {
   assert.equal(line.level, "DEBUG");
   assert.equal(line.module, "");
   assert.equal(line.message, "no module here");
+});
+
+test("each choice includes the more serious lines", () => {
+  const levels = ["ERROR", "WARN", "INFO", "DEBUG", "TRACE"];
+  const lines = levels.map((level) => parseLogLine(`2026-12-13T14:10:07Z ${level} wallet: x`));
+  const shown = LOG_FILTERS.map(
+    (filter) => lines.filter((line) => passesFilter(line, filter)).length
+  );
+  assert.deepEqual(shown, [1, 2, 3, 5]);
 });
 
 test("an unrecognised line comes back as a bare message", () => {

@@ -23,8 +23,8 @@ const logSlice = createSlice({
       const next = action.payload.data;
       const prev = state.logs;
       // Skip the update (and the re-render it would trigger) when the log is
-      // unchanged. Logs only append or roll off the front, so comparing the
-      // length and the first/last entries is a cheap, reliable check.
+      // unchanged. New lines only come at the end, so comparing the length
+      // and the first/last entries is a cheap, reliable check.
       const unchanged =
         prev.length === next.length &&
         prev[prev.length - 1] === next[next.length - 1] &&
@@ -36,10 +36,10 @@ const logSlice = createSlice({
   },
 });
 
-export const queryLogMessages = createAsyncThunk<{ data: string[] }>(
+export const queryLogMessages = createAsyncThunk<{ data: string[] }, boolean>(
   "/api/log/queryLogMessages",
-  async () => {
-    const req = await get_logs();
+  async (details) => {
+    const req = await get_logs(details);
     let logs = req as string[];
     return {
       data: logs,

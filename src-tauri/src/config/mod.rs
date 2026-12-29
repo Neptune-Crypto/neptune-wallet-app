@@ -74,9 +74,6 @@ impl Config {
 
         config.set_data_dir(data_dir).await?;
 
-        let log_level = std::env::var("RUST_LOG").unwrap_or("INFO".to_string());
-        let _ = config.set_log_level(&log_level).await;
-
         Ok(config)
     }
 
@@ -440,15 +437,6 @@ impl Config {
             Some(password) if self.password_matches(password).await? => Ok(()),
             Some(_) => Err(anyhow!("password is wrong")),
         }
-    }
-
-    pub(crate) async fn set_log_level(&self, level: &str) -> Result<()> {
-        self.set_data::<String>("log_level", &level.to_string())
-            .await
-    }
-
-    pub(crate) async fn get_log_level(&self) -> Result<Option<String>> {
-        self.get_data::<String>("log_level").await
     }
 }
 
