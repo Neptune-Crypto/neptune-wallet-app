@@ -67,7 +67,7 @@ pub(crate) mod keys;
 mod pending;
 pub(crate) mod send_stop;
 pub(crate) mod sent_payments;
-mod spend;
+pub(crate) mod spend;
 pub(crate) mod sync;
 pub(crate) mod wallet_file;
 mod wallet_state_table;

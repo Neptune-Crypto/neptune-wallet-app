@@ -40,6 +40,8 @@ use super::fast_restore::SpentVerdict;
 use super::fast_restore::Step;
 use super::WalletState;
 use crate::config::Config;
+use crate::logger::with_causes;
+use crate::logger::LastFailure;
 use crate::rpc_client::node_rpc_client;
 use crate::wallet::block_cache::BlockCacheImpl;
 use crate::wallet::wallet_state_table::ExpectedUtxoData;
@@ -88,6 +90,8 @@ pub(crate) struct SyncState {
     restore_progress: std::sync::Mutex<Option<RestoreProgress>>,
     restore_notice: std::sync::Mutex<Option<RestoreNotice>>,
     spent_check: Mutex<SpentCheck>,
+    scan_failure: LastFailure,
+    mempool_failure: LastFailure,
 }
 
 #[derive(Debug, Serialize)]
@@ -142,7 +146,7 @@ impl SyncState {
                 Some(v)
             }
             Err(e) => {
-                error!("failed to create snapshot reader: {:#?}", e);
+                warn!("Could not read the snapshot files: {e:#}");
                 None
             }
         };
@@ -177,6 +181,8 @@ impl SyncState {
             restore_progress: std::sync::Mutex::new(None),
             restore_notice: std::sync::Mutex::new(None),
             spent_check: Mutex::new(SpentCheck::default()),
+            scan_failure: LastFailure::default(),
+            mempool_failure: LastFailure::default(),
         })
     }
 
@@ -197,11 +203,23 @@ impl SyncState {
             let look = self
                 .wallet
                 .look_in_mempool(node_rpc_client(), Timestamp::now());
-            match tokio::time::timeout(MEMPOOL_WAIT, look).await {
-                Ok(Ok(true)) => self.store_balance().await?,
-                Ok(Ok(false)) => {}
-                Ok(Err(e)) => warn!("could not look in the node's mempool: {e:#}"),
-                Err(_) => warn!("the node took too long to show its mempool"),
+            let failure = match tokio::time::timeout(MEMPOOL_WAIT, look).await {
+                Ok(Ok(changed)) => {
+                    if self.mempool_failure.is_over() {
+                        info!("The node shows its mempool again");
+                    }
+                    if changed {
+                        self.store_balance().await?;
+                    }
+                    return Ok(());
+                }
+                Ok(Err(e)) => format!("Could not look in the node's mempool: {e:#}"),
+                Err(_) => "The node took too long to show its mempool".to_string(),
+            };
+            if self.mempool_failure.is_new(&failure) {
+                warn!("{failure}");
+            } else {
+                debug!("{failure}");
             }
         }
 
@@ -299,7 +317,7 @@ impl SyncState {
         let scan = self.clone();
         let task = tokio::spawn(async move {
             while let Err(e) = scan.sync_inner().await {
-                error!("sync error: {:?}", e);
+                scan.log_failure(&e);
                 let pause = tokio::time::sleep(Duration::from_secs(5));
                 if scan.stop.run_until_cancelled(pause).await.is_none() {
                     break;
@@ -332,7 +350,7 @@ impl SyncState {
         // A scan stopped short of the tip would leave the accounts list with
         // an old balance, or none, for this account.
         if let Err(e) = self.store_balance().await {
-            warn!("Could not store the account balance at cancel: {e:?}");
+            warn!("Could not store the account balance when the scan stopped: {e:#}");
         }
     }
 
@@ -379,6 +397,9 @@ impl SyncState {
                 }
                 self.sync_height().await
             };
+            if step.is_ok() && self.scan_failure.is_over() {
+                info!("The scan goes on");
+            }
             let pause = match step {
                 Ok(None) => continue,
                 Ok(Some(pause)) => {
@@ -388,7 +409,7 @@ impl SyncState {
                 // The stop cuts a request to the node short.
                 Err(_) if self.stop.is_cancelled() => continue,
                 Err(e) => {
-                    error!("sync height error: {:?}", e);
+                    self.log_failure(&e);
                     Duration::from_secs(5)
                 }
             };
@@ -398,6 +419,18 @@ impl SyncState {
                 _ = self.stop.cancelled() => {}
             }
             self.syncing.store(SYNC_SYNCING, Ordering::Relaxed);
+        }
+    }
+
+    fn log_failure(&self, failure: &anyhow::Error) {
+        let failure = format!(
+            "The scan is held up, trying again every 5 seconds: {}",
+            with_causes(failure)
+        );
+        if self.scan_failure.is_new(&failure) {
+            error!("{failure}");
+        } else {
+            debug!("{failure}");
         }
     }
 
@@ -412,7 +445,7 @@ impl SyncState {
             .await
         {
             if !self.stop.is_cancelled() {
-                error!("prepare blocks error: {:?}", e);
+                warn!("Could not download blocks ahead of the scan: {e:#}");
             }
         };
     }
@@ -725,6 +758,7 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::Instant;
 
+    use anyhow::anyhow;
     use axum::http::StatusCode;
     use axum::Json;
     use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
@@ -733,6 +767,7 @@ mod tests {
     use serde_json::json;
     use serde_json::Value;
     use tokio::sync::MutexGuard;
+    use tracing_test::traced_test;
 
     use super::*;
     use crate::command::commands::set_wallet_id;
@@ -1099,5 +1134,30 @@ mod tests {
                 .contains(&utxos[0].expected_utxo.addition_record),
             "Wallet's premine addition record must agree with that in genesis block."
         );
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn an_outage_is_logged_once() {
+        let node = SilentNode::new(false).await;
+        let scan = SyncState::new(&node.config).await.unwrap();
+
+        let failure = anyhow!("no answer").context("could not get the block");
+        scan.log_failure(&failure);
+        scan.log_failure(&failure);
+        scan.log_failure(&anyhow!("database is locked"));
+
+        logs_assert(|lines| {
+            let errors: Vec<_> = lines.iter().filter(|line| line.contains("ERROR")).collect();
+            match errors[..] {
+                [first, second]
+                    if first.contains("could not get the block: no answer")
+                        && second.contains("database is locked") =>
+                {
+                    Ok(())
+                }
+                _ => Err(format!("{errors:?}")),
+            }
+        });
     }
 }

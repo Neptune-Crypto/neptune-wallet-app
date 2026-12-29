@@ -14,6 +14,7 @@ import { get_send_password_required } from "@/commands/password";
 import { LinkHandler, paymentLinkHandler } from "@/commands/payment-link";
 import { AUTO_LOCK_NEVER } from "@/constant";
 import { NptPrice } from "@/utils/fiat";
+import { reportError } from "@/utils/report-error";
 import { handleServiceUrl } from "@/utils/url";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { BlockCacheFile, Info, SettingActionData, SettingsState } from "../types";
@@ -148,6 +149,11 @@ export const querySettingActionData = createAsyncThunk<{
   let requestFunctions = [get_server_url(), get_network(), os_info(), get_rest_url()];
   let results = await Promise.allSettled(requestFunctions);
   results.forEach((result, index) => {
+    // Not the address of the local API, which cannot be read while the wallet is locked.
+    const what = [null, "the network", "the operating system", "the address of the node"][index];
+    if (result.status === "rejected" && what) {
+      reportError(`Couldn't read ${what}`, result.reason);
+    }
     switch (index) {
       case 0:
         if (result.status === "fulfilled") {
@@ -251,12 +257,9 @@ export const queryNptPrice = createAsyncThunk<{ data: NptPrice | null }>(
 export const queryLinkHandler = createAsyncThunk<{ data: LinkHandler }>(
   "/api/settings/queryLinkHandler",
   async () => {
-    try {
-      return { data: await paymentLinkHandler() };
-    } catch (error) {
-      console.error("Failed to read the payment link handler:", error);
-      throw error;
-    }
+    return {
+      data: await paymentLinkHandler(),
+    };
   }
 );
 

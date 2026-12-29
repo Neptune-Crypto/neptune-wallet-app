@@ -13,8 +13,12 @@ export function rawErrorText(error: unknown): string {
   return "";
 }
 
+const WRONG_PASSWORD = /wrong password|password is wrong/i;
+
+export const isWrongPassword = (error: unknown) => WRONG_PASSWORD.test(rawErrorText(error));
+
 const KNOWN_CAUSES: [RegExp, string][] = [
-  [/wrong password|password is wrong/i, "Incorrect password. Check Caps Lock and try again."],
+  [WRONG_PASSWORD, "Incorrect password. Check Caps Lock and try again."],
   [/password (is )?not set/i, "No password has been set yet."],
   [
     /error sending request|connection refused|dns error|operation timed out/i,
@@ -43,9 +47,7 @@ export function describeError(error: unknown, fallback: string): string {
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
-  // A multi-line dump names its cause in a `context: "..."` field.
-  const quoted = lines.length > 1 ? raw.match(/context:\s*"([^"]+)"/)?.[1] : undefined;
-  const first = quoted ?? lines[0];
+  const first = lines[0];
   if (lines.length === 1 && /^[A-Z]/.test(first) && first.length <= 320) return first;
 
   const detail = first.length > DETAIL_LIMIT ? `${first.slice(0, DETAIL_LIMIT)}…` : first;

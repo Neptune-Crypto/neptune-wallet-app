@@ -70,13 +70,14 @@ strum = "0.27"
 thiserror = "2.0.12"
 tokio = { version = "1.44.1", features = ["full", "tracing"] }
 tokio-util = "0.7.19"
-tower-http = { version = "0.6.2", features = ["cors", "trace"] }
+tower-http = { version = "0.6.2", features = ["cors"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["std", "env-filter", "time", "fmt"] }
 zstd = "0.13.3"
 tauri-plugin-process = "2"
 
 [dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
 tracing-test = "0.2"
 # For the QR tests: rxing's encoders draw codes, and image opens the saved test picture.
 rxing = { version = "0.9.3", default-features = false, features = ["qrcode", "decoders", "encoding_rs", "encoders"] }

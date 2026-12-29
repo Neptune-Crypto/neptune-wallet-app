@@ -286,7 +286,7 @@ impl SnapshotNetwork {
             1 => Network::TestnetMock,
             2 => Network::RegTest,
             3 => Network::Testnet(0),
-            _ => bail!("Invalid network"),
+            _ => bail!("unknown network"),
         }))
     }
 }
@@ -314,21 +314,21 @@ impl SnapshotMetadata {
     async fn read_from_file(path: PathBuf) -> Result<Self> {
         let mut file = File::open(&path).await?;
         let mut buf = [0u8; 17];
-        if file.read_exact(&mut buf).await.is_ok() {
-            let start = u64::from_le_bytes([
-                buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
-            ]);
-            let end = u64::from_le_bytes([
-                buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
-            ]);
-            let network = SnapshotNetwork::try_from_byte(buf[16])?;
-            return Ok(Self {
-                path,
-                range: (start..end).into(),
-                network,
-            });
-        }
-        bail!("Failed to read snapshot metadata")
+        file.read_exact(&mut buf)
+            .await
+            .context("could not read its first bytes")?;
+        let start = u64::from_le_bytes([
+            buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
+        ]);
+        let end = u64::from_le_bytes([
+            buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
+        ]);
+        let network = SnapshotNetwork::try_from_byte(buf[16])?;
+        Ok(Self {
+            path,
+            range: (start..end).into(),
+            network,
+        })
     }
 
     async fn read_dict(&self, file: &mut File) -> Result<Vec<u8>> {
@@ -470,8 +470,12 @@ impl SnapshotReader {
             let path = entry.path();
             if let Some(ext) = path.extension() {
                 if ext == SNAPSHOT_EXT {
-                    if let Ok(metadata) = SnapshotMetadata::read_from_file(path).await {
-                        snapshots.push_back(metadata);
+                    match SnapshotMetadata::read_from_file(path).await {
+                        Ok(metadata) => snapshots.push_back(metadata),
+                        Err(e) => warn!(
+                            "Skipped snapshot {}, as it could not be read: {e:#}",
+                            entry.file_name().to_string_lossy()
+                        ),
                     }
                 }
             }
@@ -492,9 +496,8 @@ impl SnapshotReader {
                     Ok(b) => return Some(b),
                     Err(e) => {
                         warn!(
-                            "Error reading snapshot {}: {:#?}",
-                            metadata.path.file_name().unwrap().to_string_lossy(),
-                            e
+                            "Could not read snapshot {}: {e:#}",
+                            metadata.path.file_name().unwrap().to_string_lossy()
                         );
                     }
                 }
@@ -586,6 +589,30 @@ mod tests {
 
     use super::*;
     use crate::tests::snapshot_dir_path;
+
+    #[traced_test]
+    #[tokio::test]
+    async fn a_snapshot_that_cannot_be_read_is_skipped_and_logged() {
+        let dir = snapshot_dir_path().await;
+        let mut header = [0u8; 17];
+        header[8] = 5;
+        std::fs::write(dir.join("good.snapshot"), header).unwrap();
+        std::fs::write(dir.join("short.snapshot"), &header[..9]).unwrap();
+        header[16] = 9;
+        std::fs::write(dir.join("strange.snapshot"), header).unwrap();
+        std::fs::write(dir.join("notes.txt"), "").unwrap();
+
+        let reader = SnapshotReader::new(&dir).await.unwrap();
+        assert_eq!(1, reader.snapshots.len());
+        assert!(logs_contain(
+            "Skipped snapshot short.snapshot, as it could not be read: could not read its first bytes"
+        ));
+        assert!(logs_contain(
+            "Skipped snapshot strange.snapshot, as it could not be read: unknown network"
+        ));
+        assert!(!logs_contain("good.snapshot"));
+        assert!(!logs_contain("notes.txt"));
+    }
 
     #[traced_test]
     #[tokio::test]

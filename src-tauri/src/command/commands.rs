@@ -8,11 +8,15 @@ use neptune_primitives::block_selector::BlockSelector;
 use neptune_primitives::network::Network;
 use neptune_wallet::address::KeyType;
 use neptune_wallet::address::ReceivingAddress;
+use tracing::error;
+use tracing::info;
 use tracing::warn;
 
 use crate::config::wallet::ScanConfig;
 use crate::config::wallet::WalletData;
 use crate::config::Config;
+use crate::config::WrongPassword;
+use crate::logger::with_causes;
 use crate::rpc_client;
 use crate::service::price;
 use crate::wallet::block_cache::BlockCacheFile;
@@ -36,7 +40,7 @@ impl<T> TauriCommandResultExt for std::result::Result<T, anyhow::Error> {
     type Output = T;
 
     fn into_tauri_result(self) -> std::result::Result<T, String> {
-        self.map_err(|e| format!("{:#?}", e))
+        self.map_err(|e| with_causes(&e))
     }
 }
 
@@ -400,11 +404,14 @@ pub(crate) async fn wallet_address(index: u64) -> Result<String> {
 #[cfg_attr(not(feature = "gui"), allow(unused))]
 pub(crate) async fn input_password(password: String) -> Result<()> {
     let config = crate::service::get_state::<Arc<Config>>();
-    config
-        .decrypt_config(password.as_str())
-        .await
-        .context("wrong password")
-        .into_tauri_result()?;
+    if let Err(e) = config.decrypt_config(password.as_str()).await {
+        if e.is::<WrongPassword>() {
+            info!("Did not unlock the wallet: wrong password");
+        } else {
+            error!("Could not unlock the wallet: {}", with_causes(&e));
+        }
+        return Err(e).context("wrong password").into_tauri_result();
+    }
     config.unlock();
 
     // Unlocking after a manual lock: the sync state was left running, so only
@@ -413,7 +420,7 @@ pub(crate) async fn input_password(password: String) -> Result<()> {
     // initialization instead, so there is nothing to restart here.
     if crate::service::try_get_state::<Arc<SyncState>>().is_some() {
         if let Err(e) = crate::rpc::start_rpc_server().await {
-            warn!("Could not restart RPC server after unlock: {}", e);
+            warn!("Could not start the local API after the unlock: {e:#}");
         }
     }
 
@@ -567,7 +574,7 @@ fn rescan_error_text(error: RescanError) -> String {
         RescanError::NoFast(Fallback::Capped) => {
             "Fast is not available for this account on this node. Use Full instead.".to_string()
         }
-        RescanError::Failed(e) => format!("{e:#?}"),
+        RescanError::Failed(e) => with_causes(&e),
     }
 }
 

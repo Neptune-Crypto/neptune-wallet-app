@@ -15,6 +15,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { queryLinkHandler, updateLinkHandler } from "@/store/settings/settings-slice";
 import { formatAmount } from "@/utils/format";
 import { notify } from "@/utils/notify";
+import { reportError } from "@/utils/report-error";
 import { addressTypeTag } from "@/utils/use-address-types";
 import { Box, Button, Flex, getDefaultZIndex, Modal, Text } from "@mantine/core";
 import { IconAlertTriangle, IconInfoCircle } from "@tabler/icons-react";
@@ -79,7 +80,7 @@ export default function PaymentLinkDialog() {
       try {
         next = await takePaymentLink();
       } catch (error) {
-        console.error("Failed to take a payment link:", error);
+        reportError("Couldn't take in a payment link", error);
         return;
       }
       if (!next || !active) return;

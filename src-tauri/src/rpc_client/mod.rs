@@ -350,7 +350,7 @@ pub(crate) enum MempoolError {
     /// The node does not offer the mempool calls.
     #[error("The node does not show its mempool.")]
     NotOffered,
-    #[error("{0}")]
+    #[error(transparent)]
     Other(#[from] anyhow::Error),
 }
 

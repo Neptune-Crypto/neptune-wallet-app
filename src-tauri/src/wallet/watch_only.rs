@@ -647,7 +647,7 @@ impl super::WalletState {
                         .and_then(|h| Digest::try_from_hex(h).ok());
                     keys.push((id, key, preimage));
                 }
-                Err(e) => warn!("Skipping unparseable watch-only address {id}: {e}"),
+                Err(e) => warn!("Skipped watch-only address {id}, as it could not be read: {e:#}"),
             }
         }
         Ok(keys)
@@ -748,7 +748,8 @@ impl super::WalletState {
             match block.kernel.guesser_fee_utxos() {
                 Ok(utxos) => utxos,
                 Err(e) => {
-                    warn!("Could not compute guesser-fee UTXOs for block {block_digest}: {e}");
+                    warn!("Could not compute the mining reward of a watch-only address: {e:#}");
+                    debug!("Block of the mining reward that could not be computed: {block_digest}");
                     vec![]
                 }
             }

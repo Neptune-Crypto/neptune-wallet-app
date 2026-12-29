@@ -54,7 +54,6 @@ export default function CreateWallet({
       onCreated();
       notify.success("Account created");
     } catch (error: any) {
-      console.log(error);
       notify.error(error, "Please try again.", "Couldn't create account");
     }
     setLoading(false);

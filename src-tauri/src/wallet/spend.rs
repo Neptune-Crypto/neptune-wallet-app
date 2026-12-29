@@ -153,7 +153,7 @@ impl super::WalletState {
                 {
                     Ok(built) => built,
                     Err(e) => {
-                        tracing::error!("Could not create transaction: {}", e);
+                        error!("Could not create the transaction: {e:#}");
                         return Err(e.into());
                     }
                 };
@@ -228,7 +228,7 @@ impl super::WalletState {
             let transaction = match proving {
                 Ok(tx) => tx,
                 Err(e) => {
-                    tracing::error!("Could not prove transaction: {}", e);
+                    error!("Could not prove the transaction: {e:#}");
                     return Err(e.into());
                 }
             };
@@ -394,10 +394,10 @@ impl super::WalletState {
                     .update_wallet_balance(self.id, total.display_lossless())
                     .await
                 {
-                    warn!("Could not update cached account balance after send: {}", e);
+                    warn!("Could not update the accounts list after the send: {e:#}");
                 }
             }
-            Err(e) => warn!("Could not compute balance after send: {}", e),
+            Err(e) => warn!("Could not compute the balance after the send: {e:#}"),
         }
 
         Ok((proven.transaction, output_infos))
@@ -744,6 +744,12 @@ pub struct LustrationError(pub String);
 #[derive(Debug, Error)]
 #[error("{0}")]
 pub struct NotConfirmableError(pub String);
+
+/// The amounts plus the fee are more than the account can spend now. The text
+/// is for the user and names amounts, so it is logged at Debug only.
+#[derive(Debug, Error)]
+#[error("{0}")]
+pub(crate) struct NotEnoughFunds(pub(crate) String);
 
 #[derive(Debug, Error)]
 pub(crate) enum SendError {

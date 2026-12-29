@@ -8,6 +8,7 @@ import { useAllContacts } from "@/store/contact/hooks";
 import { SendInputItem } from "@/utils/api/types.ts";
 import { contactDisplayName } from "@/utils/contact-name";
 import { imageLuma, isSecretKey, qrEntry } from "@/utils/qr-image";
+import { reportError } from "@/utils/report-error";
 import { addressTypeTag } from "@/utils/use-address-types";
 import {
   ActionIcon,
@@ -118,7 +119,7 @@ export default function TransferForm(props: Props) {
       else onChangeToAddress(entry.address);
       amountRef.current?.focus();
     } catch (error) {
-      console.error("Failed to read a QR code:", error);
+      reportError("Couldn't read a QR code", error);
       onImageProblem("Couldn't read the image. Please try again.");
     } finally {
       setReadingImage(false);

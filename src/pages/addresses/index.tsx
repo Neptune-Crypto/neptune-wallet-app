@@ -26,6 +26,7 @@ import { AddressBalances, AddressRecord, NeptuneKeyType } from "@/utils/api/type
 import { formatDay, formatExact } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
+import { reportError } from "@/utils/report-error";
 import {
   ActionIcon,
   Box,
@@ -147,10 +148,9 @@ export default function AddressesPage() {
       if (settled.addresses) setAddresses(settled.addresses);
       applyBalances(seq, settled.balances);
       if (settled.addressesError) {
-        console.error("Failed to fetch addresses from backend:", settled.addressesError.error);
+        reportError("Couldn't load addresses", settled.addressesError.error);
       }
       if (settled.balancesError) {
-        console.error("Failed to fetch address balances:", settled.balancesError.error);
         // A fixed id replaces the previous toast, so repeated failures show one.
         notify.error(
           settled.balancesError.error,
@@ -198,7 +198,7 @@ export default function AddressesPage() {
       .then((totals) => {
         if (walletIdRef.current === walletId) applyBalances(seq, totals);
       })
-      .catch((error) => console.error("Failed to fetch address balances:", error))
+      .catch((error) => reportError("Couldn't refresh received amounts", error))
       .finally(() => {
         balancesInFlight.current = false;
         if (balancesStale.current) refreshBalances();

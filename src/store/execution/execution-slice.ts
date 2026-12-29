@@ -2,6 +2,7 @@ import { ExecutionHistory } from "@/database/types/localhistory";
 import { requestPendingTransactions, sendTransactionRequest } from "@/utils/api/apis";
 import { SendInputItem, SendTransactionParam, SendTransactionResponse } from "@/utils/api/types";
 import { describeError, rawErrorText } from "@/utils/error-text";
+import { reportError } from "@/utils/report-error";
 import { addExecutionHistory, getExecutionHistory } from "@/utils/storage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { ExecutionState, PendingSend } from "../types";
@@ -160,6 +161,7 @@ export const requestSedExecutionTransaction = createAsyncThunk<
       }
     } catch (error: any) {
       // The backend's reason in readable words, or failing that a next step.
+      reportError("Couldn't send a payment", error);
       reason = rawErrorText(error);
       message = describeError(error, "Please try again.");
     }
@@ -167,7 +169,7 @@ export const requestSedExecutionTransaction = createAsyncThunk<
     try {
       pending = await queryPendingTransactions(serverUrl);
     } catch (error) {
-      console.log(error);
+      reportError("Couldn't load the payments that await confirmation", error);
     }
 
     // The backend rejects with a "lustration" message when the chosen inputs are

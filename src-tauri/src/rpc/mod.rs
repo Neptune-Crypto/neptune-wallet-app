@@ -20,6 +20,7 @@ use axum::routing::post;
 use axum::Json;
 use axum_extra::response::ErasedJson;
 use block::get_tip_height;
+use dashmap::DashMap;
 use error::RestError;
 use http::StatusCode;
 use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
@@ -37,7 +38,6 @@ use tokio::sync::oneshot::Sender;
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use tower_http::cors::CorsLayer;
-use tower_http::trace::TraceLayer;
 use tracing::*;
 use transaction_status::forget_tx;
 use transaction_status::get_pending_transaction;
@@ -45,6 +45,7 @@ use transaction_status::remove_expired;
 
 use crate::config::consts::RPC_PORT;
 use crate::config::Config;
+use crate::logger::LastFailure;
 use crate::service::get_state;
 use crate::wallet::balance::WalletHistory;
 use crate::wallet::incoming_payments::IncomingPayment;
@@ -66,6 +67,10 @@ pub(crate) mod tls;
 mod transaction_status;
 
 static RPC_CLOSER: Lazy<Mutex<Option<RpcHandler>>> = Lazy::new(|| Mutex::new(None));
+
+/// The last failure of each GET request, by route. The interface repeats many of
+/// them on a timer.
+static GET_FAILURES: Lazy<DashMap<String, LastFailure>> = Lazy::new(DashMap::new);
 
 pub(crate) async fn stop_rpc_server() -> Result<()> {
     info!("stopping rpc server");
@@ -191,15 +196,8 @@ pub(crate) trait WalletRpc {
     async fn avaliable_utxos() -> Result<Vec<Utxo>, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
         let mut utxos = {
-            let mut tx = wallet
-                .pool
-                .begin()
-                .await
-                .map_err(|e| RestError(e.to_string()))?;
-            wallet
-                .get_unspent_utxos(&mut tx)
-                .await
-                .map_err(|e| RestError(e.to_string()))?
+            let mut tx = wallet.pool.begin().await.map_err(anyhow::Error::from)?;
+            wallet.get_unspent_utxos(&mut tx).await?
         };
 
         utxos.sort_by_key(|v| v.recovery_data.utxo.get_native_currency_amount());
@@ -233,11 +231,7 @@ pub(crate) trait WalletRpc {
     ) -> Result<String, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
 
-        let recovered = wallet
-            .import_randomness(payload)
-            .await
-            .map_err(|e| RestError(e.to_string()))?
-            .display_lossless();
+        let recovered = wallet.import_randomness(payload).await?.display_lossless();
 
         debug!("Recovered from the imported randomness: {recovered} NPT");
 
@@ -284,35 +278,25 @@ pub(crate) trait WalletRpc {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
         let record = wallet
             .add_watch_only(&key_type, &address, preimage, name)
-            .await
-            .map_err(|e| RestError(e.to_string()))?;
+            .await?;
         Ok(record)
     }
 
     async fn known_watch_only_addresses() -> Result<Vec<WatchOnlyAddressRecord>, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
-        let records = wallet
-            .known_watch_only()
-            .await
-            .map_err(|e| RestError(e.to_string()))?;
+        let records = wallet.known_watch_only().await?;
         Ok(records)
     }
 
     async fn remove_watch_only_address(id: i64) -> Result<(), RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
-        wallet
-            .remove_watch_only(id)
-            .await
-            .map_err(|e| RestError(e.to_string()))?;
+        wallet.remove_watch_only(id).await?;
         Ok(())
     }
 
     async fn rename_watch_only_address(id: i64, name: String) -> Result<(), RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
-        wallet
-            .rename_watch_only(id, name)
-            .await
-            .map_err(|e| RestError(e.to_string()))?;
+        wallet.rename_watch_only(id, name).await?;
         Ok(())
     }
 
@@ -361,7 +345,7 @@ pub(crate) trait WalletRpc {
                 params.replaces,
             )
             .await
-            .map_err(|e| anyhow!("{}", e))?;
+            .map_err(anyhow::Error::from)?;
 
         info!("Sent a payment");
         debug!("Transaction id of the payment: {}", tx.txid());
@@ -413,8 +397,7 @@ pub(crate) trait WalletRpc {
 
         let (requires_lustration, input_ids) = wallet
             .requires_lustration(outputs, fee, rule, params.inputs, params.replaces)
-            .await
-            .map_err(|e| RestError(e.to_string()))?;
+            .await?;
 
         Ok(RequiresLustrationResponse {
             requires_lustration,
@@ -459,9 +442,6 @@ pub(crate) async fn start_rpc_server() -> Result<(), anyhow::Error> {
             .route("/rpc/block/tip_height", get(get_tip_height));
 
         routes
-            // Pass in `Rest` to make t
-            // Enable tower-http tracing.
-            .layer(TraceLayer::new_for_http())
             .layer(middleware::from_fn(auth_middleware))
             .layer(middleware::from_fn(log_middleware))
             // Enable CORS.
@@ -503,6 +483,8 @@ async fn log_middleware(
         || "unknown route".to_string(),
         |route| route.as_str().to_string(),
     );
+    let method = request.method().clone();
+    let is_get = method == http::Method::GET;
     match route.as_str() {
         "/rpc/scan/state"
         | "/rpc/block/tip_height"
@@ -521,13 +503,23 @@ async fn log_middleware(
     let (res_parts, res_body) = response.into_parts();
 
     let body_bytes = axum::body::to_bytes(res_body, usize::MAX).await.unwrap();
+    let body = String::from_utf8_lossy(&body_bytes);
+    let reason = body.strip_prefix(error::PREFIX).unwrap_or(&body);
 
-    if res_parts.status != StatusCode::OK {
-        error!(
-            "Response error: '{}' {}",
-            route,
-            String::from_utf8_lossy(&body_bytes)
+    if res_parts.status == error::DECLINED {
+        debug!("Declined {method} {route}: {reason}");
+    } else if res_parts.status != StatusCode::OK {
+        let line = format!(
+            "Could not answer {method} {route}, status {}: {reason}",
+            res_parts.status.as_u16()
         );
+        if !is_get || GET_FAILURES.entry(route).or_default().is_new(&line) {
+            error!("{line}");
+        } else {
+            debug!("{line}");
+        }
+    } else if let Some(failure) = GET_FAILURES.get(&route) {
+        failure.is_over();
     }
     let res = Response::from_parts(res_parts, Body::from(body_bytes));
 
@@ -649,7 +641,7 @@ async fn send_to_address(Json(params): Json<SendToAddressParams>) -> Result<Eras
     // Its own task, so the send outlives this request: closing the window
     // ends the request, not the send.
     let send = tokio::spawn(WalletRpcImpl::send_to_address(params));
-    let response = send.await.map_err(|e| RestError(e.to_string()))??;
+    let response = send.await.map_err(anyhow::Error::from)??;
     Ok(ErasedJson::pretty(response))
 }
 
@@ -695,4 +687,69 @@ pub(crate) struct Utxo {
 
 async fn avaliable_utxos() -> Result<ErasedJson, RestError> {
     Ok(ErasedJson::pretty(WalletRpcImpl::avaliable_utxos().await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::extract::connect_info::MockConnectInfo;
+    use tower::ServiceExt;
+    use tracing_test::traced_test;
+
+    use super::*;
+    use crate::wallet::send_stop::SendStopped;
+    use crate::wallet::spend::SendError;
+
+    async fn ask(method: http::Method, path: &str) {
+        let failing = || async { Err::<(), _>(RestError::from(anyhow!("no answer"))) };
+        let stopped = || async {
+            let stopped = anyhow::Error::from(SendError::from(SendStopped));
+            Err::<(), _>(RestError::from(stopped))
+        };
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .body(Body::empty())
+            .unwrap();
+        axum::Router::new()
+            .route("/rpc/test/{id}", get(failing).post(failing))
+            .route("/rpc/test/send", post(stopped))
+            .layer(middleware::from_fn(log_middleware))
+            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 1))))
+            .oneshot(request)
+            .await
+            .unwrap();
+    }
+
+    fn errors(lines: &[&str], expected: usize) -> Result<(), String> {
+        let errors: Vec<_> = lines.iter().filter(|line| line.contains("ERROR")).collect();
+        if errors.len() == expected
+            && errors
+                .iter()
+                .all(|line| line.contains(" /rpc/test/{id}, status 500: no answer"))
+        {
+            Ok(())
+        } else {
+            Err(format!("{errors:?}"))
+        }
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn a_request_on_a_timer_logs_its_failure_once() {
+        ask(http::Method::GET, "/rpc/test/secret1").await;
+        ask(http::Method::GET, "/rpc/test/secret2").await;
+        logs_assert(|lines| errors(lines, 1));
+
+        ask(http::Method::POST, "/rpc/test/secret1").await;
+        ask(http::Method::POST, "/rpc/test/secret1").await;
+        logs_assert(|lines| errors(lines, 3));
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn a_stopped_send_is_no_error() {
+        ask(http::Method::POST, "/rpc/test/send").await;
+        logs_assert(|lines| errors(lines, 0));
+        assert!(logs_contain("Declined POST /rpc/test/send"));
+    }
 }

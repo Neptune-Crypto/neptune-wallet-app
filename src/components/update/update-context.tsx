@@ -1,6 +1,7 @@
 import { sendInProgress } from "@/commands/wallet";
 import { useSending } from "@/store/execution/hooks";
 import { notify } from "@/utils/notify";
+import { reportError } from "@/utils/report-error";
 import { isTauri } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
@@ -78,6 +79,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }) {
     } catch (e: any) {
       // Automatic check failures are surfaced on the About page (with Retry),
       // not as a startup toast — being offline is common and shouldn't nag.
+      reportError("Couldn't check for updates", e);
       setError(e?.message ?? String(e));
       setStatus("error");
     }

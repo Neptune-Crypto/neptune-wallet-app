@@ -12,6 +12,7 @@ import { HashRouter } from "react-router-dom";
 import App from "./App";
 import { store } from "./store";
 import theme from "./theme";
+import { reportUncaughtErrors } from "./utils/report-error";
 
 // Mantine's text colours, matched to the app's ink scale; the dimmed one clears
 // WCAG AA on the tinted background. The greys below are the ones Mantine draws
@@ -32,6 +33,8 @@ const cssVariablesResolver: CSSVariablesResolver = () => ({
   },
   dark: {},
 });
+
+reportUncaughtErrors();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

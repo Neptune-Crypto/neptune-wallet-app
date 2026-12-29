@@ -68,7 +68,6 @@ export default function AddContact({
       dispatch(queryAllContacts());
       handleClose();
     } catch (error: any) {
-      console.error(error);
       notify.error(error, "Please try again.", "Couldn't add contact");
     }
     setLoading(false);

@@ -17,8 +17,10 @@ use neptune_wallet::unlocked_utxo::UnlockedUtxo;
 use rand::seq::SliceRandom;
 use serde::Deserialize;
 use serde::Serialize;
+use tracing::info;
 use tracing::trace;
 
+use super::spend::NotEnoughFunds;
 use super::wallet_state_table::UtxoDbData;
 use super::UtxoRecoveryData;
 use crate::rpc_client;
@@ -220,20 +222,22 @@ impl super::WalletState {
         if total_input_amount < total_amount {
             let pending_incoming = self.get_expected_incoming().await?.to_nau();
             if pending_incoming > 0 && total_input_amount + pending_incoming >= total_amount {
-                bail!(
+                info!("The coins for this send still await confirmation");
+                bail!(NotEnoughFunds(format!(
                     "Funds are awaiting confirmation. This transaction needs {} NPT; {} NPT \
                      returns to your balance once your pending transaction is confirmed. \
                      Try again after that.",
                     NativeCurrencyAmount::from_nau(total_amount),
                     NativeCurrencyAmount::from_nau(pending_incoming),
-                );
+                )));
             }
-            bail!(
+            info!("Not enough funds for this send");
+            bail!(NotEnoughFunds(format!(
                 "Insufficient funds. This transaction needs {} NPT (amounts plus fee), but the \
                  available balance is {} NPT.",
                 NativeCurrencyAmount::from_nau(total_amount),
                 NativeCurrencyAmount::from_nau(total_input_amount),
-            );
+            )));
         }
 
         trace!("Selected a total of {} inputs", inputs.len());

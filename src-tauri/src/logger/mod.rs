@@ -1,3 +1,4 @@
+mod last_failure;
 mod private;
 
 use std::collections::VecDeque;
@@ -5,6 +6,7 @@ use std::io::Write;
 use std::str::FromStr;
 use std::sync::Mutex;
 
+pub(crate) use last_failure::LastFailure;
 pub(crate) use private::hide_node;
 use tracing::Level;
 use tracing::Metadata;
@@ -117,16 +119,32 @@ pub(crate) fn setup_logger(level: &str) {
         .init();
 }
 
+/// The message of an error and those of its causes. Some libraries put the
+/// cause in their own message too; it is then said once.
+pub(crate) fn with_causes(error: &anyhow::Error) -> String {
+    let mut text = String::new();
+    for message in error.chain().map(ToString::to_string) {
+        if text.is_empty() {
+            text = message;
+        } else if !text.contains(&message) {
+            text = format!("{text}: {message}");
+        }
+    }
+    text
+}
+
 fn build_target_filter(level: &str) -> tracing_subscriber::filter::Targets {
     let level = LevelFilter::from_str(level).unwrap_or(LevelFilter::DEBUG);
-    filter::Targets::new().with_targets(vec![
-        ("neptune_cash", level),
-        ("neptune_wallet", level),
-        ("wallet", level),
-        ("hyper_util", LevelFilter::WARN),
-        ("tower_http", LevelFilter::WARN),
-        ("reqwest", LevelFilter::WARN),
-    ])
+    // Other libraries only have their warnings and errors logged.
+    filter::Targets::new()
+        .with_default(level.min(LevelFilter::WARN))
+        .with_targets(vec![
+            ("neptune_cash", level),
+            ("neptune_wallet", level),
+            ("wallet", level),
+            // Warns about each slow query, with all of its SQL.
+            ("sqlx::query", level.min(LevelFilter::ERROR)),
+        ])
 }
 
 /// The lines of the log, the oldest first. Those at Debug and Trace are left
@@ -146,18 +164,21 @@ pub(crate) fn clear_logs() {
 #[cfg_attr(feature = "gui", tauri::command)]
 #[cfg(feature = "gui")]
 pub(crate) fn log(level: &str, message: &str) {
+    const INTERFACE: &str = "wallet::interface";
     match level {
-        "trace" => tracing::trace!("{}", message),
-        "debug" => tracing::debug!("{}", message),
-        "info" => tracing::info!("{}", message),
-        "warn" => tracing::warn!("{}", message),
-        "error" => tracing::error!("{}", message),
+        "trace" => tracing::trace!(target: INTERFACE, "{}", message),
+        "debug" => tracing::debug!(target: INTERFACE, "{}", message),
+        "info" => tracing::info!(target: INTERFACE, "{}", message),
+        "warn" => tracing::warn!(target: INTERFACE, "{}", message),
+        "error" => tracing::error!(target: INTERFACE, "{}", message),
         _ => (),
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use anyhow::anyhow;
+
     use super::*;
 
     #[test]
@@ -204,5 +225,32 @@ mod tests {
             ["trace", "debug", "info", "warn", "error"],
             marked(true)[..]
         );
+    }
+
+    #[test]
+    fn each_cause_is_said_once() {
+        let locked = std::io::Error::other("database is locked");
+        let error = anyhow!(sqlx::Error::from(locked)).context("could not store the block");
+        assert_eq!(
+            "could not store the block: error communicating with database: database is locked",
+            with_causes(&error)
+        );
+        assert_eq!("no wallet", with_causes(&anyhow!("no wallet")));
+    }
+
+    #[test]
+    fn libraries_only_get_their_warnings_logged() {
+        for (chosen, own_debug, library_warns) in [
+            ("debug", true, true),
+            ("info", false, true),
+            ("error", false, false),
+        ] {
+            let filter = build_target_filter(chosen);
+            assert_eq!(own_debug, filter.would_enable("wallet::rpc", &Level::DEBUG));
+            assert_eq!(library_warns, filter.would_enable("tauri", &Level::WARN));
+            assert!(!filter.would_enable("tauri", &Level::INFO));
+            assert!(filter.would_enable("sqlx::pool", &Level::ERROR));
+            assert!(!filter.would_enable("sqlx::query", &Level::WARN));
+        }
     }
 }

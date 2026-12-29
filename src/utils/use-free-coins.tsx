@@ -6,7 +6,6 @@ import { PendingSend } from "@/store/types";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { forgetPendingTransaction } from "@/utils/api/apis";
 import { openConfirm } from "@/utils/confirm";
-import { describeError } from "@/utils/error-text";
 import { formatMoment } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { notify } from "@/utils/notify";
@@ -32,7 +31,7 @@ export function useFreeCoins() {
       notify.success("They are available again.", "Coins freed");
       onFreed?.();
     } catch (error) {
-      notify.error(undefined, describeError(error, "Please try again."), "Couldn't free the coins");
+      notify.error(error, "Please try again.", "Couldn't free the coins");
     }
     // After a failure too: the payment can have changed since it was shown.
     dispatch(queryExecutionHistorys({ serverUrl }));

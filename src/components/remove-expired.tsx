@@ -3,7 +3,6 @@ import { useAppDispatch } from "@/store/hooks";
 import { queryIncomingPayments } from "@/store/incoming/incoming-slice";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { removeExpiredPayment } from "@/utils/api/apis";
-import { describeError } from "@/utils/error-text";
 import { notify } from "@/utils/notify";
 import { Button } from "@mantine/core";
 import { useState } from "react";
@@ -21,11 +20,7 @@ export default function RemoveExpired({ id, onRemoved }: { id: string; onRemoved
       notify.success("Your balance stays the same.", "Removed from history");
       onRemoved();
     } catch (error) {
-      notify.error(
-        undefined,
-        describeError(error, "Please try again."),
-        "Couldn't remove the payment"
-      );
+      notify.error(error, "Please try again.", "Couldn't remove the payment");
     }
     dispatch(queryExecutionHistorys({ serverUrl }));
     dispatch(queryIncomingPayments({ serverUrl }));

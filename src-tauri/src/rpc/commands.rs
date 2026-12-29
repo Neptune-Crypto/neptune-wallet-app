@@ -111,7 +111,7 @@ impl<T> TauriCommandResultExt for std::result::Result<T, RestError> {
     type Output = T;
 
     fn into_tauri_result(self) -> std::result::Result<T, String> {
-        self.map_err(|e| e.0)
+        self.map_err(String::from)
     }
 }
 

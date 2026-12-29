@@ -46,13 +46,10 @@ impl super::WalletState {
                     .update_wallet_balance(self.id, total.display_lossless())
                     .await
                 {
-                    warn!(
-                        "Could not update cached account balance after forget: {}",
-                        e
-                    );
+                    warn!("Could not update the accounts list after freeing coins: {e:#}");
                 }
             }
-            Err(e) => warn!("Could not compute balance after forget: {}", e),
+            Err(e) => warn!("Could not compute the balance after freeing coins: {e:#}"),
         }
 
         Ok(())
@@ -538,7 +535,7 @@ impl TransactionUpdater {
         let transactions = match self.get_pending_transactions(&mut *tx).await {
             Ok(transactions) => transactions,
             Err(err) => {
-                error!("Error getting pending transactions: {}", err);
+                error!("Could not read the payments that await confirmation: {err:#}");
                 vec![]
             }
         };

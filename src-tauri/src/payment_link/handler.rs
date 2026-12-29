@@ -7,6 +7,10 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use anyhow::Context;
+use anyhow::Result;
+use tracing::warn;
+
 use crate::config::Config;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -34,28 +38,34 @@ pub(crate) enum Choice {
 /// unless the user turned them off, and notes when another app took them.
 #[cfg_attr(debug_assertions, allow(dead_code))]
 pub(crate) async fn check_at_start() {
+    if let Err(e) = hold_links().await {
+        warn!("Could not check which app opens payment links: {e:#}");
+    }
+}
+
+#[cfg_attr(debug_assertions, allow(dead_code))]
+async fn hold_links() -> Result<()> {
     let config = crate::service::get_state::<Arc<Config>>();
-    let Ok(choice) = config.get_payment_link_choice().await else {
-        return;
-    };
-    let Ok(holder) = tokio::task::spawn_blocking(holder).await else {
-        return;
-    };
+    let choice = config.get_payment_link_choice().await?;
+    let holder = tokio::task::spawn_blocking(holder).await?;
     let next = match (choice, holder) {
-        (_, Holder::Unsupported) | (Some(Choice::Off), _) => return,
+        (_, Holder::Unsupported) | (Some(Choice::Off), _) => return Ok(()),
         // Taken again when this wallet holds them, which also updates where
         // the wallet is, such as a moved AppImage.
-        (_, Holder::Nobody | Holder::This) => match tokio::task::spawn_blocking(take).await {
-            Ok(Ok(())) => Choice::On,
-            _ => return,
-        },
+        (_, Holder::Nobody | Holder::This) => {
+            tokio::task::spawn_blocking(take)
+                .await?
+                .context("could not make this wallet open them")?;
+            Choice::On
+        }
         // A first start never asks for links another app holds.
         (None, Holder::Other) => Choice::Off,
         (Some(Choice::On | Choice::Lost), Holder::Other) => Choice::Lost,
     };
     if Some(next) != choice {
-        let _ = config.set_payment_link_choice(next).await;
+        config.set_payment_link_choice(next).await?;
     }
+    Ok(())
 }
 
 /// The program links should start: on Linux the AppImage, if this runs from one.

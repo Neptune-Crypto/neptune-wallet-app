@@ -2,6 +2,7 @@ import { ExecutionHistory } from "@/database/types/localhistory";
 import { PaymentFilter, activityEntries } from "@/utils/activity";
 import { requestActivityTransactions, requestAvailableUtxos } from "@/utils/api/apis";
 import { HistoryData } from "@/utils/api/types";
+import { reportError } from "@/utils/report-error";
 import { getExecutionHistory } from "@/utils/storage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { HistoryState, MerageHistory, UtxoItem } from "../types";
@@ -90,7 +91,10 @@ export const queryActivityHistory = createAsyncThunk<
   async ({ serverUrl, addressId, historyType = "All", filter }) => {
     const res = await requestActivityTransactions({ serverUrl });
     // If the send records cannot be read, the entries only lack fees and recipients.
-    const sends = await getExecutionHistory({ addressId }).catch((): ExecutionHistory[] => []);
+    const sends = await getExecutionHistory({ addressId }).catch((error): ExecutionHistory[] => {
+      reportError("Couldn't load the records of sent payments", error);
+      return [];
+    });
     const data = activityEntries((res.data as HistoryData[]) ?? [], sends, historyType, filter);
     return { data };
   }

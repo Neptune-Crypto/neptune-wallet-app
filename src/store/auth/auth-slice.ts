@@ -1,5 +1,6 @@
 import { run_rpc_server } from "@/commands/app";
 import { has_password, lock_wallet, try_password } from "@/commands/password";
+import { reportError } from "@/utils/report-error";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { AuthData, AuthState } from "../types";
 
@@ -72,7 +73,7 @@ export const checkAuthPassword = createAsyncThunk<{
       hasAuth = await try_password();
     }
   } catch (error) {
-    console.log(error);
+    reportError("Couldn't check the password", error);
   }
   return { hasPassword, hasAuth };
 });

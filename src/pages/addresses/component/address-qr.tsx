@@ -11,6 +11,7 @@ import Tag from "@/components/tag";
 import { qrFileName } from "@/utils/address-name";
 import { AddressRecord, NeptuneKeyType } from "@/utils/api/types";
 import { notify } from "@/utils/notify";
+import { reportError } from "@/utils/report-error";
 import { addressTypeTag } from "@/utils/use-address-types";
 import { Box, Button, Flex, Modal, Text, TextInput, Tooltip, UnstyledButton } from "@mantine/core";
 import {
@@ -132,7 +133,7 @@ export default function AddressQr({ opened, onClose, keyType, record }: Props) {
       makeLink()
         .then((link) => setMade({ key, link }))
         .catch((error) => {
-          console.error("Failed to make a payment link:", error);
+          reportError("Couldn't make a payment link", error);
           setSaving(false);
         });
     }, REDRAW_MS);
