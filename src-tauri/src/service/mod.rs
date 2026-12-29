@@ -5,7 +5,7 @@ pub(crate) mod state;
 use std::time::Duration;
 
 use once_cell::sync::Lazy;
-use tracing::error;
+use tracing::debug;
 
 pub(crate) static STATE_MANAGER: Lazy<state::StateManager> = Lazy::new(state::StateManager::new);
 
@@ -36,7 +36,7 @@ pub(crate) async fn try_get_state_repeated<T: Send + Sync + 'static>(
     let mut fail_count = 0;
     let mut state = crate::service::try_get_state::<T>();
     while state.is_none() && num_retries <= 10 {
-        error!("Failed to state for {caller}. Fail count: {fail_count} / {num_retries}");
+        debug!("Waiting for the account to open, caller: {caller}, try: {fail_count}");
         tokio::time::sleep(interval).await;
         state = crate::service::try_get_state::<T>();
         fail_count += 1;

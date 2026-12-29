@@ -1,4 +1,4 @@
-import { describeError, rawErrorText } from "@/utils/error-text";
+import { describeError, isWrongPassword, rawErrorText } from "@/utils/error-text";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -21,10 +21,13 @@ test("a wrong password is said plainly, however it is wrapped", () => {
   const sentence = "Incorrect password. Check Caps Lock and try again.";
   assert.equal(describeError("wrong password", "x"), sentence);
   assert.equal(describeError("failed to decrypt config: password is wrong", "x"), sentence);
-  assert.equal(
-    describeError('Error {\n    context: "wrong password",\n    source: ..,\n}', "x"),
-    sentence
-  );
+  assert.equal(describeError("wrong password: aead::Error", "x"), sentence);
+});
+
+test("a mistyped password is told from a failure", () => {
+  assert.ok(isWrongPassword("failed to decrypt config: password is wrong"));
+  assert.ok(!isWrongPassword("could not set the password: database is locked"));
+  assert.ok(!isWrongPassword(undefined));
 });
 
 test("a node that cannot be reached is named", () => {
@@ -46,8 +49,8 @@ test("anything else follows the fallback as a detail", () => {
     "Please try again. Details: the receiver dropped"
   );
   assert.equal(
-    describeError('Error {\n    context: "no such wallet",\n}', "Please try again."),
-    "Please try again. Details: no such wallet"
+    describeError("get wallet: no such wallet\nand more", "Please try again."),
+    "Please try again. Details: get wallet: no such wallet"
   );
   assert.equal(
     describeError("x".repeat(400), "Try again.").length,

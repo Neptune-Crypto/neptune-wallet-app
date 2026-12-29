@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 test("App loads without React crashing", async ({ page }) => {
+  // Without the backend, each call to it fails, and the app reports that.
+  const missingBackend = /^Could not [^:]+: .*\binvoke\b/;
+
   // Listen for console errors
   const errors: string[] = [];
   page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
+    if (msg.type() === "error" && !missingBackend.test(msg.text())) errors.push(msg.text());
   });
   page.on("pageerror", (exception) => {
     errors.push(exception.message);

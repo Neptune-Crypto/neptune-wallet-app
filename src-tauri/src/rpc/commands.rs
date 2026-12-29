@@ -48,6 +48,10 @@ pub(crate) async fn get_token() -> Result<String> {
     Ok(hex::encode(public))
 }
 
+/// What [`run_rpc_server`] answers after an unlock, which has started the server
+/// by then. The interface looks for this text and takes it as a success.
+const ALREADY_RUNNING: &str = "rpc server is already running";
+
 /// Command to start the RPC server, after the central secret key material,
 /// including password, has been set.
 ///
@@ -57,23 +61,21 @@ pub(crate) async fn get_token() -> Result<String> {
 /// - If no secret material or password has set yet.
 #[cfg_attr(feature = "gui", tauri::command)]
 pub(crate) async fn run_rpc_server() -> Result<()> {
-    start_rpc_server_inner().await.map_err(|e| {
-        let err = e.to_string();
-        error!("error start rpc: {}", err);
-        err
-    })
+    let result = start_rpc_server_inner().await;
+    match &result {
+        Err(e) if e == ALREADY_RUNNING => debug!("The local API is already running"),
+        Err(e) => error!("Could not start the local API: {e}"),
+        Ok(()) => {}
+    }
+    result
 }
 
 async fn start_rpc_server_inner() -> Result<()> {
-    trace!("Starting RPC server");
-
     let mut rpc_handler = super::RPC_CLOSER.lock().await;
-    trace!("Got handler");
 
     if let Some(handler) = rpc_handler.deref() {
         if !handler.is_finished() {
-            // Don't change error message, as it's seen by frontend.
-            return Err("rpc server is already running".to_string());
+            return Err(ALREADY_RUNNING.to_string());
         };
         rpc_handler
             .take()
@@ -83,16 +85,12 @@ async fn start_rpc_server_inner() -> Result<()> {
             .into_tauri_result()?;
     }
     drop(rpc_handler);
-    trace!("Dropped handler");
 
     let config = crate::service::get_state::<Arc<Config>>();
-    trace!("Got config state");
 
     SyncState::restart_scan(&config).await.into_tauri_result()?;
-    trace!("Started the scan");
 
     super::start_rpc_server().await.into_tauri_result()?;
-    trace!("Called start_rpc_server");
 
     Ok(())
 }
@@ -111,7 +109,7 @@ impl<T> TauriCommandResultExt for std::result::Result<T, RestError> {
     type Output = T;
 
     fn into_tauri_result(self) -> std::result::Result<T, String> {
-        self.map_err(|e| e.0)
+        self.map_err(String::from)
     }
 }
 
@@ -170,8 +168,6 @@ pub(crate) async fn get_tip_height() -> Result<u64> {
 pub(crate) async fn import_incoming_randomness(
     payload: Vec<IncomingUtxoRecoveryData>,
 ) -> Result<String> {
-    info!("Received {} incoming UTXOs for processing.", payload.len());
-
     WalletRpcImpl::import_incoming_randomness(payload)
         .await
         .into_tauri_result()

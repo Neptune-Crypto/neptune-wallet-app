@@ -13,6 +13,6 @@ impl<T> TauriCommandResultExt for std::result::Result<T, anyhow::Error> {
     type Output = T;
 
     fn into_tauri_result(self) -> std::result::Result<T, String> {
-        self.map_err(|e| format!("{:#?}", e))
+        self.map_err(|e| crate::logger::with_causes(&e))
     }
 }

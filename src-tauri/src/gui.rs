@@ -25,8 +25,8 @@ use tracing::*;
 use crate::rpc::commands::get_server_url;
 #[cfg(desktop)]
 use crate::rpc::commands::stop_rpc_server;
+use crate::rpc_client::node_name;
 use crate::session_store::Memstore;
-use crate::MAX_NUM_LINES_IN_LOG;
 
 #[cfg(desktop)]
 const MENU_ITEM_QUIT: &str = "Quit";
@@ -51,8 +51,6 @@ pub(crate) fn run() {
             std::env::set_var("GIO_USE_VFS", "local");
         }
     }
-
-    info!("Starting Neptune Cash");
 
     let builder = tauri::Builder::default();
     let builder = super::add_commands_middleware(builder);
@@ -91,8 +89,17 @@ pub(crate) fn run() {
                 crate::rpc_client::node_rpc_client()
                     .set_rest_server(config.get_remote_rest().await.unwrap());
 
-                let level = config.get_log_level().await.unwrap();
-                crate::logger::setup_logger(level, MAX_NUM_LINES_IN_LOG).unwrap();
+                // The log page shows Debug lines only on demand. RUST_LOG=trace
+                // adds single steps, such as those of each block.
+                let level = std::env::var("RUST_LOG").unwrap_or("debug".to_string());
+                crate::logger::setup_logger(&level);
+                info!(
+                    "{APP_NAME} {} ({}) started on network {} with {}",
+                    env!("CARGO_PKG_VERSION"),
+                    env!("git_commit"),
+                    config.get_network().await.unwrap(),
+                    node_name(&config.get_remote_rest().await.unwrap())
+                );
 
                 config
             });
@@ -267,7 +274,7 @@ fn build_tray_menu(app: &mut App) -> anyhow::Result<()> {
                     match app.clipboard().write_text(addr.clone()) {
                         Ok(_) => {}
                         Err(e) => {
-                            error!("failed to write clipboard: {}", e);
+                            error!("Could not copy the address of the local API: {e}");
                         }
                     }
                 }

@@ -4,7 +4,6 @@ use anyhow::Result;
 use neptune_primitives::block_height::BlockHeight;
 use neptune_primitives::block_selector::BlockSelector;
 use neptune_wallet::twenty_first::tip5::Digest;
-use tracing::debug;
 use tracing::trace;
 
 use crate::rpc_client;
@@ -30,8 +29,8 @@ impl super::WalletState {
         new_block: &WalletBlock,
         tip: Option<(u64, Digest)>,
     ) -> Result<Option<(u64, Digest)>> {
-        debug!(
-            "Checking fork for block {} {:x} {:x}",
+        trace!(
+            "Checking block {} for a fork, hash: {:x}, hash of the block before it: {:x}",
             new_block.kernel.header.height,
             new_block.hash,
             new_block.kernel.header.prev_block_digest
@@ -42,7 +41,7 @@ impl super::WalletState {
             return Ok(None);
         };
 
-        trace!("old_tip_height = {old_tip_height}; old_tip_hash: {old_tip_hash:x}");
+        trace!("Last scanned block: {old_tip_height}, hash: {old_tip_hash:x}");
 
         if new_block.kernel.header.prev_block_digest == old_tip_hash {
             // If new block is direct descendant to previos tip, no rollback
@@ -59,7 +58,7 @@ impl super::WalletState {
             let is_canonical = rpc_client::node_rpc_client()
                 .is_block_canonical(candidate_hash)
                 .await
-                .context("try is_block_canonical")?;
+                .context("could not ask the node which chain a block is on")?;
             if is_canonical || candidate_height.is_genesis() {
                 return Ok(Some((candidate_height.value(), candidate_hash)));
             }
@@ -67,7 +66,7 @@ impl super::WalletState {
             let header = rpc_client::node_rpc_client()
                 .get_block_header(BlockSelector::Digest(candidate_hash))
                 .await
-                .context("try get_block_header")?;
+                .context("could not get a block header from the node")?;
 
             let Some(header) = header else {
                 // This indicates that we're on an abandoned fork that the

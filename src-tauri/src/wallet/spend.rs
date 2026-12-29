@@ -153,7 +153,7 @@ impl super::WalletState {
                 {
                     Ok(built) => built,
                     Err(e) => {
-                        tracing::error!("Could not create transaction: {}", e);
+                        error!("Could not create the transaction: {e:#}");
                         return Err(e.into());
                     }
                 };
@@ -228,15 +228,12 @@ impl super::WalletState {
             let transaction = match proving {
                 Ok(tx) => tx,
                 Err(e) => {
-                    tracing::error!("Could not prove transaction: {}", e);
+                    error!("Could not prove the transaction: {e:#}");
                     return Err(e.into());
                 }
             };
 
-            if let Err(stopped) = stop.begin_broadcast() {
-                info!("Send stopped by the user before its broadcast.");
-                return Err(stopped.into());
-            }
+            stop.begin_broadcast()?;
 
             let _ = crate::service::app::emit_event_to(
                 "main",
@@ -278,15 +275,11 @@ impl super::WalletState {
                 .await
             {
                 Ok(_txid) => break proven,
-                Err(BroadcastError::NotConfirmable) => {
-                    info!("Node rejected the transaction as not confirmable.");
-                    stop.broadcast_refused();
-                }
+                Err(BroadcastError::NotConfirmable) => stop.broadcast_refused(),
                 Err(e) => return Err(e.into()),
             }
 
             if attempt == MAX_SEND_ATTEMPTS {
-                warn!("The node refused the transaction in all {MAX_SEND_ATTEMPTS} attempts.");
                 // A refused transaction is in no mempool, so recording it as
                 // pending would strand its inputs.
                 return Err(SendError::NotConfirmable(NotConfirmableError(format!(
@@ -297,9 +290,9 @@ impl super::WalletState {
             }
 
             attempt += 1;
-            info!(
-                "Rebuilding the transaction against the node's new tip \
-                 (attempt {attempt} of {MAX_SEND_ATTEMPTS})."
+            warn!(
+                "Too many blocks arrived during the proof, so the node refused the transaction. \
+                 Proving it again, attempt {attempt} of {MAX_SEND_ATTEMPTS}"
             );
             pinned_inputs = proven.db_ids;
         };
@@ -394,10 +387,10 @@ impl super::WalletState {
                     .update_wallet_balance(self.id, total.display_lossless())
                     .await
                 {
-                    warn!("Could not update cached account balance after send: {}", e);
+                    warn!("Could not update the accounts list after the send: {e:#}");
                 }
             }
-            Err(e) => warn!("Could not compute balance after send: {}", e),
+            Err(e) => warn!("Could not compute the balance after the send: {e:#}"),
         }
 
         Ok((proven.transaction, output_infos))
@@ -686,10 +679,8 @@ impl super::WalletState {
     ) -> anyhow::Result<Transaction> {
         let primitive_witness = transaction_details.primitive_witness();
 
-        debug!("primitive witness for transaction: {}", primitive_witness);
-
         info!(
-            "Start: generate proof for {}-in {}-out transaction",
+            "Proving a transaction, inputs: {}, outputs: {}",
             primitive_witness.input_utxos.utxos.len(),
             primitive_witness.output_utxos.utxos.len()
         );
@@ -746,6 +737,12 @@ pub struct LustrationError(pub String);
 #[derive(Debug, Error)]
 #[error("{0}")]
 pub struct NotConfirmableError(pub String);
+
+/// The amounts plus the fee are more than the account can spend now. The text
+/// is for the user and names amounts, so it is logged at Debug only.
+#[derive(Debug, Error)]
+#[error("{0}")]
+pub(crate) struct NotEnoughFunds(pub(crate) String);
 
 #[derive(Debug, Error)]
 pub(crate) enum SendError {

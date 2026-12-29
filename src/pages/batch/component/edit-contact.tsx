@@ -64,7 +64,6 @@ export default function EditContact({
       dispatch(queryAllContacts());
       close();
     } catch (error: any) {
-      console.error(error);
       notify.error(error, "Please try again.", "Couldn't update contact");
     }
     setLoading(false);

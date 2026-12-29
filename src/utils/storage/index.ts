@@ -19,13 +19,8 @@ export async function addContactAddress({ contact }: { contact: Contact }): Prom
     contact.createdTime,
   ];
 
-  try {
-    await add_contact_address_execute(params);
-    return true;
-  } catch (error) {
-    console.error("Failed to insert contact:", error);
-    throw error;
-  }
+  await add_contact_address_execute(params);
+  return true;
 }
 
 // Atomic single-statement UPDATE keyed on the original address, so an edit never
@@ -44,37 +39,22 @@ export async function updateContactAddress({
     contact.remark,
     originalAddress,
   ];
-  try {
-    await update_contact_address_execute(params);
-    return true;
-  } catch (error) {
-    console.error("Failed to update contact:", error);
-    throw error;
-  }
+  await update_contact_address_execute(params);
+  return true;
 }
 
 export async function deleteContactAddress({ address }: { address: string }): Promise<boolean> {
   const params = [address];
 
-  try {
-    await delete_contact_address_execute(params);
-    return true;
-  } catch (error) {
-    console.error("Failed to delete contact:", error);
-    throw error;
-  }
+  await delete_contact_address_execute(params);
+  return true;
 }
 
 export async function getContactList(): Promise<Contact[]> {
   let contactList = [] as Contact[];
-  try {
-    let req = await get_contact_list_execute();
-    if (req && req.length > 0) {
-      contactList = req as unknown as Contact[];
-    }
-  } catch (error) {
-    console.error("Failed to get contact list:", error);
-    throw error;
+  let req = await get_contact_list_execute();
+  if (req && req.length > 0) {
+    contactList = req as unknown as Contact[];
   }
 
   return contactList;
@@ -88,29 +68,24 @@ export async function getExecutionHistory({
   const params = [addressId];
 
   let historys = [] as ExecutionHistory[];
-  try {
-    let req = await get_execution_history_execute(params);
-    let list = req as unknown as ExecutionDbHistory[];
-    list.map((item) => {
-      historys.push({
-        ...item,
-        outputs:
-          item.status && item.status != "" && item.status != "[]" && item.status != "undefined"
-            ? JSON.parse(item.status)
-            : [],
-        batchOutput:
-          item.batchOutput &&
-          item.batchOutput != "" &&
-          item.batchOutput != "[]" &&
-          item.batchOutput != "undefined"
-            ? JSON.parse(item.batchOutput)
-            : [],
-      });
+  let req = await get_execution_history_execute(params);
+  let list = req as unknown as ExecutionDbHistory[];
+  list.map((item) => {
+    historys.push({
+      ...item,
+      outputs:
+        item.status && item.status != "" && item.status != "[]" && item.status != "undefined"
+          ? JSON.parse(item.status)
+          : [],
+      batchOutput:
+        item.batchOutput &&
+        item.batchOutput != "" &&
+        item.batchOutput != "[]" &&
+        item.batchOutput != "undefined"
+          ? JSON.parse(item.batchOutput)
+          : [],
     });
-  } catch (error) {
-    console.error("Failed to get execution history:", error);
-    throw error;
-  }
+  });
 
   return historys;
 }
@@ -132,7 +107,6 @@ export async function addExecutionHistory({ localHistory }: { localHistory: Exec
     await add_execution_history_execute(params);
     return true;
   } catch (error: any) {
-    console.log("Failed to insert execution history:", error);
     notify.error(error, "Please try again.", "Couldn't save transaction record");
     return false;
   }

@@ -4,6 +4,7 @@ import aboutSlice from "./about/about-slice";
 import authSlice from "./auth/auth-slice";
 import contactSlice from "./contact/contact-slice";
 import executionSlice from "./execution/execution-slice";
+import { logFailedLoads } from "./failed-loads";
 import historySlice from "./history/history-slice";
 import incomingSlice from "./incoming/incoming-slice";
 import logSlice from "./log/log-slice";
@@ -24,6 +25,7 @@ export const store = configureStore({
     execution: executionSlice,
     contact: contactSlice,
   },
+  middleware: (defaults) => defaults().concat(logFailedLoads()),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

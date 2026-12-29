@@ -1,6 +1,7 @@
 import { AddressValidation, validateAddress } from "@/commands/wallet";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useState } from "react";
+import { reportError } from "./report-error";
 
 // Inline verdict for a single address field, from the backend parser.
 // A verdict is only reported while it still matches the current input, so
@@ -21,7 +22,7 @@ export function useAddressValidation(address: string) {
       .then((verdict) => {
         if (!cancelled) setChecked({ address: debounced, verdict });
       })
-      .catch(() => {});
+      .catch((error) => reportError("Couldn't check an address", error));
     return () => {
       cancelled = true;
     };

@@ -23,6 +23,7 @@ import { formatExact } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { searchList } from "@/utils/list-search";
 import { notify } from "@/utils/notify";
+import { reportError } from "@/utils/report-error";
 import { steadyDialog } from "@/utils/steady-dialog";
 import { addressTypeName, addressTypeTag } from "@/utils/use-address-types";
 import { useAddressValidation } from "@/utils/use-address-validation";
@@ -116,7 +117,7 @@ export default function WatchOnlyPage() {
       const data = await knownWatchOnlyAddresses();
       setAddresses(data);
     } catch (error) {
-      console.error("Failed to fetch watch-only addresses:", error);
+      reportError("Couldn't load watch-only addresses", error);
     } finally {
       setIsLoading(false);
       hasLoadedOnce.current = true;

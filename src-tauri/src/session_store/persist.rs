@@ -68,7 +68,7 @@ impl PersisStore {
 
         let pool = sqlx::SqlitePool::connect_with(options)
             .await
-            .map_err(|err| anyhow::anyhow!("Could not connect to database: {err}"))?;
+            .map_err(|err| anyhow::anyhow!("could not open the database: {err}"))?;
 
         let store = Self { db: pool };
         store.migrate().await?;

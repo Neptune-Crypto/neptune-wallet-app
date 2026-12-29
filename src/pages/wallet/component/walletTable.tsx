@@ -24,6 +24,7 @@ import { fundsNote } from "@/utils/funds-note";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { handleImportRandomness } from "@/utils/import-wallet-randomness";
 import { notify } from "@/utils/notify";
+import { reportError } from "@/utils/report-error";
 import { deleteContactAddress } from "@/utils/storage";
 import { formatLag, syncStatus } from "@/utils/sync-status";
 import { useSwitchAccount } from "@/utils/use-switch-account";
@@ -226,7 +227,7 @@ export default function WalletTable() {
   useEffect(() => {
     get_block_interval_ms()
       .then(setBlockIntervalMs)
-      .catch(() => {});
+      .catch((error) => reportError("Couldn't read the time between blocks", error));
   }, []);
   const dispatch = useAppDispatch();
   const [showExportWalletModal, setShowExportWalletModal] = useState(false);

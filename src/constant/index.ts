@@ -42,14 +42,6 @@ export const RESTORE_NOTICE_EVENT = "restore_notice"; // A fast restore did not 
 
 export const SYNC_SENT_STATUS_EVENT = "send_state"; // Status when sending a transaction
 
-export const LOG_LEVELS = [
-  { value: "error", label: "Error" },
-  { value: "warn", label: "Warning" },
-  { value: "info", label: "Info" },
-  { value: "debug", label: "Debug" },
-  { value: "trace", label: "Trace" },
-];
-
 export const NETWORKS = [{ value: "main", label: "Mainnet" }];
 
 // Idle timeouts offered for auto-lock. Values are strings because Mantine's

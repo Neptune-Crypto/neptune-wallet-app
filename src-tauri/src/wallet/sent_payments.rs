@@ -15,6 +15,7 @@ use neptune_primitives::block_height::BlockHeight;
 use neptune_primitives::timestamp::Timestamp;
 use num_traits::Zero;
 use serde::Serialize;
+use tracing::debug;
 use tracing::info;
 use tracing::warn;
 
@@ -145,11 +146,13 @@ impl WalletState {
             .transaction_backdating_threshold();
         for payment in gone {
             if age_limit.is_some_and(|limit| payment.timestamp + limit <= tip_time) {
-                info!("payment {} expired", payment.txid);
+                info!("A sent payment expired");
+                debug!("Transaction id of the expired payment: {}", payment.txid);
                 self.updater.end(&payment.txid, Ended::Expired).await?;
                 total_changed |= !payment.dropped;
             } else if !payment.dropped && read.is_some() {
-                info!("the node dropped payment {}", payment.txid);
+                info!("The node dropped a sent payment");
+                debug!("Transaction id of the dropped payment: {}", payment.txid);
                 self.updater
                     .set_dropped(&payment.txid, true, payment.timestamp)
                     .await?;
@@ -173,8 +176,8 @@ impl WalletState {
         // The node can have it again since the last look.
         match tokio::time::timeout(MEMPOOL_WAIT, self.look_in_mempool(node, now)).await {
             Ok(Ok(_)) => {}
-            Ok(Err(e)) => warn!("could not look in the node's mempool: {e:#}"),
-            Err(_) => warn!("the node took too long to show its mempool"),
+            Ok(Err(e)) => warn!("Could not look in the node's mempool: {e:#}"),
+            Err(_) => warn!("The node took too long to show its mempool"),
         }
 
         let payment: Option<(bool, bool, Option<String>)> = sqlx::query_as(

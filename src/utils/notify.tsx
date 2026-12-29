@@ -2,6 +2,7 @@ import { notifications } from "@mantine/notifications";
 import { IconCheck } from "@tabler/icons-react";
 import { ReactNode } from "react";
 import { describeError } from "./error-text";
+import { reportError } from "./report-error";
 
 // Single place for toast conventions: position, durations, colors, title casing.
 // Success toasts close quickly; errors linger long enough to read a two-sentence
@@ -28,12 +29,14 @@ export const notify = {
     });
   },
 
+  /** Shows a failure, and logs `error` if there is one. */
   error(
     error: unknown,
     fallback: string,
     title?: string,
     opts?: { sticky?: boolean; id?: string }
   ) {
+    if (error !== undefined) reportError(title ?? fallback, error);
     // Replace-not-stack: with an id, a retry swaps the visible toast instead of
     // piling up a second one (e.g. repeated wrong-password attempts).
     if (opts?.id) {
@@ -83,13 +86,14 @@ export const notify = {
     });
   },
 
-  failed(id: string, title: string, message: ReactNode) {
+  failed(id: string, error: unknown, fallback: string, title: string) {
+    reportError(title, error);
     notifications.update({
       id,
       position: POSITION,
       color: "var(--color-negative)",
       title,
-      message,
+      message: describeError(error, fallback),
       loading: false,
       // Sticky: failed() always resolves a loading toast, i.e. an operation the
       // user waited on and may have tabbed away from — the outcome must wait to

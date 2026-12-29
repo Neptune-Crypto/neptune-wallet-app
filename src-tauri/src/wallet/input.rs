@@ -17,8 +17,10 @@ use neptune_wallet::unlocked_utxo::UnlockedUtxo;
 use rand::seq::SliceRandom;
 use serde::Deserialize;
 use serde::Serialize;
+use tracing::info;
 use tracing::trace;
 
+use super::spend::NotEnoughFunds;
 use super::wallet_state_table::UtxoDbData;
 use super::UtxoRecoveryData;
 use crate::rpc_client;
@@ -105,7 +107,7 @@ impl super::WalletState {
             let mut tx = self.pool.begin().await?;
             self.get_unspent_utxos(&mut tx).await?
         };
-        trace!("Num unspent utxos (not mined): {}", utxos.len());
+        trace!("Unspent coins: {}", utxos.len());
 
         let pending_ids = self.updater.get_pending_spent_utxos().await?;
         let now = Timestamp::now();
@@ -119,10 +121,7 @@ impl super::WalletState {
                     .is_none_or(|release| release <= now)
             })
             .collect();
-        trace!(
-            "Num spendable utxos (not mined, not in mempool, not locked): {}",
-            utxos.len()
-        );
+        trace!("Coins that are free to spend: {}", utxos.len());
 
         Ok(utxos)
     }
@@ -171,7 +170,7 @@ impl super::WalletState {
             .into_iter()
             .filter(|utxo| !must_include_inputs.contains(&utxo.id))
             .collect();
-        trace!("Choosing inputs from {} UTXOs", unspent.len());
+        trace!("Coins to choose from: {}", unspent.len());
 
         let total_amount = outputs
             .iter()
@@ -179,14 +178,14 @@ impl super::WalletState {
             .sum::<i128>()
             + fee.to_nau();
         trace!(
-            "Total amount required: {}",
+            "Amount needed, with the fee: {} NPT",
             NativeCurrencyAmount::from_nau(total_amount)
         );
 
         let inputs = self
             .get_unspent_inputs_with_ids(&must_include_inputs)
             .await?;
-        trace!("Number of preselected inputs: {}", inputs.len());
+        trace!("Coins chosen beforehand: {}", inputs.len());
 
         let mut inputs = inputs
             .into_iter()
@@ -220,28 +219,26 @@ impl super::WalletState {
         if total_input_amount < total_amount {
             let pending_incoming = self.get_expected_incoming().await?.to_nau();
             if pending_incoming > 0 && total_input_amount + pending_incoming >= total_amount {
-                bail!(
+                info!("The coins for this send still await confirmation");
+                bail!(NotEnoughFunds(format!(
                     "Funds are awaiting confirmation. This transaction needs {} NPT; {} NPT \
                      returns to your balance once your pending transaction is confirmed. \
                      Try again after that.",
                     NativeCurrencyAmount::from_nau(total_amount),
                     NativeCurrencyAmount::from_nau(pending_incoming),
-                );
+                )));
             }
-            bail!(
+            info!("Not enough funds for this send");
+            bail!(NotEnoughFunds(format!(
                 "Insufficient funds. This transaction needs {} NPT (amounts plus fee), but the \
                  available balance is {} NPT.",
                 NativeCurrencyAmount::from_nau(total_amount),
                 NativeCurrencyAmount::from_nau(total_input_amount),
-            );
+            )));
         }
 
-        trace!("Selected a total of {} inputs", inputs.len());
+        trace!("Coins chosen in total: {}", inputs.len());
         let (inputs, tip) = self.unlock_utxos(inputs).await?;
-        trace!("Managed to unlock {} inputs", inputs.len());
-
-        trace!("Inputs length is: {}", inputs.len());
-        trace!("db_idxs.len() = {}", db_idxs.len());
         ensure!(
             inputs.len() == db_idxs.len(),
             "Inputs and db_idxs must have the same length"
@@ -269,14 +266,9 @@ impl super::WalletState {
         }
 
         let (msmps_recovery_data, tip_header) = loop {
-            trace!("Requesting {} ms membership proofs", index_sets.len());
             let msmps_recovery_data = rpc_client::node_rpc_client()
                 .restore_msmps(index_sets.clone())
                 .await?;
-            trace!(
-                "Received {} ms membership proofs",
-                msmps_recovery_data.membership_proofs.len()
-            );
 
             let tip_header = rpc_client::node_rpc_client().get_tip_header().await?;
 

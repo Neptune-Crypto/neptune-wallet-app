@@ -5,6 +5,7 @@ import { CoinsNeeded } from "@/utils/api/types.ts";
 import { amountWithinLimit, exceedsCoinLimit } from "@/utils/coin-limit";
 import { formatAmount } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
+import { reportError } from "@/utils/report-error";
 import { Button, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconAlertTriangle } from "@tabler/icons-react";
@@ -45,7 +46,7 @@ export default function CoinNote({ total, fee, selectedCoins, again, single, onU
         if (!cancelled) setNeeded(response.data);
       })
       .catch((error) => {
-        console.log(error);
+        reportError("Couldn't count the coins for the send", error);
         if (!cancelled) setNeeded(undefined);
       });
     return () => {

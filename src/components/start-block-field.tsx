@@ -1,5 +1,6 @@
 import { blockHeightAt } from "@/commands/wallet";
 import { describeError } from "@/utils/error-text";
+import { reportError } from "@/utils/report-error";
 import { MantineSize, NumberInput, Select, Stack } from "@mantine/core";
 import { ReactNode, useRef, useState } from "react";
 
@@ -99,6 +100,7 @@ export default function StartBlockField({
       const found = await blockHeightAt(monthStart(next) - MARGIN_DAYS * 86_400_000);
       if (id === lookup.current) onChange(next, found);
     } catch (e) {
+      reportError("Couldn't find the first block of a month", e);
       if (id === lookup.current) {
         setError(
           describeError(

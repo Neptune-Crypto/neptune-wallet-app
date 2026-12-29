@@ -1,5 +1,6 @@
 import { getWallets } from "@/commands/wallet";
 import { Contact } from "@/database/types/contact";
+import { reportError } from "@/utils/report-error";
 import { getContactList } from "@/utils/storage";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { ContactState } from "../types";
@@ -57,7 +58,9 @@ async function merageAddress(contactList: Contact[]) {
         });
       }
     }
-  } catch (error) {}
+  } catch (error) {
+    reportError("Couldn't add the accounts to the contacts", error);
+  }
 
   return newContactList;
 }

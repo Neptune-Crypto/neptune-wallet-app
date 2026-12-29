@@ -17,6 +17,7 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 use sqlx::Row;
 use sqlx::SqlitePool;
+use thiserror::Error;
 use tokio::sync::Mutex;
 
 use crate::payment_link::handler::Choice;
@@ -49,7 +50,13 @@ const AUTO_LOCK_MINUTES_KEY: &str = "auto_lock_minutes";
 const DEFAULT_AUTO_LOCK_MINUTES: u64 = 15;
 const FIAT_CURRENCY_KEY: &str = "fiat_currency";
 const PAYMENT_LINK_HANDLER_KEY: &str = "payment_link_handler";
+pub(crate) const DEFAULT_NODE: &str = "https://wallet.neptunefundamentals.org";
 const SEND_PASSWORD_KEY: &str = "send_password";
+
+#[derive(Debug, Error)]
+#[error("password is wrong")]
+pub(crate) struct WrongPassword;
+
 impl Config {
     pub(crate) async fn new(data_dir: &PathBuf) -> Result<Self> {
         DataDirectory::create_dir_if_not_exists(data_dir).await?;
@@ -73,9 +80,6 @@ impl Config {
         config.migrate_tables().await?;
 
         config.set_data_dir(data_dir).await?;
-
-        let log_level = std::env::var("RUST_LOG").unwrap_or("INFO".to_string());
-        let _ = config.set_log_level(&log_level).await;
 
         Ok(config)
     }
@@ -178,7 +182,7 @@ impl Config {
         Ok(self
             .get_data::<String>(key)
             .await?
-            .unwrap_or("https://wallet.neptunefundamentals.org".to_string()))
+            .unwrap_or(DEFAULT_NODE.to_string()))
     }
 
     pub(crate) async fn password_matches(&self, password: &str) -> Result<bool> {
@@ -195,7 +199,7 @@ impl Config {
 
     pub(crate) async fn decrypt_config(&self, password: &str) -> Result<()> {
         if !self.password_matches(password).await? {
-            return Err(anyhow!("password is wrong"));
+            return Err(WrongPassword.into());
         }
 
         {
@@ -426,7 +430,7 @@ impl Config {
         password: &str,
     ) -> Result<()> {
         if !required && !self.password_matches(password).await? {
-            return Err(anyhow!("password is wrong"));
+            return Err(WrongPassword.into());
         }
         self.set_data(SEND_PASSWORD_KEY, &required).await
     }
@@ -438,17 +442,8 @@ impl Config {
         match password {
             None | Some("") => Err(anyhow!("The wallet password is required to send.")),
             Some(password) if self.password_matches(password).await? => Ok(()),
-            Some(_) => Err(anyhow!("password is wrong")),
+            Some(_) => Err(WrongPassword.into()),
         }
-    }
-
-    pub(crate) async fn set_log_level(&self, level: &str) -> Result<()> {
-        self.set_data::<String>("log_level", &level.to_string())
-            .await
-    }
-
-    pub(crate) async fn get_log_level(&self) -> Result<Option<String>> {
-        self.get_data::<String>("log_level").await
     }
 }
 

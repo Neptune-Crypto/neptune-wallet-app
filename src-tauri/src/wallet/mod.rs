@@ -67,7 +67,7 @@ pub(crate) mod keys;
 mod pending;
 pub(crate) mod send_stop;
 pub(crate) mod sent_payments;
-mod spend;
+pub(crate) mod spend;
 pub(crate) mod sync;
 pub(crate) mod wallet_file;
 mod wallet_state_table;
@@ -147,7 +147,7 @@ impl WalletState {
             .await
             .map_err(|err| {
                 anyhow::anyhow!(
-                    "Could not connect to database: {err}. Path: {}",
+                    "could not open the account's database: {err}, path: {}",
                     database.to_string_lossy()
                 )
             })
@@ -194,13 +194,14 @@ impl WalletState {
             mempool_shown: std::sync::Mutex::default(),
         };
 
-        state.migrate_tables().await.context("migrate_tables")?;
+        state
+            .migrate_tables()
+            .await
+            .context("could not update the account's database")?;
         for key_type in KeyType::iter() {
             let val = state.persisted_key_index(key_type).await?;
             state.set_ephemeral_key_index(key_type, val, Ordering::Relaxed);
         }
-
-        debug!("Wallet state initialized");
 
         Ok(state)
     }
@@ -210,7 +211,7 @@ impl WalletState {
             return Ok(tip.0 + 1);
         }
         info!(
-            "new sync, using scan_config height: {}",
+            "Nothing is scanned yet, starting at block {}",
             self.scan_config.start_height
         );
         Ok(self.scan_config.start_height)
@@ -231,9 +232,12 @@ impl WalletState {
     ) -> Result<NativeCurrencyAmount> {
         // Deduplicate recovery data, such that repeated entries don't lead to
         // wrong balances.
-        info!("Num UTXOs in incoming randomness: {}", incoming_utxos.len());
+        let num_listed = incoming_utxos.len();
         let incoming_utxos = Self::deduplicate_recovery_data(incoming_utxos);
-        info!("After deduplication: {}", incoming_utxos.len());
+        debug!(
+            "Different coins in the imported randomness: {}",
+            incoming_utxos.len()
+        );
 
         // Bump key indices to ensure wallet tracks enough keys
         let key_indices = self.max_key_index_used(&incoming_utxos);
@@ -245,20 +249,23 @@ impl WalletState {
 
         // Only consider not-yet-claimed UTXOs
         let incoming_utxos = self.not_yet_claimed(incoming_utxos).await?;
-        info!(
-            "Found {} not-yet-claimed UTXOs in recovery data",
+        debug!(
+            "Imported coins that are not on record yet: {}",
             incoming_utxos.len()
         );
 
         // Only import UTXOs that this wallet has keys for
         let num_utxos_unclaimed = incoming_utxos.len();
         let incoming_utxos = self.have_matching_keys(incoming_utxos);
-        info!(
-            "Found {} not-yet-claimed UTXOs with known keys",
+        debug!(
+            "Imported coins that this account has a key for: {}",
             incoming_utxos.len()
         );
         if incoming_utxos.len() != num_utxos_unclaimed {
-            error!("Incoming UTXO recovery data contains data for which no keys are known.");
+            warn!(
+                "Skipped coins of the imported randomness that this account has no key for: {}",
+                num_utxos_unclaimed - incoming_utxos.len()
+            );
         }
 
         // Only import not-yet-spent UTXOs
@@ -272,8 +279,8 @@ impl WalletState {
             .iter()
             .map(|x| x.utxo.get_native_currency_amount())
             .fold(NativeCurrencyAmount::zero(), |acc, x| acc + x);
-        info!(
-            "Found {} not-yet-claimed and unspent UTXOs for a value of {value} NPT.",
+        debug!(
+            "Imported coins that are not spent yet: {}, worth {value} NPT",
             incoming_utxos.len()
         );
 
@@ -288,8 +295,9 @@ impl WalletState {
                 .await
             {
                 Ok(msmp) => msmp,
-                Err(_) => {
-                    warn!("Failed to restore membership proof for AOCL index {aocl_index}");
+                Err(e) => {
+                    warn!("Skipped a coin of the imported randomness, as it could not be checked: {e:#}");
+                    debug!("AOCL leaf index of the skipped coin: {aocl_index}");
                     continue;
                 }
             };
@@ -317,11 +325,18 @@ impl WalletState {
             if valid {
                 confirmed_valid.push(incoming);
             } else {
-                error!("Recovery data contains UTXOs that cannot be claimed. Skipping those. AOCL index: {}", incoming.aocl_index);
+                warn!("Skipped a coin of the imported randomness: it cannot be claimed");
+                debug!(
+                    "AOCL leaf index of the skipped coin: {}",
+                    incoming.aocl_index
+                );
             }
         }
 
-        info!("Importing {} confirmed valid UTXOs", confirmed_valid.len());
+        debug!(
+            "Imported coins that can be claimed: {}",
+            confirmed_valid.len()
+        );
 
         let mut new_utxos = vec![];
         let mut total_recovered = NativeCurrencyAmount::zero();
@@ -331,7 +346,9 @@ impl WalletState {
                 .await?;
 
             let Some((block_digest, block_header)) = resp else {
-                error!("Unable to find origin of UTXO from imported randomness");
+                warn!(
+                    "Skipped a coin of the imported randomness: the node does not know its block"
+                );
                 continue;
             };
 
@@ -355,12 +372,12 @@ impl WalletState {
             new_utxos.push(new_utxo);
         }
 
-        info!("Importing {} new UTXOs to the wallet", new_utxos.len());
-
+        let num_added = new_utxos.len();
         let mut tx = self.pool.begin().await?;
         self.append_utxos(&mut tx, new_utxos).await?;
 
         tx.commit().await?;
+        info!("Added {num_added} of the {num_listed} coins in the imported randomness");
 
         Ok(total_recovered)
     }
@@ -372,20 +389,19 @@ impl WalletState {
 
         let _spend_guard = self.spend_lock.lock().await;
 
-        debug!("check fork");
-        let tip = self.get_tip().await.context("get tip")?;
+        let tip = self
+            .get_tip()
+            .await
+            .context("could not read the last scanned block")?;
         if let Some((luca_height, luca_digest)) = self
             .find_rollback_luca(block, tip)
             .await
-            .context("check fork")?
+            .context("could not check for a fork")?
         {
-            info!(
-                "Fork detected! Reorganizing: reorganize_to_height: {luca_height} {luca_digest:x}"
-            );
             self.roll_back(&mut tx, luca_height, luca_digest, RollBack::Fork)
                 .await
-                .context("reorganize_to_height")?;
-            tx.commit().await.context("commit db")?;
+                .context("could not roll the account back")?;
+            tx.commit().await.context("could not save the rollback")?;
             return Ok(Some(luca_height));
         }
 
@@ -395,10 +411,10 @@ impl WalletState {
 
         self.clean_old_expected_utxos().await?;
 
-        if height.is_multiple_of(20) {
-            info!("sync finished: {}", height);
+        if height.is_multiple_of(1_000) {
+            info!("Scanned up to block {height}");
         } else {
-            debug!("sync finished: {}", height);
+            debug!("Scanned block {height}");
         }
 
         Ok(None)
@@ -434,13 +450,9 @@ impl WalletState {
     ) -> Result<()> {
         let height: u64 = block.kernel.header.height.into();
 
-        debug!("update mutator set");
-
         let addition_records = block.all_addition_records();
 
-        debug!("get removal_records");
-
-        debug!("scan for incoming utxo");
+        trace!("Looking for received coins in block {height}");
         let incommings = self.par_scan_for_incoming_utxo(block).await?;
         let mut recovery_datas = Vec::with_capacity(incommings.len());
 
@@ -449,7 +461,6 @@ impl WalletState {
             .map(|v| (v.addition_record(), v))
             .collect::<std::collections::HashMap<_, _>>();
 
-        debug!("iterate addition records");
         let num_aocl_leafs_prior_to_this_block = block.num_aocl_leafs_prior();
         for (aocl_leaf_index, addition_record) in
             (num_aocl_leafs_prior_to_this_block..).zip(addition_records.iter())
@@ -466,7 +477,7 @@ impl WalletState {
                 );
 
                 if !r.utxo.all_type_script_states_are_valid() {
-                    warn!("Received UTXO with unresolvable type script");
+                    warn!("Skipped a received coin: its type script is unknown or invalid");
                     continue;
                 }
 
@@ -479,8 +490,8 @@ impl WalletState {
                 } else {
                     "none".to_owned()
                 };
-                info!(
-                    "Received UTXO in block {height}. Value: {}. Timelock: {timelock_info}",
+                debug!(
+                    "Received a coin in block {height}, amount: {} NPT, time-lock: {timelock_info}",
                     incoming_utxo.utxo.get_native_currency_amount(),
                 );
 
@@ -495,7 +506,6 @@ impl WalletState {
             recovery_datas.retain(|coin| !held.contains(&coin.abs_i()));
         }
 
-        debug!("append utxos");
         let mut db_datas = vec![];
         for recovery_data in recovery_datas {
             let digest = Tip5::hash(&recovery_data.utxo);
@@ -519,9 +529,9 @@ impl WalletState {
 
         self.append_utxos(&mut *tx, db_datas).await?;
 
-        debug!("scan for spent utxos");
+        trace!("Looking for spent coins in block {height}");
         let spents = self.scan_for_spent_utxos(&mut *tx, block).await?;
-        debug!("Found {} spent UTXOs", spents.len());
+        trace!("Spent coins found: {}", spents.len());
 
         let block_info = UtxoBlockInfo {
             block_height: block.kernel.header.height.into(),
@@ -534,12 +544,11 @@ impl WalletState {
             .map(|v| (v.2, block_info.clone()))
             .collect_vec();
 
-        debug!("update spent utxos");
         let outputs = addition_records.into_iter().collect();
         self.update_spent_utxos(&mut *tx, spent_updates, &outputs)
             .await?;
 
-        debug!("scan for expected utxos");
+        trace!("Looking for expected coins in block {height}");
         // update expected utxo with txid
         let expected = self
             .scan_for_expected_utxos(block)
@@ -551,11 +560,10 @@ impl WalletState {
             })
             .collect_vec();
 
-        debug!("update utxos with expected utxos");
         self.update_utxos_with_expected_utxos(&mut *tx, expected, height.try_into()?)
             .await?;
 
-        debug!("scan watch-only addresses");
+        trace!("Looking for coins of watch-only addresses in block {height}");
         self.scan_watch_only(&mut *tx, block).await?;
 
         // Read last: from here to the commit no rollback can land. One that
@@ -565,11 +573,6 @@ impl WalletState {
             "the stored tip moved, block {height} is not applied"
         );
 
-        debug!(
-            "set tip {} {:x}",
-            block.kernel.header.height.value(),
-            block.hash
-        );
         self.set_tip(tx, (block.kernel.header.height.into(), block.hash))
             .await
     }

@@ -21,7 +21,7 @@ use sqlx_migrator::Info;
 use sqlx_migrator::Migrate;
 use sqlx_migrator::Migrator;
 use sqlx_migrator::Plan;
-use tracing::trace;
+use tracing::debug;
 use tracing::warn;
 
 use crate::wallet::wallet_block::WalletBlock;
@@ -67,13 +67,11 @@ impl PersistBlockCache {
     const BLOCK_FILE_EXT: &str = "block";
     pub(crate) async fn new(data_dir: &Path, network: Network, cache_size: usize) -> Result<Self> {
         let block_dir = Self::block_dir(data_dir, network);
-        trace!("block_dir: {}", block_dir.to_string_lossy());
+        debug!("Opening the block cache in {}", block_dir.to_string_lossy());
 
         if !block_dir.exists() {
-            trace!("Creating block_dir");
             std::fs::create_dir_all(&block_dir)
-                .map_err(|err| anyhow::anyhow!("Could not create block directory: {err}"))?;
-            trace!("Created block_dir");
+                .map_err(|err| anyhow::anyhow!("could not create the block folder: {err}"))?;
         }
         let database = block_dir.join("block.db");
         let pool = {
@@ -82,24 +80,20 @@ impl PersistBlockCache {
                 .create_if_missing(true)
                 .journal_mode(SqliteJournalMode::Wal);
 
-            trace!("Connecting to SQLite");
             sqlx::SqlitePool::connect_with(options)
                 .await
-                .map_err(|err| anyhow::anyhow!("Could not connect to database: {err}"))?
+                .map_err(|err| anyhow::anyhow!("could not open the database: {err}"))?
         };
 
-        trace!("Preparing SQL migration");
         let mut migrator = Migrator::default();
         // Adding migration can fail if another migration with same app and name and different values gets added
         // Adding migrations add its parents, replaces and not before as well
         migrator.add_migration(Box::new(CreateBlockCacheMigration))?;
         migrator.add_migration(Box::new(CreateBlockCacheIndexMigration))?;
 
-        trace!("Acquiring connection");
         let mut conn = pool.acquire().await?;
 
         // use apply all to apply all pending migration
-        trace!("Running migrations");
         migrator.run(&mut *conn, &Plan::apply_all()).await?;
 
         Ok(PersistBlockCache {
@@ -349,7 +343,7 @@ impl BlockCache for PersistBlockCache {
             Err(e) => {
                 // A lost or cut-off file takes the blocks after this one with it.
                 // Out of the index, they are downloaded in batches.
-                warn!("dropping cached block {height} and the rest of its file: {e:#}");
+                warn!("Could not read block {height} from the cache, so it and the rest of its file are downloaded again: {e:#}");
                 let end = Self::file_range(height / Self::BLOCK_BATCH_SIZE).end;
                 self.delete_block_range((height as i64..end).into()).await?;
                 Ok(None)

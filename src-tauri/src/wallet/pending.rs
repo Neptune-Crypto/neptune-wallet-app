@@ -35,6 +35,8 @@ impl super::WalletState {
             self.updater.end(txid, Ended::Freed).await?,
             "This payment no longer holds any coins. They are free already, or a block took them."
         );
+        info!("Freed the coins of a payment");
+        debug!("Transaction id of the payment that held them: {txid}");
 
         // The total grows if the payment did not count as dropped yet, so
         // refresh the accounts list's cached one. Best-effort, same as after a
@@ -46,13 +48,10 @@ impl super::WalletState {
                     .update_wallet_balance(self.id, total.display_lossless())
                     .await
                 {
-                    warn!(
-                        "Could not update cached account balance after forget: {}",
-                        e
-                    );
+                    warn!("Could not update the accounts list after freeing coins: {e:#}");
                 }
             }
-            Err(e) => warn!("Could not compute balance after forget: {}", e),
+            Err(e) => warn!("Could not compute the balance after freeing coins: {e:#}"),
         }
 
         Ok(())
@@ -335,7 +334,7 @@ impl TransactionUpdater {
             match PendingPayment::from_row(&row, input_ids) {
                 Ok(payment) => result.push((payment, expired)),
                 // A record written by another release may not be readable.
-                Err(e) if expired => debug!("an expired payment cannot be read: {e}"),
+                Err(e) if expired => debug!("Could not read an expired payment: {e}"),
                 Err(e) => return Err(e),
             }
         }
@@ -520,7 +519,7 @@ impl TransactionUpdater {
                 .await?;
         let details = details.and_then(|details| {
             bincode::deserialize::<TransactionDetails>(&details)
-                .inspect_err(|e| debug!("payment {txid} cannot be read: {e}"))
+                .inspect_err(|e| debug!("Could not read payment {txid}: {e}"))
                 .ok()
         });
 
@@ -538,7 +537,7 @@ impl TransactionUpdater {
         let transactions = match self.get_pending_transactions(&mut *tx).await {
             Ok(transactions) => transactions,
             Err(err) => {
-                error!("Error getting pending transactions: {}", err);
+                error!("Could not read the payments that await confirmation: {err:#}");
                 vec![]
             }
         };
@@ -615,7 +614,7 @@ impl TransactionUpdater {
             let details = payment.get::<Vec<u8>, _>(1);
             // A record written by another release may not be readable.
             let Ok(details) = bincode::deserialize::<TransactionDetails>(&details) else {
-                debug!("payment {txid} cannot be read, its inputs stay unknown");
+                debug!("Could not read payment {txid}, so its coins stay unknown");
                 continue;
             };
             for input in details.tx_inputs.iter() {

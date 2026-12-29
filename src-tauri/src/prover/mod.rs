@@ -17,7 +17,7 @@ impl ProofBuilder {
         non_determinism: NonDeterminism,
     ) -> anyhow::Result<Proof> {
         let proof = prove(Stark::default(), &claim, program, non_determinism)?;
-        info!("triton-vm: completed proof");
+        debug!("Completed a proof");
 
         Ok(proof)
     }

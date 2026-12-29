@@ -1,5 +1,4 @@
 import { Info } from "@/store/types";
-import { format } from "date-fns";
 
 export type LogLevel = "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR";
 
@@ -13,6 +12,22 @@ export interface LogLine {
   /** The line without terminal colour codes, as copied to the clipboard. */
   text: string;
 }
+
+/** What the log page can show. Each choice includes the more serious lines. */
+export const LOG_FILTERS = ["Errors", "Warnings", "Info", "Debug"] as const;
+export type LogFilter = (typeof LOG_FILTERS)[number];
+
+const LEVELS: Record<Exclude<LogFilter, "Debug">, LogLine["level"][]> = {
+  Errors: ["ERROR"],
+  Warnings: ["ERROR", "WARN"],
+  Info: ["ERROR", "WARN", "INFO"],
+};
+
+/** Debug leaves nothing out. */
+export const passesFilter = (line: LogLine, filter: LogFilter) =>
+  filter === "Debug" || LEVELS[filter].includes(line.level);
+
+const twoDigits = (value: number) => String(value).padStart(2, "0");
 
 const ANSI = /\u001b\[[0-9;]*m/g;
 const HEAD =
@@ -34,8 +49,12 @@ export function parseLogLine(raw: string): LogLine {
   if (utc) {
     const instant = new Date(`${day}T${time}${fraction ?? ""}Z`);
     if (!Number.isNaN(instant.getTime())) {
-      day = format(instant, "yyyy-MM-dd");
-      time = format(instant, "HH:mm:ss");
+      // By hand, as date-fns takes too long for thousands of lines.
+      const [month, date] = [instant.getMonth() + 1, instant.getDate()].map(twoDigits);
+      day = `${instant.getFullYear()}-${month}-${date}`;
+      time = [instant.getHours(), instant.getMinutes(), instant.getSeconds()]
+        .map(twoDigits)
+        .join(":");
     }
   }
   const target = TARGET.exec(rest);

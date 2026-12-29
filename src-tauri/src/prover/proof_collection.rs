@@ -52,13 +52,12 @@ impl super::ProofBuilder {
         let txk_mast_hash_as_input = PublicInput::new(txk_mast_hash.reversed().values().to_vec());
         let salted_inputs_hash = Tip5::hash(&primitive_witness.input_utxos);
         let salted_outputs_hash = Tip5::hash(&primitive_witness.output_utxos);
-        debug!("proving, txk hash: {}", txk_mast_hash);
-        debug!("proving, salted inputs hash: {}", salted_inputs_hash);
-        debug!("proving, salted outputs hash: {}", salted_outputs_hash);
-        debug!("proving for {consensus_rule_set}, claim version {proof_version}");
+        debug!("Hash of the transaction to prove: {txk_mast_hash}");
+        debug!("Salted hash of the inputs: {salted_inputs_hash}, of the outputs: {salted_outputs_hash}");
+        debug!("Consensus rules: {consensus_rule_set}, claim version: {proof_version}");
 
         // prove
-        debug!("proving RemovalRecordsIntegrity");
+        debug!("Proving RemovalRecordsIntegrity");
         let removal_records_integrity = Self::produce(
             removal_records_integrity_witness.program(),
             removal_records_integrity_witness
@@ -68,7 +67,7 @@ impl super::ProofBuilder {
         )?
         .into();
 
-        debug!("proving CollectLockScripts");
+        debug!("Proving CollectLockScripts");
         let collect_lock_scripts = Self::produce(
             collect_lock_scripts_witness.program(),
             collect_lock_scripts_witness
@@ -78,7 +77,7 @@ impl super::ProofBuilder {
         )?
         .into();
 
-        debug!("proving KernelToOutputs");
+        debug!("Proving KernelToOutputs");
         let kernel_to_outputs = Self::produce(
             kernel_to_outputs_witness.program(),
             kernel_to_outputs_witness
@@ -88,7 +87,7 @@ impl super::ProofBuilder {
         )?
         .into();
 
-        debug!("proving CollectTypeScripts");
+        debug!("Proving CollectTypeScripts");
         let collect_type_scripts = Self::produce(
             collect_type_scripts_witness.program(),
             collect_type_scripts_witness
@@ -98,7 +97,7 @@ impl super::ProofBuilder {
         )?
         .into();
 
-        debug!("proving lock scripts");
+        debug!("Proving the lock scripts");
         let mut lock_scripts_halt = vec![];
         for lock_script_and_witness in &primitive_witness.lock_scripts_and_witnesses {
             let claim = Claim::new(lock_script_and_witness.program.hash())
@@ -113,14 +112,14 @@ impl super::ProofBuilder {
             lock_scripts_halt.push(lock_script_and_witness);
         }
 
-        debug!("proving type scripts");
+        debug!("Proving the type scripts");
         let mut type_scripts_halt = vec![];
         for (i, tsaw) in primitive_witness
             .type_scripts_and_witnesses
             .iter()
             .enumerate()
         {
-            debug!("proving type script number {i}: {}", tsaw.program.hash());
+            debug!("Proving type script {i}, hash: {}", tsaw.program.hash());
             let input: Vec<_> = [txk_mast_hash, salted_inputs_hash, salted_outputs_hash]
                 .into_iter()
                 .flat_map(|d| d.reversed().values())
@@ -134,7 +133,7 @@ impl super::ProofBuilder {
 
             type_scripts_halt.push(type_script_halt);
         }
-        info!("done proving proof collection");
+        info!("Proved the transaction");
 
         // collect hashes
         let lock_script_hashes = primitive_witness

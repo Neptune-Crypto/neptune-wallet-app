@@ -3,7 +3,6 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use neptune_primitives::network::Network;
-use tracing::*;
 
 use super::WalletState;
 use crate::config::Config;
@@ -18,7 +17,6 @@ pub(crate) async fn delete_wallet(config: &Config, wallet_id: i64) -> Result<()>
     let wallet_dir = WalletState::wallet_path(config, wallet_id).await?;
 
     if wallet_dir.exists() {
-        info!("Deleting wallet {}", wallet_dir.display());
         tokio::fs::remove_dir_all(&wallet_dir).await?;
     }
 

@@ -33,12 +33,16 @@ export async function handleImportRandomness(): Promise<void> {
     const fileContents = await readTextFile(selectedPath);
 
     // 3. Parse the JSON Lines (JSONL) data
-    const parsedData: IncomingUtxoRecoveryData[] = fileContents
-      .split(/\r?\n/) // Split by newline, handles both \n and \r\n
-      .filter((line) => line.trim() !== "") // Ignore empty lines (prevents JSON syntax errors)
-      .map((line) => JSON.parse(line)); // Parse each individual line into an object
-
-    console.log("Successfully parsed randomness:", parsedData);
+    let parsedData: IncomingUtxoRecoveryData[];
+    try {
+      parsedData = fileContents
+        .split(/\r?\n/)
+        .filter((line) => line.trim() !== "") // Ignore empty lines (prevents JSON syntax errors)
+        .map((line) => JSON.parse(line));
+    } catch {
+      // The parser's own message quotes the file, and would end up in the log.
+      throw new Error("The file does not hold randomness that the wallet can read.");
+    }
 
     // 4. Pass the data Rust backend for processing
     const recoveredAmountStr = await importIncomingRandomness(parsedData);
@@ -57,8 +61,6 @@ export async function handleImportRandomness(): Promise<void> {
       );
     }
   } catch (error: any) {
-    console.error("Failed to import randomness:", error);
-
     // Error Notification
     notify.error(error, "Check Settings > Logs for details.", "Couldn't import randomness", {
       sticky: true,

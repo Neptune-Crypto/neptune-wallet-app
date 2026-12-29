@@ -40,6 +40,8 @@ use super::fast_restore::SpentVerdict;
 use super::fast_restore::Step;
 use super::WalletState;
 use crate::config::Config;
+use crate::logger::with_causes;
+use crate::logger::LastFailure;
 use crate::rpc_client::node_rpc_client;
 use crate::wallet::block_cache::BlockCacheImpl;
 use crate::wallet::wallet_state_table::ExpectedUtxoData;
@@ -88,6 +90,8 @@ pub(crate) struct SyncState {
     restore_progress: std::sync::Mutex<Option<RestoreProgress>>,
     restore_notice: std::sync::Mutex<Option<RestoreNotice>>,
     spent_check: Mutex<SpentCheck>,
+    scan_failure: LastFailure,
+    mempool_failure: LastFailure,
 }
 
 #[derive(Debug, Serialize)]
@@ -137,21 +141,16 @@ impl SyncState {
         let wallet = WalletState::new_from_config(config).await?;
         let data_dir = config.get_data_dir().await?;
         let snapshot_reader = match SnapshotReader::new(&data_dir).await {
-            Ok(v) => {
-                debug!("snapshot reader created : {:?}", v);
-                Some(v)
-            }
+            Ok(v) => Some(v),
             Err(e) => {
-                error!("failed to create snapshot reader: {:#?}", e);
+                warn!("Could not read the snapshot files: {e:#}");
                 None
             }
         };
 
         let block_cache = if config.get_disk_cache().await? {
-            info!("disk cache enabled");
             BlockCacheImpl::new_persist(&data_dir, config.get_network().await?, 200).await?
         } else {
-            warn!("disk cache is disabled, this will cause performance issues");
             BlockCacheImpl::new_memory(200)
         };
         let stop = CancellationToken::new();
@@ -177,6 +176,8 @@ impl SyncState {
             restore_progress: std::sync::Mutex::new(None),
             restore_notice: std::sync::Mutex::new(None),
             spent_check: Mutex::new(SpentCheck::default()),
+            scan_failure: LastFailure::default(),
+            mempool_failure: LastFailure::default(),
         })
     }
 
@@ -197,11 +198,23 @@ impl SyncState {
             let look = self
                 .wallet
                 .look_in_mempool(node_rpc_client(), Timestamp::now());
-            match tokio::time::timeout(MEMPOOL_WAIT, look).await {
-                Ok(Ok(true)) => self.store_balance().await?,
-                Ok(Ok(false)) => {}
-                Ok(Err(e)) => warn!("could not look in the node's mempool: {e:#}"),
-                Err(_) => warn!("the node took too long to show its mempool"),
+            let failure = match tokio::time::timeout(MEMPOOL_WAIT, look).await {
+                Ok(Ok(changed)) => {
+                    if self.mempool_failure.is_over() {
+                        info!("The node shows its mempool again");
+                    }
+                    if changed {
+                        self.store_balance().await?;
+                    }
+                    return Ok(());
+                }
+                Ok(Err(e)) => format!("Could not look in the node's mempool: {e:#}"),
+                Err(_) => "The node took too long to show its mempool".to_string(),
+            };
+            if self.mempool_failure.is_new(&failure) {
+                warn!("{failure}");
+            } else {
+                debug!("{failure}");
             }
         }
 
@@ -253,9 +266,11 @@ impl SyncState {
             .fake_archival_state
             .get_block_by_height(height)
             .await
-            .context("failed to get block by height")?
-            .context("block not found")?;
+            .context("could not get the block")?
+            .context("the node has no such block")?;
         self.wallet.rescan_from(height, block.hash, fast).await?;
+        let kind = if fast { "Fast" } else { "Full" };
+        info!("{kind} rescan started from block {from}");
 
         self.height.store(height + 1, Ordering::Relaxed);
         *self.restore.lock().await = None;
@@ -268,7 +283,7 @@ impl SyncState {
         // The rescan has begun by now. A block left in the cache gets the
         // same checks as a fetched one when the scan comes to it.
         if let Err(e) = self.fake_archival_state.clear_if_orphaned(height).await {
-            warn!("could not check the block cache, using it as it is: {e:#}");
+            warn!("Could not check the block cache, using it as it is: {e:#}");
         }
 
         Ok(())
@@ -282,6 +297,16 @@ impl SyncState {
         }
 
         let new = Arc::new(Self::new(config).await?);
+        let cache = if config.get_disk_cache().await? {
+            "on"
+        } else {
+            "off"
+        };
+        info!(
+            "Opened account {} on network {}, block cache {cache}",
+            config.account_in_log(new.wallet.id).await,
+            new.wallet.network
+        );
         crate::service::manage_or_replace(new.clone());
         new.sync().await;
 
@@ -299,7 +324,7 @@ impl SyncState {
         let scan = self.clone();
         let task = tokio::spawn(async move {
             while let Err(e) = scan.sync_inner().await {
-                error!("sync error: {:?}", e);
+                scan.log_failure(&e);
                 let pause = tokio::time::sleep(Duration::from_secs(5));
                 if scan.stop.run_until_cancelled(pause).await.is_none() {
                     break;
@@ -321,7 +346,7 @@ impl SyncState {
                 .await
                 .is_err()
             {
-                warn!("cancel timeout after 5s");
+                warn!("The scan did not stop within 5 seconds, ending it");
                 handler.abort();
                 // The task runs on until it next waits.
                 let _ = handler.await;
@@ -332,7 +357,7 @@ impl SyncState {
         // A scan stopped short of the tip would leave the accounts list with
         // an old balance, or none, for this account.
         if let Err(e) = self.store_balance().await {
-            warn!("Could not store the account balance at cancel: {e:?}");
+            warn!("Could not store the account balance when the scan stopped: {e:#}");
         }
     }
 
@@ -357,7 +382,7 @@ impl SyncState {
         self.wallet.begin_chosen_restore().await?;
 
         let start = self.wallet.start_height().await?;
-        debug!("start set to: {start}");
+        debug!("The scan starts at block {start}");
 
         self.update(if start > 1 { start - 1 } else { start });
         self.height.store(start, Ordering::Relaxed);
@@ -373,12 +398,15 @@ impl SyncState {
             let step = {
                 let _scan_guard = self.scan_lock.lock().await;
                 if self.stop.is_cancelled() {
-                    info!("scan canceled");
+                    info!("Stopped the scan");
                     self.syncing.store(SYNC_STOPPED, Ordering::Relaxed);
                     return Ok(());
                 }
                 self.sync_height().await
             };
+            if step.is_ok() && self.scan_failure.is_over() {
+                info!("The scan goes on");
+            }
             let pause = match step {
                 Ok(None) => continue,
                 Ok(Some(pause)) => {
@@ -388,7 +416,7 @@ impl SyncState {
                 // The stop cuts a request to the node short.
                 Err(_) if self.stop.is_cancelled() => continue,
                 Err(e) => {
-                    error!("sync height error: {:?}", e);
+                    self.log_failure(&e);
                     Duration::from_secs(5)
                 }
             };
@@ -398,6 +426,18 @@ impl SyncState {
                 _ = self.stop.cancelled() => {}
             }
             self.syncing.store(SYNC_SYNCING, Ordering::Relaxed);
+        }
+    }
+
+    fn log_failure(&self, failure: &anyhow::Error) {
+        let failure = format!(
+            "The scan is held up, trying again every 5 seconds: {}",
+            with_causes(failure)
+        );
+        if self.scan_failure.is_new(&failure) {
+            error!("{failure}");
+        } else {
+            debug!("{failure}");
         }
     }
 
@@ -412,7 +452,7 @@ impl SyncState {
             .await
         {
             if !self.stop.is_cancelled() {
-                error!("prepare blocks error: {:?}", e);
+                warn!("Could not download blocks ahead of the scan: {e:#}");
             }
         };
     }
@@ -431,7 +471,10 @@ impl SyncState {
             Some(running) => running.step(&self.wallet, &source).await,
             None => match FastRestore::seed(&self.wallet, &source).await {
                 Ok(Seeded::Ready(seeded)) => {
-                    info!("fast restore: {} blocks to scan", seeded.progress().total);
+                    info!(
+                        "Fast restore started, blocks to scan: {}",
+                        seeded.progress().total
+                    );
                     self.report_restore(Some(seeded.progress()));
                     *restore = Some(seeded);
                     return Ok(None);
@@ -455,9 +498,11 @@ impl SyncState {
                 let start = self.wallet.start_height().await?;
                 self.height.store(start, Ordering::Relaxed);
                 match ending {
-                    Ending::HandedOver => info!("fast restore done, scanning on from {start}"),
+                    Ending::HandedOver => {
+                        info!("Fast restore done, scanning on from block {start}")
+                    }
                     Ending::Fallback(fallback) => {
-                        warn!("fast restore not possible ({fallback:?}), scanning every block from {start}");
+                        warn!("Fast restore is not possible, scanning every block from {start}: {fallback}");
                         self.notify_restore(fallback.into());
                         self.prepare_from(start).await;
                     }
@@ -468,11 +513,11 @@ impl SyncState {
                 // A node that cannot be reached at all is waited for, and the
                 // wait does not count.
                 if source.tip_height().await.is_err() {
-                    return Err(e).context("fast restore error");
+                    return Err(e).context("could not go on with the fast restore");
                 }
                 let failures = self.restore_failures.fetch_add(1, Ordering::Relaxed) + 1;
                 if failures < RESTORE_RETRIES {
-                    return Err(e).context("fast restore error");
+                    return Err(e).context("could not go on with the fast restore");
                 }
 
                 self.restore_failures.store(0, Ordering::Relaxed);
@@ -480,7 +525,7 @@ impl SyncState {
                 self.report_restore(None);
                 let start = self.wallet.start_height().await?;
                 self.height.store(start, Ordering::Relaxed);
-                warn!("fast restore failed {failures} times, scanning every block from {start}: {e:#}");
+                warn!("Fast restore failed {failures} times, scanning every block from {start}: {e:#}");
                 self.notify_restore(RestoreNotice::Failing);
                 self.prepare_from(start).await;
             }
@@ -516,7 +561,7 @@ impl SyncState {
                 if !self.wallet.roll_back_to_rescan(height, digest).await? {
                     return Ok(false);
                 }
-                warn!("a spend was missing from the node's coin index, scanning again from block {height}");
+                warn!("A spend was missing from the node's coin index, scanning again from block {height}");
                 self.height.store(height + 1, Ordering::Relaxed);
                 self.notify_restore(RestoreNotice::MissedSpend { height });
                 self.update(height);
@@ -554,36 +599,34 @@ impl SyncState {
         }
 
         let current_height = self.height.load(Ordering::Relaxed);
-        debug!("syncing block {current_height}");
 
         // Attempt to always have all blocks downloaded, before they need to be
         // processed.
         if current_height.is_multiple_of(SYNC_BLOCK_BATCH_SIZE) {
-            debug!("prepare blocks: {}", current_height);
+            trace!("Preparing the blocks from {current_height}");
             self.fake_archival_state
                 .prepare(current_height, SYNC_BLOCK_BATCH_SIZE)
                 .await
-                .context("prepare blocks error")?;
-            debug!("prepare blocks done: {}", current_height);
+                .context("could not download the blocks")?;
         }
 
-        debug!("getting block {current_height}");
+        trace!("Getting block {current_height}");
 
         let current_block = match self
             .fake_archival_state
             .get_block_by_height(current_height)
             .await
-            .context("get block error")?
+            .context("could not get the block")?
         {
             Some(block) => {
                 self.syncing_new_tip(block.kernel.header.height.into());
                 block
             }
             None => {
-                debug!("block {current_height} not found");
+                debug!("The node has no block {current_height} yet");
                 {
                     if let Err(e) = self.wallet.forget_stranded_payments().await {
-                        warn!("could not forget stranded payments: {e:#}");
+                        warn!("Could not forget payments whose coins a rescan did not find: {e:#}");
                     }
                     // Update the account's cached balance after sync. We store the
                     // TOTAL balance (available + time-locked + expected incoming from
@@ -597,41 +640,32 @@ impl SyncState {
                     Ok(false) => {}
                     // The check stays owed and runs again at the next look
                     // for a block.
-                    Err(e) => warn!("spent check failed: {e:#}"),
+                    Err(e) => warn!("Could not check for spends that the coin index missed: {e:#}"),
                 }
                 if self.updated_to_tip.load(Ordering::Relaxed) == 0 {
-                    info!("updated to tip, waiting for new block {}", current_height);
+                    info!("Up to date at block {}", current_height.saturating_sub(1));
                 }
                 self.updated_to_tip(current_height);
                 return Ok(Some(Duration::from_secs(60)));
             }
         };
 
-        debug!("get block done: {}", current_height);
-
-        debug!("update wallet state with new block: {}", current_height);
-
         if let Some(fork) = self
             .wallet
             .update_new_tip(&current_block)
             .await
-            .context("update wallet state error")?
+            .context("could not add the block to the account")?
         {
-            info!("fork at height: {}", fork);
+            info!("The chain was reorganised, going back to block {fork}");
 
             self.update(fork);
             self.fake_archival_state
                 .reset_to_height(fork)
                 .await
-                .context("reset to height error")?;
+                .context("could not remove the blocks after the fork from the cache")?;
             self.height.store(fork + 1, Ordering::Relaxed);
             return Ok(None);
         }
-
-        debug!(
-            "update wallet state with new block done: {}",
-            current_height
-        );
 
         let now = Timestamp::now().to_millis();
         if now - LAST_SYNC_EVENT_TIME.load(Ordering::Relaxed) > 100 {
@@ -684,7 +718,7 @@ impl SyncState {
         premine_keys: &[SpendingKey],
     ) -> Vec<ExpectedUtxoData> {
         let mut our_premine_utxos = vec![];
-        debug!("Populating state with premine UTXOs. This should only happen once");
+        debug!("Looking for premine coins of this account");
         let mut id = 0;
         let network_launch = network.launch_date();
         for premine_key in premine_keys {
@@ -725,6 +759,7 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::Instant;
 
+    use anyhow::anyhow;
     use axum::http::StatusCode;
     use axum::Json;
     use neptune_consensus::type_scripts::native_currency_amount::NativeCurrencyAmount;
@@ -733,6 +768,7 @@ mod tests {
     use serde_json::json;
     use serde_json::Value;
     use tokio::sync::MutexGuard;
+    use tracing_test::traced_test;
 
     use super::*;
     use crate::command::commands::set_wallet_id;
@@ -1099,5 +1135,30 @@ mod tests {
                 .contains(&utxos[0].expected_utxo.addition_record),
             "Wallet's premine addition record must agree with that in genesis block."
         );
+    }
+
+    #[tokio::test]
+    #[traced_test]
+    async fn an_outage_is_logged_once() {
+        let node = SilentNode::new(false).await;
+        let scan = SyncState::new(&node.config).await.unwrap();
+
+        let failure = anyhow!("no answer").context("could not get the block");
+        scan.log_failure(&failure);
+        scan.log_failure(&failure);
+        scan.log_failure(&anyhow!("database is locked"));
+
+        logs_assert(|lines| {
+            let errors: Vec<_> = lines.iter().filter(|line| line.contains("ERROR")).collect();
+            match errors[..] {
+                [first, second]
+                    if first.contains("could not get the block: no answer")
+                        && second.contains("database is locked") =>
+                {
+                    Ok(())
+                }
+                _ => Err(format!("{errors:?}")),
+            }
+        });
     }
 }

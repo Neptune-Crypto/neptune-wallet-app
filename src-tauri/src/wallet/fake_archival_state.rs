@@ -88,21 +88,19 @@ impl FakeArchivalState {
         let num_blocks = last_block + 1 - first_block;
 
         if self.is_cached(first_block, last_block).await? {
-            debug!("Blocks {first_block}-{last_block} already in cache, skipping request");
+            debug!("Blocks {first_block} to {last_block} are in the cache already");
             return self.request_ahead(last_block + 1, batch_size).await;
         }
 
         if let Some(blocks) = self.read_block_from_snapshot(first_block, num_blocks).await {
             // add to temp cache as it is already in snapshot
             self.block_cache.add_blocks_temp(blocks.into_iter()).await?;
-            trace!("Read blocks from snapshot");
             return Ok(());
         }
 
         let blocks = match self.take_ahead(first_block).await? {
             Some(blocks) => blocks,
             None => {
-                trace!("Requesting blocks from server");
                 let request = rpc_client::node_rpc_client()
                     .request_block_by_height_range(first_block, num_blocks);
                 self.unless_stopped(request).await??
@@ -150,7 +148,9 @@ impl FakeArchivalState {
             cancel
                 .run_until_cancelled(request)
                 .await?
-                .inspect_err(|e| debug!("blocks ahead from {first_block}: {e:#}"))
+                .inspect_err(|e| {
+                    debug!("Could not download the blocks ahead, from block {first_block}: {e:#}")
+                })
                 .ok()
         });
         *ahead = Some(BatchAhead {
@@ -200,7 +200,6 @@ impl FakeArchivalState {
             return Ok(Some(block.clone()));
         }
 
-        debug!("get_block_by_height: requesting block {height} from rest server");
         let request = rpc_client::node_rpc_client().request_block(height);
         let result = self.unless_stopped(request).await??;
         if self.block_cache.is_persist() {
@@ -286,7 +285,7 @@ impl SnapshotNetwork {
             1 => Network::TestnetMock,
             2 => Network::RegTest,
             3 => Network::Testnet(0),
-            _ => bail!("Invalid network"),
+            _ => bail!("unknown network"),
         }))
     }
 }
@@ -314,28 +313,27 @@ impl SnapshotMetadata {
     async fn read_from_file(path: PathBuf) -> Result<Self> {
         let mut file = File::open(&path).await?;
         let mut buf = [0u8; 17];
-        if file.read_exact(&mut buf).await.is_ok() {
-            let start = u64::from_le_bytes([
-                buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
-            ]);
-            let end = u64::from_le_bytes([
-                buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
-            ]);
-            let network = SnapshotNetwork::try_from_byte(buf[16])?;
-            return Ok(Self {
-                path,
-                range: (start..end).into(),
-                network,
-            });
-        }
-        bail!("Failed to read snapshot metadata")
+        file.read_exact(&mut buf)
+            .await
+            .context("could not read its first bytes")?;
+        let start = u64::from_le_bytes([
+            buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
+        ]);
+        let end = u64::from_le_bytes([
+            buf[8], buf[9], buf[10], buf[11], buf[12], buf[13], buf[14], buf[15],
+        ]);
+        let network = SnapshotNetwork::try_from_byte(buf[16])?;
+        Ok(Self {
+            path,
+            range: (start..end).into(),
+            network,
+        })
     }
 
     async fn read_dict(&self, file: &mut File) -> Result<Vec<u8>> {
         let dict_pos = 17u64 + ((self.range.end - self.range.start) * BlockPosition::SIZE as u64);
         file.seek(SeekFrom::Start(dict_pos)).await?;
         let dict_size = file.read_u64_le().await?;
-        info!("dict_size: {}", dict_size);
         let mut dict = vec![0u8; dict_size as usize];
         file.read_exact(&mut dict).await?;
         Ok(dict)
@@ -406,7 +404,7 @@ pub(crate) async fn generate_snapshot(
     let mut block_sizes = Vec::with_capacity(size);
     for height in range {
         if (height - 1) % 100 == 0 {
-            info!("Getting snapshot block {}", height);
+            info!("Getting blocks for the snapshot, from block {height}");
             state.prepare(height, 100).await?;
         }
         let block = state
@@ -420,13 +418,13 @@ pub(crate) async fn generate_snapshot(
     }
     file.sync_all().await?;
 
-    info!("training zstd dictionary...");
+    info!("Training the zstd dictionary of the snapshot");
     let dict = zstd::dict::from_continuous(&blocks, &block_sizes, 32 * 1024)?;
     file.write_u64_le(dict.len() as u64).await?;
     file.write_all(&dict).await?;
     file.sync_all().await?;
 
-    info!("writing blocks...");
+    info!("Writing the blocks of the snapshot");
     let mut cursor = 0;
     let mut block_positions = Vec::with_capacity(size);
     for block_size in block_sizes {
@@ -449,7 +447,7 @@ pub(crate) async fn generate_snapshot(
 
     file.sync_all().await?;
 
-    info!("snapshot written to {:?}", path);
+    info!("Wrote the snapshot to {}", path.display());
 
     Ok(())
 }
@@ -465,17 +463,23 @@ impl SnapshotReader {
         let mut snapshots = LinkedList::new();
         let mut read_dir = tokio::fs::read_dir(dir)
             .await
-            .context("list snapshot dir")?;
+            .context("could not list the folder")?;
         while let Some(entry) = read_dir.next_entry().await? {
             let path = entry.path();
             if let Some(ext) = path.extension() {
                 if ext == SNAPSHOT_EXT {
-                    if let Ok(metadata) = SnapshotMetadata::read_from_file(path).await {
-                        snapshots.push_back(metadata);
+                    match SnapshotMetadata::read_from_file(path).await {
+                        Ok(metadata) => snapshots.push_back(metadata),
+                        Err(e) => warn!(
+                            "Skipped snapshot {}, as it could not be read: {e:#}",
+                            entry.file_name().to_string_lossy()
+                        ),
                     }
                 }
             }
         }
+
+        debug!("Snapshot files found: {}", snapshots.len());
 
         Ok(Self { snapshots })
     }
@@ -484,17 +488,17 @@ impl SnapshotReader {
         for metadata in &self.snapshots {
             if metadata.network == SnapshotNetwork(network) && metadata.contains_block(range) {
                 debug!(
-                    "Reading blocks {:?} from snapshot {}",
-                    range,
+                    "Reading blocks {} to {} from snapshot {}",
+                    range.start,
+                    range.end - 1,
                     metadata.path.file_name().unwrap().to_string_lossy()
                 );
                 match Self::read_block_from_snapshot(metadata, range).await {
                     Ok(b) => return Some(b),
                     Err(e) => {
                         warn!(
-                            "Error reading snapshot {}: {:#?}",
-                            metadata.path.file_name().unwrap().to_string_lossy(),
-                            e
+                            "Could not read snapshot {}: {e:#}",
+                            metadata.path.file_name().unwrap().to_string_lossy()
                         );
                     }
                 }
@@ -589,6 +593,30 @@ mod tests {
 
     #[traced_test]
     #[tokio::test]
+    async fn a_snapshot_that_cannot_be_read_is_skipped_and_logged() {
+        let dir = snapshot_dir_path().await;
+        let mut header = [0u8; 17];
+        header[8] = 5;
+        std::fs::write(dir.join("good.snapshot"), header).unwrap();
+        std::fs::write(dir.join("short.snapshot"), &header[..9]).unwrap();
+        header[16] = 9;
+        std::fs::write(dir.join("strange.snapshot"), header).unwrap();
+        std::fs::write(dir.join("notes.txt"), "").unwrap();
+
+        let reader = SnapshotReader::new(&dir).await.unwrap();
+        assert_eq!(1, reader.snapshots.len());
+        assert!(logs_contain(
+            "Skipped snapshot short.snapshot, as it could not be read: could not read its first bytes"
+        ));
+        assert!(logs_contain(
+            "Skipped snapshot strange.snapshot, as it could not be read: unknown network"
+        ));
+        assert!(!logs_contain("good.snapshot"));
+        assert!(!logs_contain("notes.txt"));
+    }
+
+    #[traced_test]
+    #[tokio::test]
     async fn test_snapshot_write_read() {
         // Requires main net server running on localhost, with rpc modules:
         // "wallet" and "network".
@@ -620,7 +648,7 @@ mod tests {
 
         let instant = Instant::now();
         state.prepare(5, 10).await.unwrap();
-        info!("prepare time: {:?}", instant.elapsed());
+        info!("Prepare time: {:?}", instant.elapsed());
 
         let block = state.get_block_by_height(14).await.unwrap().unwrap();
 
@@ -631,7 +659,7 @@ mod tests {
 
         let instant = Instant::now();
         state.prepare(200, 10).await.unwrap();
-        info!("prepare time: {:?}", instant.elapsed());
+        info!("Prepare time: {:?}", instant.elapsed());
 
         assert!(state.prepare(200, 11).await.is_err());
 

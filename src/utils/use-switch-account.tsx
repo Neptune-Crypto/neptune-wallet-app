@@ -7,7 +7,6 @@ import { Wallet } from "@/store/types";
 import { useCurrentWalledId, useWallets } from "@/store/wallet/hooks";
 import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { openConfirm } from "@/utils/confirm";
-import { describeError } from "@/utils/error-text";
 import { notify } from "@/utils/notify";
 import { Text } from "@mantine/core";
 
@@ -48,7 +47,7 @@ export function useSwitchAccount() {
     try {
       await setCurrentWallet(wallet.id);
     } catch (error) {
-      notify.failed(id, "Couldn't switch account", describeError(error, "Please try again."));
+      notify.failed(id, error, "Please try again.", "Couldn't switch account");
       return;
     }
     setTimeout(() => {

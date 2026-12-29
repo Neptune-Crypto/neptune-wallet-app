@@ -60,6 +60,7 @@ import { formatAmount } from "@/utils/format";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { amount_to_positive_fixed } from "@/utils/math-util";
 import { notify } from "@/utils/notify";
+import { reportError } from "@/utils/report-error";
 import { canSendAgain, nextFee, toRecipients } from "@/utils/sent";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AddContact from "./component/add-contact";
@@ -290,7 +291,8 @@ export default function BatchTranferPage() {
         .then((verdict) => {
           if (!cancelled) setAddressChecks((prev) => ({ ...prev, [addr]: verdict }));
         })
-        .catch(() => {
+        .catch((error) => {
+          reportError("Couldn't check an address", error);
           requestedChecks.current.delete(addr);
         });
     });
@@ -318,7 +320,7 @@ export default function BatchTranferPage() {
     try {
       applyReading(row, await readPaymentLink(link));
     } catch (error) {
-      console.error("Failed to read a payment link:", error);
+      reportError("Couldn't read a payment link", error);
       refuseLink(row, "Couldn't read this link. Please try again.");
     }
   }
@@ -451,7 +453,7 @@ export default function BatchTranferPage() {
       // If the pre-check fails, fall back to sending with the user's selection
       // (unpinned); the backend still enforces lustration and the safety net in
       // broadcast() re-prompts if needed.
-      console.log(error);
+      reportError("Couldn't check the coins before the send", error);
     } finally {
       setPreflighting(false);
     }
