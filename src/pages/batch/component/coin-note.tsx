@@ -39,7 +39,7 @@ export default function CoinNote({ total, fee, selectedCoins, again, single, onU
   // The balance is a dependency because the coins change with it. Until it is
   // this account's, the backend may still be on the previous account.
   useEffect(() => {
-    if (balanceWalletId !== walletId) return;
+    if (!serverUrl || balanceWalletId !== walletId) return;
     let cancelled = false;
     coinsNeededRequest({ serverUrl, total: settledTotal })
       .then((response) => {
