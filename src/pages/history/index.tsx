@@ -5,7 +5,7 @@ import { ChartPeriod, PaymentFilter, chartTotals } from "@/utils/activity";
 import { formatAxisTick, niceAxis } from "@/utils/chart-axis";
 import { useHideAmounts } from "@/utils/hide-amounts";
 import { BarChart, ChartTooltip } from "@mantine/charts";
-import { Box, Button, Group, ScrollArea, SegmentedControl, Tabs, Text } from "@mantine/core";
+import { Box, Button, Group, SegmentedControl, Tabs, Text } from "@mantine/core";
 import { useLocalStorage } from "@mantine/hooks";
 import { IconChartBar } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
@@ -123,122 +123,104 @@ export default function HistoryPage() {
         </Tabs.List>
 
         <Tabs.Panel value="activity" className="page-tab-panel">
-          <ScrollArea
-            type="auto"
-            scrollbarSize={8}
-            style={{ flex: 1, minHeight: 0, marginRight: -24 }}
-            styles={{ viewport: { paddingRight: 24 } }}
+          <ActivityList
+            historyType={historyType}
+            filter={filter}
+            onClearFilter={() => navigate("/history", { replace: true })}
+            controls={
+              <>
+                {!filter && (
+                  <SegmentedControl
+                    aria-label="Show"
+                    data={["All", "Received", "Sent"]}
+                    value={historyType}
+                    onChange={setHistoryType}
+                  />
+                )}
+                <Button
+                  variant={showChart ? "light" : "default"}
+                  leftSection={<IconChartBar size={16} />}
+                  aria-pressed={showChart}
+                  onClick={() => setShowChart(!showChart)}
+                >
+                  Chart
+                </Button>
+              </>
+            }
           >
-            <ActivityList
-              historyType={historyType}
-              filter={filter}
-              onClearFilter={() => navigate("/history", { replace: true })}
-              controls={
-                <>
-                  {!filter && (
-                    <SegmentedControl
-                      aria-label="Show"
-                      data={["All", "Received", "Sent"]}
-                      value={historyType}
-                      onChange={setHistoryType}
-                    />
-                  )}
-                  <Button
-                    variant={showChart ? "light" : "default"}
-                    leftSection={<IconChartBar size={16} />}
-                    aria-pressed={showChart}
-                    onClick={() => setShowChart(!showChart)}
-                  >
-                    Chart
-                  </Button>
-                </>
-              }
-            >
-              {showChart && (
-                <div className="panel" style={{ padding: "14px 18px 10px" }}>
-                  <Group justify="space-between" mb={20}>
-                    <SegmentedControl
-                      size="xs"
-                      aria-label="Chart period"
-                      data={PERIODS}
-                      value={period.value}
-                      onChange={(value) => setPeriod(value as ChartPeriod)}
-                    />
-                    <Group gap="lg">
-                      {historyType !== "Sent" && (
-                        <LegendKey color={RECEIVED_COLOR} label="Received" />
-                      )}
-                      {historyType !== "Received" && <LegendKey color={SENT_COLOR} label="Sent" />}
-                    </Group>
+            {showChart && (
+              <div style={{ padding: "14px 18px 10px", borderBottom: "1px solid var(--line)" }}>
+                <Group justify="space-between" mb={20}>
+                  <SegmentedControl
+                    size="xs"
+                    aria-label="Chart period"
+                    data={PERIODS}
+                    value={period.value}
+                    onChange={(value) => setPeriod(value as ChartPeriod)}
+                  />
+                  <Group gap="lg">
+                    {historyType !== "Sent" && (
+                      <LegendKey color={RECEIVED_COLOR} label="Received" />
+                    )}
+                    {historyType !== "Received" && <LegendKey color={SENT_COLOR} label="Sent" />}
                   </Group>
-                  {amountsHidden ? (
-                    <Text c="var(--ink-2)" py={14}>
-                      The chart is not shown while amounts are hidden.
-                    </Text>
-                  ) : bars.length > 0 ? (
-                    <BarChart
-                      h={200}
-                      data={bars}
-                      type="stacked"
-                      yAxisLabel="NPT"
-                      styles={{ axisLabel: { fill: "var(--ink-2)" } }}
-                      // 30 day labels don't all fit: drop overlapping middle ticks but
-                      // always keep both ends (the oldest day and "Today") anchored.
-                      // The tooltip has every date, and the year of a month.
-                      xAxisProps={{
-                        interval: "preserveStartEnd",
-                        tickFormatter: (label: string) =>
-                          period.value === "months" ? label.slice(0, 3) : label,
-                      }}
-                      maxBarWidth={36}
-                      yAxisProps={{
-                        domain: [0, axis.max],
-                        ticks: axis.ticks,
-                        interval: 0,
-                        tickFormatter: formatAxisTick,
-                        width: 56,
-                      }}
-                      barProps={(item) => ({ shape: barShape(item.name) })}
-                      dataKey="label"
-                      valueFormatter={valueFormatter}
-                      series={series}
-                      tooltipProps={{
-                        // Recharts lists tooltip rows in series order (bottom-to-top). Reverse
-                        // them so the tooltip reads top-to-bottom, matching the stacked column.
-                        content: ({ label, payload }: any) =>
-                          payload && payload.length ? (
-                            <ChartTooltip
-                              label={label}
-                              payload={[...payload].reverse()}
-                              series={series}
-                              valueFormatter={valueFormatter}
-                            />
-                          ) : null,
-                      }}
-                    />
-                  ) : (
-                    <Text c="var(--ink-2)" py={14}>
-                      No activity in the last {period.label}.
-                    </Text>
-                  )}
-                </div>
-              )}
-            </ActivityList>
-          </ScrollArea>
+                </Group>
+                {amountsHidden ? (
+                  <Text c="var(--ink-2)" py={14}>
+                    The chart is not shown while amounts are hidden.
+                  </Text>
+                ) : bars.length > 0 ? (
+                  <BarChart
+                    h={200}
+                    data={bars}
+                    type="stacked"
+                    yAxisLabel="NPT"
+                    styles={{ axisLabel: { fill: "var(--ink-2)" } }}
+                    // 30 day labels don't all fit: drop overlapping middle ticks but
+                    // always keep both ends (the oldest day and "Today") anchored.
+                    // The tooltip has every date, and the year of a month.
+                    xAxisProps={{
+                      interval: "preserveStartEnd",
+                      tickFormatter: (label: string) =>
+                        period.value === "months" ? label.slice(0, 3) : label,
+                    }}
+                    maxBarWidth={36}
+                    yAxisProps={{
+                      domain: [0, axis.max],
+                      ticks: axis.ticks,
+                      interval: 0,
+                      tickFormatter: formatAxisTick,
+                      width: 56,
+                    }}
+                    barProps={(item) => ({ shape: barShape(item.name) })}
+                    dataKey="label"
+                    valueFormatter={valueFormatter}
+                    series={series}
+                    tooltipProps={{
+                      // Recharts lists tooltip rows in series order (bottom-to-top). Reverse
+                      // them so the tooltip reads top-to-bottom, matching the stacked column.
+                      content: ({ label, payload }: any) =>
+                        payload && payload.length ? (
+                          <ChartTooltip
+                            label={label}
+                            payload={[...payload].reverse()}
+                            series={series}
+                            valueFormatter={valueFormatter}
+                          />
+                        ) : null,
+                    }}
+                  />
+                ) : (
+                  <Text c="var(--ink-2)" py={14}>
+                    No activity in the last {period.label}.
+                  </Text>
+                )}
+              </div>
+            )}
+          </ActivityList>
         </Tabs.Panel>
         <Tabs.Panel value="utxos" className="page-tab-panel">
-          <ScrollArea
-            type="auto"
-            scrollbarSize={8}
-            style={{ flex: 1, minHeight: 0, marginRight: -24 }}
-            styles={{ viewport: { paddingRight: 24 } }}
-          >
-            <Text c="var(--ink-2)" mb="md" maw={640}>
-              Your balance is made up of individual coins called UTXOs (unspent transaction
-              outputs). Select any below to spend them in a specific transaction.
-            </Text>
-            {utxosOpened && <NewUtxoTable />}
-          </ScrollArea>
+          {utxosOpened && <NewUtxoTable />}
         </Tabs.Panel>
       </Tabs>
     </WithTitlePageHeader>
