@@ -1,3 +1,4 @@
+import ListEnd from "@/components/list-end";
 import { Flex, ScrollArea } from "@mantine/core";
 import { ReactNode, useLayoutEffect, useRef } from "react";
 
@@ -37,6 +38,7 @@ export default function ListFrame({
       >
         {top}
         {children}
+        <ListEnd />
       </ScrollArea.Autosize>
     </Flex>
   );

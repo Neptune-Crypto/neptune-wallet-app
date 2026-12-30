@@ -4,6 +4,7 @@ import Amount from "@/components/amount";
 import CutText from "@/components/cut-text";
 import DialogFooter from "@/components/dialog-footer";
 import Fiat from "@/components/fiat";
+import ListEnd from "@/components/list-end";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { useAppDispatch } from "@/store/hooks";
@@ -515,6 +516,7 @@ export default function WalletTable() {
               </Table.Tfoot>
             )}
           </Table>
+          <ListEnd />
         </Box>
       </ScrollArea>
     </Flex>
