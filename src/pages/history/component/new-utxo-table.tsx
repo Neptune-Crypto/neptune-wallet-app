@@ -216,9 +216,8 @@ export default function NewUtxoTable() {
   return (
     <Flex direction={"column"} gap={12} flex={1} mih={0}>
       <div>
-        {/* A selection takes the place of the introduction, two lines high, so
-            nothing moves. */}
-        <Flex align="center" gap={14} h={44} mb={6}>
+        {/* A selection takes the place of the introduction, so nothing moves. */}
+        <Flex align="center" gap={14} h={30} mb={6}>
           {selectedCoins.length > 0 ? (
             <>
               <Text c="var(--ink-2)">
@@ -239,9 +238,9 @@ export default function NewUtxoTable() {
               </Button>
             </>
           ) : (
-            <Text c="var(--ink-2)" maw={640}>
-              Your balance is made up of individual coins called UTXOs (unspent transaction
-              outputs). Select any below to spend them in a specific transaction.
+            // One line, in the smallest window too.
+            <Text c="var(--ink-2)">
+              Your balance is made up of coins (UTXOs). Select some to spend exactly those.
             </Text>
           )}
         </Flex>

@@ -90,8 +90,8 @@ update is available.
   can never spend. Add the address's receiver preimage as well to also see its spends and
   balance.
 - **Contacts** keeps the addresses you pay often.
-- **History** lists your payments (**Activity**) and the individual coins that make up your
-  balance (**UTXOs**).
+- **History** lists your payments (**Activity**) and the individual coins, or UTXOs, that make up
+  your balance (**Coins**).
 
 One password unlocks the app and all its accounts on this computer. The app locks itself after
 15 minutes of inactivity by default (**Settings > Security > Auto-lock**).

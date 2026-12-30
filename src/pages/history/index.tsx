@@ -119,7 +119,7 @@ export default function HistoryPage() {
       >
         <Tabs.List mb="md">
           <Tabs.Tab value="activity">Activity</Tabs.Tab>
-          <Tabs.Tab value="utxos">UTXOs</Tabs.Tab>
+          <Tabs.Tab value="utxos">Coins</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="activity" className="page-tab-panel">
