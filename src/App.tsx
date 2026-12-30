@@ -19,6 +19,7 @@ import {
   SYNC_NEW_BLOCK_EVENT,
   SYNC_SENT_STATUS_EVENT,
 } from "./constant";
+import type { AppDispatch } from "./store";
 import { queryAboutInfo } from "./store/about/about-slice";
 import { checkAuthPassword, startRunRpcServer } from "./store/auth/auth-slice";
 import { useAuth, useStartRpcServer } from "./store/auth/hooks";
@@ -161,6 +162,7 @@ const InitApp = (): null => {
       // The payload is the wallet's cursor, so it reports real scanned progress.
       dispatch(handleFinishBlockStatus({ serverUrl, syncCursor: event.payload }));
       if (event.payload === lastSyncedHeight.current) return;
+      const first = lastSyncedHeight.current === null;
       lastSyncedHeight.current = event.payload;
       // A processed block can confirm pending transactions and mint change;
       // refetch so available/pending figures update on whatever page is open.
@@ -168,6 +170,9 @@ const InitApp = (): null => {
       // Along with the balance, so that a payment moves from one to the other.
       dispatch(queryIncomingPayments({ serverUrl }));
       dispatch(queryExecutionHistorys({ serverUrl }));
+      // The wallet skips a look that comes before the account's first round of
+      // the sync, as the one right after a switch does.
+      if (first) dispatch(lookForPayments(serverUrl));
       // The accounts table shows the cached per-account total, which the
       // backend rewrites just before emitting this event — refetch the list so
       // the table picks it up (e.g. an incoming tx found while syncing).
@@ -185,6 +190,12 @@ const InitApp = (): null => {
     });
   }
   return null;
+};
+// Looks in the node's mempool for payments to the account, and then at what
+// became of those it sent.
+const lookForPayments = (serverUrl: string) => async (dispatch: AppDispatch) => {
+  await dispatch(queryIncomingPayments({ serverUrl, look: true }));
+  dispatch(queryExecutionHistorys({ serverUrl }));
 };
 // Once the account is at the tip, and then at intervals and after each block,
 // looks for payments on their way to it and for sent ones that the node no
@@ -209,10 +220,7 @@ const PaymentWatcher = (): null => {
   }, [dispatch, hasAuth, serverUrl, sent]);
   useEffect(() => {
     if (!hasAuth || !serverUrl || !atTip) return;
-    const look = async () => {
-      await dispatch(queryIncomingPayments({ serverUrl, look: true }));
-      dispatch(queryExecutionHistorys({ serverUrl }));
-    };
+    const look = () => dispatch(lookForPayments(serverUrl));
     look();
     const timer = setInterval(look, LOOK_INTERVAL_MS);
     return () => clearInterval(timer);
