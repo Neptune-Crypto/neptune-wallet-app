@@ -46,13 +46,10 @@ interface PartProps {
 function Part({ label, value, icon, hint, lead, inProgress }: PartProps) {
   const zero = new BigNumber(value).isZero();
   const [hidden] = useHideAmounts();
+  // While amounts are hidden, a zero looks like any other figure.
+  const none = zero && !lead && !hidden;
   return (
-    <div
-      className={classes.part}
-      data-lead={lead || undefined}
-      // A dimmed line would tell a hidden zero from a hidden figure.
-      data-zero={(zero && !lead && !hidden) || undefined}
-    >
+    <div className={classes.part} data-lead={lead || undefined} data-zero={none || undefined}>
       <dt className={classes.name}>
         <span
           className={`icon-disc wide-only ${classes.disc}`}
@@ -65,9 +62,7 @@ function Part({ label, value, icon, hint, lead, inProgress }: PartProps) {
         {hint && <InfoHint topic={label} hint={hint} />}
       </dt>
       <dd className={classes.value}>
-        <CrossFade value={value}>
-          <Amount value={value} unit />
-        </CrossFade>
+        <CrossFade value={value}>{none ? "None" : <Amount value={value} unit />}</CrossFade>
       </dd>
     </div>
   );
@@ -85,6 +80,7 @@ function Incoming() {
   const some = awaited.length > 0;
   // Without a look in the mempool, a zero would be a guess.
   const sum = some || shown ? paymentSum(awaited) : null;
+  const none = !some && !hidden;
 
   function open() {
     if (awaited.length > 1) return navigate("/history");
@@ -113,7 +109,7 @@ function Incoming() {
       </span>
       <span className={classes.value}>
         <CrossFade value={sum ?? ""}>
-          {sum === null ? "–" : <Amount value={sum} signed unit />}
+          {sum === null ? "–" : none ? "None" : <Amount value={sum} signed unit />}
         </CrossFade>
       </span>
     </>
@@ -126,7 +122,7 @@ function Incoming() {
           {line}
         </button>
       ) : (
-        <div className={classes.part} data-zero={!hidden || undefined}>
+        <div className={classes.part} data-zero={none || undefined}>
           {line}
         </div>
       )}

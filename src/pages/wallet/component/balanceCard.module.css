@@ -83,7 +83,7 @@
 .parts {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
   margin: 0;
 }
 .part {
@@ -140,8 +140,8 @@
 
 /* The rule keeps it apart from the parts, which add up to the balance. */
 .incoming {
-  margin-top: 8px;
-  padding-top: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
 }
 /* Wider and taller than the line by its padding, for the hover background. */

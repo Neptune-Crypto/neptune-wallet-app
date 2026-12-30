@@ -393,7 +393,7 @@ export default function WalletTable() {
         <Amount value={balanceOf(element)} fw={620} />
         <Fiat value={balanceOf(element)} tip={false} />
       </Table.Td>
-      <Table.Td style={{ paddingLeft: 26 }}>
+      <Table.Td style={{ paddingLeft: "var(--sync-indent)" }}>
         <SyncStatusCell
           wallet={element}
           latestBlock={latestBlock}
@@ -492,7 +492,7 @@ export default function WalletTable() {
                 <Table.Th ta="right" className={classes.balance}>
                   Balance (NPT)
                 </Table.Th>
-                <Table.Th className={classes.sync} style={{ paddingLeft: 26 }}>
+                <Table.Th className={classes.sync} style={{ paddingLeft: "var(--sync-indent)" }}>
                   Sync status
                 </Table.Th>
                 <Table.Th className={classes.menu} />

@@ -34,10 +34,10 @@
   --navbarcolor: #b5b6c9;
   --navbaractivecolor: #ffffff;
   --synccardbackground: #141432;
-  /* Balance card gradient. Dark enough that the label, the decimals and the
-     unit, faded by opacity, still clear 4.5:1 mid-card, where they sit. */
-  --balancebackground: #5c68a8;
-  --balancebackgrounddeep: #3a4373;
+  /* Balance card gradient. Dark enough that the text on it, faded by opacity,
+     clears 4.5:1 everywhere. */
+  --balancebackground: #434cb2;
+  --balancebackgrounddeep: #22276a;
   --primaryhighlight: #6972ff;
   /* Green for money coming in and for what is done or valid; red for errors
      and destructive actions. */
