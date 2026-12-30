@@ -33,7 +33,7 @@ import { queryWalletBalance, queryWallets } from "@/store/wallet/wallet-slice";
 import { openConfirm } from "@/utils/confirm";
 import { formatSize } from "@/utils/format";
 import { notify } from "@/utils/notify";
-import { Button, CopyButton, Select, Switch, Text } from "@mantine/core";
+import { Button, CopyButton, Select, Switch, Text, Tooltip } from "@mantine/core";
 import {
   IconArrowUpRight,
   IconCheck,
@@ -51,7 +51,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { Fragment, ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import classes from "../settings.module.css";
 import BaseItem from "./base-item";
 import BlockCacheModal from "./block-cache-modal";
@@ -63,17 +63,9 @@ import SendPasswordModal from "./send-password-modal";
 
 const SELECT_WIDTH = 132;
 
-function Group({
-  title,
-  className,
-  children,
-}: {
-  title: string;
-  className?: string;
-  children: ReactNode;
-}) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className={className}>
+    <section>
       <div className="section-label" style={{ marginBottom: 8 }}>
         {title}
       </div>
@@ -82,45 +74,8 @@ function Group({
   );
 }
 
-/** Lets a path wrap after its separators rather than inside a folder name. */
-function WrappingPath({ path }: { path: string }) {
-  return (
-    <>
-      {path.split(/([\\/])/).map((part, index) => (
-        <Fragment key={index}>
-          {part}
-          {index % 2 === 1 && <wbr />}
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
 // The systems this wallet can set as the links' handler.
 const LINK_PLATFORMS = ["windows", "linux"];
-
-const LINK_TEXT = {
-  usual: "Open neptunecash: links from browsers and other apps in this wallet.",
-  other: "Another app opens these links now. Turn on to open them here.",
-};
-
-// Both texts share one cell, the unused one hidden, so the row is as tall as
-// the longer one whichever shows.
-function LinkDescription({ shown }: { shown: keyof typeof LINK_TEXT }) {
-  return (
-    <span style={{ display: "grid" }}>
-      {(Object.keys(LINK_TEXT) as (keyof typeof LINK_TEXT)[]).map((key) => (
-        <span
-          key={key}
-          aria-hidden={key !== shown}
-          style={{ gridArea: "1 / 1", visibility: key === shown ? "visible" : "hidden" }}
-        >
-          {LINK_TEXT[key]}
-        </span>
-      ))}
-    </span>
-  );
-}
 
 // The node's host is enough to recognise it; the full address is in the dialog.
 function hostOf(url: string) {
@@ -271,89 +226,7 @@ export default function SettingList() {
         </>
       )}
 
-      <Group title="Connection" className={classes.connection}>
-        <BaseItem
-          icon={<IconPlugConnected size={17} />}
-          label="Node"
-          description={remoteUrl ? hostOf(remoteUrl) : "Where the wallet reads the blockchain."}
-        >
-          <Button variant="default" size="xs" onClick={() => setDialog("node")}>
-            Change
-          </Button>
-        </BaseItem>
-        <BaseItem
-          icon={<IconWorld size={17} />}
-          label="Network"
-          description="Which Neptune network to use."
-        >
-          <Select
-            aria-label="Network"
-            w={SELECT_WIDTH}
-            size="xs"
-            allowDeselect={false}
-            data={NETWORKS}
-            value={selectedNetwork}
-            onChange={changeNetwork}
-          />
-        </BaseItem>
-        {/* The row shows at once, the switch when the first answer is in. */}
-        {LINK_PLATFORMS.includes(platform) && linkHandler?.holder !== "unsupported" && (
-          <BaseItem
-            icon={<IconLink size={17} />}
-            label="Payment links"
-            description={
-              <LinkDescription shown={linkHandler?.holder === "other" ? "other" : "usual"} />
-            }
-          >
-            <Switch
-              // Mounted afresh with the state read, so it does not slide to it
-              // as if just turned on.
-              key={linkHandler ? "read" : "reading"}
-              aria-label="Open payment links in this wallet"
-              checked={linkHandler?.holder === "this"}
-              disabled={!linkHandler}
-              style={linkHandler ? undefined : { visibility: "hidden" }}
-              onChange={(event) => changeLinkHandler(event.currentTarget.checked)}
-            />
-          </BaseItem>
-        )}
-        <BaseItem
-          icon={<IconTerminal2 size={17} />}
-          label="Local API"
-          description={
-            hideServerUrl ? (
-              "For other apps on this computer. Keep it private."
-            ) : (
-              <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
-                {serverUrl}
-              </span>
-            )
-          }
-        >
-          <Button
-            variant="default"
-            size="xs"
-            aria-pressed={!hideServerUrl}
-            onClick={() => setHideServerUrl(!hideServerUrl)}
-          >
-            {hideServerUrl ? "Show" : "Hide"}
-          </Button>
-          <CopyButton value={serverUrl} timeout={2000}>
-            {({ copied, copy }) => (
-              <Button
-                variant="default"
-                size="xs"
-                leftSection={copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
-                onClick={copy}
-              >
-                {copied ? "Copied" : "Copy"}
-              </Button>
-            )}
-          </CopyButton>
-        </BaseItem>
-      </Group>
-
-      <div className={classes.right}>
+      <div className={classes.column}>
         <Group title="Security">
           <BaseItem
             icon={<IconPassword size={17} />}
@@ -384,7 +257,8 @@ export default function SettingList() {
           <BaseItem
             icon={<IconClock size={17} />}
             label="Auto-lock"
-            description="Locks the wallet when idle. Syncing and sends carry on."
+            hint="Syncing and sends carry on while the wallet is locked."
+            description="Locks the wallet when idle."
           >
             <Select
               aria-label="Auto-lock"
@@ -411,7 +285,7 @@ export default function SettingList() {
             <BaseItem
               icon={<IconRefresh size={17} />}
               label="Rescan the blockchain"
-              description="Rebuilds this account's balance and history from a block you pick."
+              description="Fixes a wrong balance or history."
             >
               <Button variant="default" size="xs" onClick={() => setDialog("rescan")}>
                 Rescan
@@ -419,59 +293,148 @@ export default function SettingList() {
             </BaseItem>
           </Group>
         )}
-        <Group title="Display">
+      </div>
+      <div className={classes.column}>
+        <Group title="Preferences">
           <FiatSetting selectWidth={SELECT_WIDTH} />
+          {/* The row shows at once, the switch when the first answer is in. */}
+          {LINK_PLATFORMS.includes(platform) && linkHandler?.holder !== "unsupported" && (
+            <BaseItem
+              icon={<IconLink size={17} />}
+              label="Payment links"
+              description={
+                linkHandler?.holder === "other"
+                  ? "Another app opens these links now."
+                  : "Opens neptunecash: links in this wallet."
+              }
+            >
+              <Switch
+                // Mounted afresh with the state read, so it does not slide to it
+                // as if just turned on.
+                key={linkHandler ? "read" : "reading"}
+                aria-label="Open payment links in this wallet"
+                checked={linkHandler?.holder === "this"}
+                disabled={!linkHandler}
+                style={linkHandler ? undefined : { visibility: "hidden" }}
+                onChange={(event) => changeLinkHandler(event.currentTarget.checked)}
+              />
+            </BaseItem>
+          )}
+        </Group>
+        <Group title="Advanced">
+          <BaseItem
+            icon={<IconPlugConnected size={17} />}
+            label="Node"
+            description={remoteUrl ? hostOf(remoteUrl) : "Where the wallet reads the blockchain."}
+          >
+            <Button variant="default" size="xs" onClick={() => setDialog("node")}>
+              Change
+            </Button>
+          </BaseItem>
+          <BaseItem
+            icon={<IconWorld size={17} />}
+            label="Network"
+            description="Which Neptune network to use."
+          >
+            <Select
+              aria-label="Network"
+              w={SELECT_WIDTH}
+              size="xs"
+              allowDeselect={false}
+              data={NETWORKS}
+              value={selectedNetwork}
+              onChange={changeNetwork}
+            />
+          </BaseItem>
+          <BaseItem
+            icon={<IconDatabase size={17} />}
+            label="Block cache"
+            description={
+              cacheFiles.length > 0
+                ? `${formatSize(cacheSize)}. Speeds up rescans.`
+                : "Speeds up rescans."
+            }
+          >
+            <Button
+              variant="default"
+              size="xs"
+              disabled={cacheFiles.length === 0}
+              onClick={() => setDialog("cache")}
+            >
+              Manage
+            </Button>
+            {/* Shown once the saved choice is known, so it never slides from a
+                guess to the real state. */}
+            {diskCache !== null && (
+              <Switch
+                aria-label="Keep a block cache"
+                checked={diskCache}
+                onChange={(event) => changeDiskCache(event.currentTarget.checked)}
+              />
+            )}
+          </BaseItem>
+          <BaseItem
+            icon={<IconTerminal2 size={17} />}
+            label="Local API"
+            hint="An app that has this address can see your payments. It can also send your coins, unless sends ask for the password. Keep it private."
+            description={
+              hideServerUrl ? (
+                "For apps on this computer."
+              ) : (
+                <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
+                  {serverUrl}
+                </span>
+              )
+            }
+          >
+            <Button
+              variant="default"
+              size="xs"
+              aria-pressed={!hideServerUrl}
+              onClick={() => setHideServerUrl(!hideServerUrl)}
+            >
+              {hideServerUrl ? "Show" : "Hide"}
+            </Button>
+            <CopyButton value={serverUrl} timeout={2000}>
+              {({ copied, copy }) => (
+                <Button
+                  variant="default"
+                  size="xs"
+                  leftSection={copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
+                  onClick={copy}
+                >
+                  {copied ? "Copied" : "Copy"}
+                </Button>
+              )}
+            </CopyButton>
+          </BaseItem>
+          <BaseItem
+            icon={<IconFolder size={17} />}
+            label="Data folder"
+            description="Where the wallet keeps its files."
+          >
+            <Tooltip
+              label={dataDir}
+              multiline
+              maw={360}
+              position="top-end"
+              events={{ hover: true, focus: true, touch: false }}
+              style={{ overflowWrap: "anywhere" }}
+            >
+              <Button
+                variant="default"
+                size="xs"
+                leftSection={<IconExternalLink size={15} />}
+                onClick={async () => {
+                  await revealItemInDir(dataDir);
+                }}
+              >
+                Open
+              </Button>
+            </Tooltip>
+          </BaseItem>
         </Group>
       </div>
-      <Group title="Data and storage" className={classes.storage}>
-        <BaseItem
-          icon={<IconDatabase size={17} />}
-          label="Block cache"
-          description={
-            cacheFiles.length > 0
-              ? `${formatSize(cacheSize)} on disk. Speeds up rescans.`
-              : "Keeps downloaded blocks on disk to speed up rescans."
-          }
-        >
-          <Button
-            variant="default"
-            size="xs"
-            disabled={cacheFiles.length === 0}
-            onClick={() => setDialog("cache")}
-          >
-            Manage
-          </Button>
-          {/* Shown once the saved choice is known, so it never slides from a
-                guess to the real state. */}
-          {diskCache !== null && (
-            <Switch
-              aria-label="Keep a block cache"
-              checked={diskCache}
-              onChange={(event) => changeDiskCache(event.currentTarget.checked)}
-            />
-          )}
-        </BaseItem>
-        <BaseItem
-          icon={<IconFolder size={17} />}
-          label="Data folder"
-          description={
-            <span style={{ fontFamily: "var(--mantine-font-family-monospace)", fontSize: 13 }}>
-              <WrappingPath path={dataDir} />
-            </span>
-          }
-        >
-          <Button
-            variant="default"
-            size="xs"
-            leftSection={<IconExternalLink size={15} />}
-            onClick={async () => {
-              await revealItemInDir(dataDir);
-            }}
-          >
-            Open
-          </Button>
-        </BaseItem>
-      </Group>
     </div>
   );
 }

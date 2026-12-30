@@ -68,13 +68,8 @@ export function useAutoLock() {
 
       locking.current = true;
       try {
-        await dispatch(lockWallet()).unwrap();
-        // Say why the wallet is asking for a password again: without this the
-        // lock screen is indistinguishable from the app having restarted.
-        notify.info(
-          `Locked after it sat idle for ${autoLockMinutes} minute${autoLockMinutes === 1 ? "" : "s"}.`,
-          "Wallet locked"
-        );
+        // The lock screen says why, for whoever comes back to it later.
+        await dispatch(lockWallet({ idleMinutes: autoLockMinutes })).unwrap();
       } catch (error: any) {
         // A lock that silently failed would leave the wallet open on an
         // unattended screen, so say so. The id replaces rather than stacks if

@@ -2,7 +2,7 @@ import Amount from "@/components/amount";
 import Tag from "@/components/tag";
 import { useAllContacts } from "@/store/contact/hooks";
 import { PendingSend } from "@/store/types";
-import { formatDuration, formatTime } from "@/utils/format";
+import { formatDuration, formatTimeInGroup } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { pendingDetail, sentState, SentState, sentTitle } from "@/utils/sent";
 import { useNow } from "@/utils/use-now";
@@ -41,10 +41,10 @@ export default function PendingRow({
   const amountText = useAmountText();
   const state = sentState(item);
   const detail = pendingDetail(item);
-  // On History, a dropped one stands under the day it was sent.
+  // On History, a dropped one stands under the day or month it was sent.
   const age =
     showStatus && state === "dropped"
-      ? formatTime(item.timestamp)
+      ? formatTimeInGroup(item.timestamp, now)
       : `${formatDuration((now - item.timestamp) / 1000)} ago`;
   const begun = item.payment.sent_again ? "Sent again" : "Started";
   const facts = [item.timestamp && `${begun} ${age}`, item.fee && `fee ${amountText(item.fee)}`]
@@ -52,7 +52,10 @@ export default function PendingRow({
     .join(" · ");
 
   let text: ReactNode = facts;
-  if (state === "expired") text = "No block took it in three days · its coins are available again";
+  if (state === "expired") {
+    const expired = formatTimeInGroup(item.payment.expires_at, now);
+    text = `${expired} · no block took it · its coins are available again`;
+  }
   if (state === "dropped") {
     text = (
       <>

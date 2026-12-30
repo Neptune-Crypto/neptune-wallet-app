@@ -51,7 +51,7 @@ export default function FiatSetting({ selectWidth }: { selectWidth: number }) {
   }
 
   function description() {
-    if (!currency) return "Shows what your NPT is worth in a currency you choose.";
+    if (!currency) return "Shows what your NPT is worth.";
     if (rate) return `${formatRate(rate, currency)} (CoinGecko)`;
     return waiting ? "Getting the price…" : "No price at the moment.";
   }

@@ -1,5 +1,5 @@
 import { readLocalStorageValue } from "@mantine/hooks";
-import axios from "axios";
+import axios, { AxiosError } from "axios";
 
 const service = axios.create({
   baseURL: "",
@@ -7,6 +7,12 @@ const service = axios.create({
 });
 
 service.interceptors.request.use((config) => {
+  // The address is unknown while the wallet is locked and for a moment after.
+  // Sent without it, a request gets the app's own index.html as its answer.
+  if (!config.url?.startsWith("http")) {
+    const reason = "The address of the local API is not known yet";
+    throw new AxiosError(reason, AxiosError.ERR_NETWORK, config);
+  }
   const token = readLocalStorageValue({ key: "token", defaultValue: "" });
   if (token) {
     config.headers["authorization"] = `${token}`;

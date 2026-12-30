@@ -14,14 +14,13 @@ import classes from "./send.module.css";
 
 // The backend emits six technical steps ("stmi: step N. ..." in spend.rs), but
 // five of them are sub-second bookkeeping around one minutes-long proving step.
-// Collapse to three phases a non-expert can follow; never show the raw strings.
+// Collapse to two phases a non-expert can follow; never show the raw strings.
 const PHASES = [
   {
     label: "Creating the transaction",
     description: "Proving privately on this computer. This can take a minute or two.",
   },
   { label: "Broadcasting to the network" },
-  { label: "Awaiting confirmation" },
 ];
 
 // A proof the node refuses forces a rebuild, sending the panel back to phase 0.
@@ -138,8 +137,8 @@ export default function SendProgress({
       <div className="note">
         <IconInfoCircle size={18} />
         <span>
-          You can keep using the wallet. Leave the app open until the transaction has been
-          broadcast.
+          Leave the app open until the transaction has been broadcast. You can use the wallet
+          meanwhile. After that, it only waits for a block.
         </span>
       </div>
     </div>

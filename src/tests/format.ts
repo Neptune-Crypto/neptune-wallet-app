@@ -8,8 +8,10 @@ import {
   formatDayHeading,
   formatDuration,
   formatExact,
+  formatGroupHeading,
   formatPercent,
   formatSize,
+  formatTimeInGroup,
   shorten,
   shortenParts,
 } from "@/utils/format";
@@ -110,6 +112,20 @@ test("Day headings drop the year inside the current one", () => {
   assert.strictEqual(formatDayHeading(new Date(2026, 11, 12, 1, 0), now), "Yesterday");
   assert.strictEqual(formatDayHeading(new Date(2026, 11, 10, 1, 0), now), "10 December");
   assert.strictEqual(formatDayHeading(new Date(2025, 11, 10, 1, 0), now), "10 December 2025");
+});
+
+test("Payments before yesterday go under their month and show their date", () => {
+  const now = new Date(2027, 0, 1, 20, 0, 0);
+  const group = (...at: [number, number, number, number, number]) => [
+    formatGroupHeading(new Date(...at), now),
+    formatTimeInGroup(new Date(...at), now),
+  ];
+  assert.deepStrictEqual(group(2027, 0, 1, 0, 5), ["Today", "00:05"]);
+  assert.deepStrictEqual(group(2026, 11, 31, 0, 5), ["Yesterday", "00:05"]);
+  assert.deepStrictEqual(group(2026, 11, 30, 23, 59), ["December 2026", "30 Dec, 23:59"]);
+  assert.deepStrictEqual(group(2025, 11, 30, 9, 0), ["December 2025", "30 Dec, 09:00"]);
+  // A block's own clock can run ahead of this computer's.
+  assert.deepStrictEqual(group(2027, 0, 2, 0, 5), ["January 2027", "2 Jan, 00:05"]);
 });
 
 test("Durations are spelled out", () => {

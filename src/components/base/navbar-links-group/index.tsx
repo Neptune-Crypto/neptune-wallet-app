@@ -1,5 +1,4 @@
-import { useUpdate } from "@/components/update/update-context";
-import { Box, Collapse, Group, Indicator, Text, UnstyledButton } from "@mantine/core";
+import { Box, Collapse, Group, Text, UnstyledButton } from "@mantine/core";
 import { ReactNode, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import classes from "./index.module.css";
@@ -12,6 +11,9 @@ interface LinksGroupProps {
   initiallyOpened?: boolean;
   links?: { label: string; link: string; icon?: React.FC<any> }[];
   changeActive: (active: string) => void;
+  /** Shown right after the label. */
+  badge?: ReactNode;
+  /** Shown at the end of the row. */
   rightSection?: ReactNode;
 }
 
@@ -23,12 +25,12 @@ export function LinksGroup({
   links,
   active,
   changeActive: changeActive,
+  badge,
   rightSection,
 }: LinksGroupProps) {
   const hasLinks = Array.isArray(links) && links.length > 0;
   const [opened, setOpened] = useState(initiallyOpened || false);
   const navigate = useNavigate();
-  const update = useUpdate();
   const items = (hasLinks ? links : []).map((link) => (
     <Text<"a">
       component="a"
@@ -63,14 +65,6 @@ export function LinksGroup({
       navigate(href);
     }
   }
-  function checkckDisableIndicator() {
-    // The update-available dot rides on Settings (About lives inside it). Show it
-    // whenever the shared updater reports an available version.
-    if (label != "Settings") {
-      return true;
-    }
-    return update.status !== "available";
-  }
   return (
     <>
       <UnstyledButton
@@ -81,20 +75,10 @@ export function LinksGroup({
         <Group justify="space-between" gap={0} wrap="nowrap">
           <Box style={{ display: "flex", alignItems: "center" }}>
             <Icon size={18} />
-            <Indicator
-              inline
-              color="red"
-              offset={-1}
-              size={6}
-              processing
-              disabled={checkckDisableIndicator()}
-            >
-              <Box ml="md">
-                <Text fw={500} style={{ fontSize: 14 }}>
-                  {label}
-                </Text>
-              </Box>
-            </Indicator>
+            <Text fw={500} ml="md" mr="xs" style={{ fontSize: 14 }}>
+              {label}
+            </Text>
+            {badge}
           </Box>
           {rightSection}
         </Group>

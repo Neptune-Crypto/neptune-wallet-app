@@ -4,7 +4,8 @@ import { Button } from "@mantine/core";
 import { IconCheck } from "@tabler/icons-react";
 import classes from "../../home/onboarding.module.css";
 
-export default function CompletedContent() {
+/** The end of both wizards. */
+export default function CompletedContent({ restored }: { restored?: boolean }) {
   const dispatch = useAppDispatch();
   return (
     <div style={{ textAlign: "center" }}>
@@ -15,9 +16,11 @@ export default function CompletedContent() {
       >
         <IconCheck size={28} stroke={2.4} />
       </div>
-      <h1>Your wallet is ready</h1>
+      <h1>{restored ? "Your wallet is restored" : "Your wallet is ready"}</h1>
       <p className={classes.lead}>
-        Keep the seed phrase somewhere safe. If it is lost, nobody can restore the wallet for you.
+        {restored
+          ? "It can take a while until your balance is complete."
+          : "Keep your seed phrase safe: only it can restore this wallet."}
       </p>
       <Button
         size="md"

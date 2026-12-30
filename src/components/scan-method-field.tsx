@@ -42,7 +42,7 @@ export default function ScanMethodField({
             {LABEL}
             <InfoHint
               topic={LABEL}
-              hint="Full checks every block: slowest, and it tells the node nothing about this account. Fast asks the node which blocks hold this account's coins and checks only those. With Fast, a node that leaves answers out can hide a payment. It cannot take funds."
+              hint="Full is more private: it checks every block. Fast is quicker: it checks only the blocks with your payments."
             />
           </span>
         </Input.Label>

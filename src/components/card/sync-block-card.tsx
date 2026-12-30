@@ -62,8 +62,8 @@ export default function SyncBlockCard() {
     setTimeLeft(secondsLeft(catchUp.current, sample, latestBlock));
   }, [syncedBlock, latestBlock, status.state, restore !== null]);
 
-  // Every state has the same shape: a title, a row for the bar and two lines,
-  // so the links above the card stay where they are.
+  // The card is equally high in every state, so the links above it stay where
+  // they are.
   let first: ReactNode = null;
   let second: ReactNode = null;
   if (status.state === "syncing" && restore) {
@@ -94,17 +94,15 @@ export default function SyncBlockCard() {
           <span className={classes.percent}>{formatPercent(status.percent)}</span>
         )}
       </div>
-      <div className={classes.bar}>
-        {status.state === "syncing" && (
-          <Progress
-            value={status.percent}
-            size={4}
-            radius="xl"
-            animated
-            classNames={{ root: classes.progressTrack, section: classes.progressSection }}
-          />
-        )}
-      </div>
+      {status.state === "syncing" && (
+        <Progress
+          value={status.percent}
+          size={4}
+          radius="xl"
+          animated
+          classNames={{ root: classes.progressTrack, section: classes.progressSection }}
+        />
+      )}
       <div className={classes.detail}>
         <div>{first}</div>
         <div>{second}</div>

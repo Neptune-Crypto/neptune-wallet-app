@@ -1,13 +1,12 @@
 import { copySecret } from "@/commands/os";
 import { ExportWallet } from "@/commands/wallet";
 import DialogFooter from "@/components/dialog-footer";
-import SeedCover from "@/components/seed-cover";
+import SeedSheet from "@/components/seed-sheet";
 import { notify } from "@/utils/notify";
 import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
 import { Button, Modal, PasswordInput, Text } from "@mantine/core";
-import { IconAlertTriangle, IconCheck, IconCopy, IconEye, IconEyeOff } from "@tabler/icons-react";
+import { IconAlertTriangle, IconCheck, IconCopy, IconEyeOff } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import onboarding from "../../home/onboarding.module.css";
 
 interface Props {
   id: number;
@@ -103,20 +102,7 @@ export default function ExportWalletModal(props: Props) {
   return (
     <Modal opened={opened} onClose={close} title={title} size={560}>
       {warning}
-      <div className={onboarding.wordsWrap}>
-        <div className={onboarding.words}>
-          {mnemonic.split(" ").map((word, index) => (
-            <div className={onboarding.word} key={index}>
-              <span>{index + 1}</span>
-              {/* Hidden words are not in the page at all, only their places. */}
-              {showMnemonic ? word : "•••••"}
-            </div>
-          ))}
-        </div>
-        {!showMnemonic && (
-          <SeedCover onClick={clickShowMnemonic}>Make sure nobody is looking</SeedCover>
-        )}
-      </div>
+      <SeedSheet mnemonic={mnemonic} visible={showMnemonic} onReveal={clickShowMnemonic} />
       {showMnemonic && (
         <Text fz={13} c="var(--ink-2)" mt={12}>
           Writing the words on paper is safest. Other apps can read what you copy, so copy only if
@@ -125,24 +111,24 @@ export default function ExportWalletModal(props: Props) {
       )}
       <DialogFooter>
         {showMnemonic && (
-          <Button
-            variant="subtle"
-            mr="auto"
-            ml={-13}
-            leftSection={copyed ? <IconCheck size={16} /> : <IconCopy size={16} />}
-            onClick={copy}
-          >
-            {copyed ? "Copied" : "Copy"}
-          </Button>
+          <>
+            <Button
+              variant="subtle"
+              mr="auto"
+              ml={-13}
+              leftSection={copyed ? <IconCheck size={16} /> : <IconCopy size={16} />}
+              onClick={copy}
+            >
+              {copyed ? "Copied" : "Copy"}
+            </Button>
+            <Button variant="default" leftSection={<IconEyeOff size={16} />} onClick={hideMnemonic}>
+              Hide
+            </Button>
+          </>
         )}
-        <Button
-          variant="default"
-          leftSection={showMnemonic ? <IconEyeOff size={16} /> : <IconEye size={16} />}
-          onClick={() => (showMnemonic ? hideMnemonic() : clickShowMnemonic())}
-        >
-          {showMnemonic ? "Hide" : "Show"}
+        <Button variant={showMnemonic ? "filled" : "default"} onClick={close}>
+          OK
         </Button>
-        <Button onClick={close}>OK</Button>
       </DialogFooter>
     </Modal>
   );

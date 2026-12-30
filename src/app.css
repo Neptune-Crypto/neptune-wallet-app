@@ -34,10 +34,10 @@
   --navbarcolor: #b5b6c9;
   --navbaractivecolor: #ffffff;
   --synccardbackground: #141432;
-  /* Balance card gradient. Dark enough that the label, the decimals and the
-     unit, faded by opacity, still clear 4.5:1 mid-card, where they sit. */
-  --balancebackground: #5c68a8;
-  --balancebackgrounddeep: #3a4373;
+  /* Balance card gradient. Dark enough that the text on it, faded by opacity,
+     clears 4.5:1 everywhere. */
+  --balancebackground: #434cb2;
+  --balancebackgrounddeep: #22276a;
   --primaryhighlight: #6972ff;
   /* Green for money coming in and for what is done or valid; red for errors
      and destructive actions. */
@@ -192,19 +192,62 @@ strong {
   border-radius: 14px;
 }
 .panel-clip {
+  /* The height of a table's total, taller with fiat values on. */
+  --total: 0px;
   overflow: hidden;
 }
-/* A table's scrollbar runs beside its rows only: from under the sticky header,
-   39 px high, to the total, 46 px high or 62 px with fiat values on. */
+.panel-clip:has(.mantine-Table-tfoot) {
+  --total: 46px;
+}
+.panel-clip:has([data-fiat] .mantine-Table-tfoot) {
+  --total: 62px;
+}
+/* A row reached with the keyboard stops clear of the heading, the total and the
+   fade. `isolate` keeps those under the scrollbar. */
+.panel-clip .mantine-ScrollArea-viewport {
+  isolation: isolate;
+  scroll-padding-block: 44px calc(44px + var(--total));
+}
+/* ListEnd: over the last rows in view, taking no room of its own. */
+.list-end {
+  position: sticky;
+  bottom: var(--total);
+  z-index: 1;
+  height: 0;
+  pointer-events: none;
+}
+.list-end::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 44px;
+  background: linear-gradient(to top, var(--surface) 6%, transparent);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.list-end[data-more]::after {
+  opacity: 1;
+}
+
+/* Scrollbars stay in the background until the pointer is on them. */
+.mantine-ScrollArea-scrollbar.mantine-ScrollArea-scrollbar {
+  background-color: transparent;
+}
+.mantine-ScrollArea-thumb {
+  background-color: #c4c9da;
+}
+.mantine-ScrollArea-scrollbar.mantine-ScrollArea-scrollbar:hover > .mantine-ScrollArea-thumb {
+  background-color: #969cb5;
+}
+/* In a panel, clear of its round corners. */
+.panel-clip .mantine-ScrollArea-scrollbar[data-orientation="vertical"] {
+  top: 6px;
+  bottom: calc(6px + var(--total));
+}
+/* A table's scrollbar runs beside its rows only, 6 px clear of the sticky header,
+   39 px high, and of the total. */
 .panel-clip:has(.mantine-Table-thead) .mantine-ScrollArea-scrollbar[data-orientation="vertical"] {
-  top: 39px;
-}
-.panel-clip:has(.mantine-Table-tfoot) .mantine-ScrollArea-scrollbar[data-orientation="vertical"] {
-  bottom: 46px;
-}
-.panel-clip:has([data-fiat] .mantine-Table-tfoot)
-  .mantine-ScrollArea-scrollbar[data-orientation="vertical"] {
-  bottom: 62px;
+  top: 45px;
 }
 
 .section-label {
@@ -427,13 +470,18 @@ button.list-row:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+/* Stays at the top while its rows scroll, its upper border out of sight. */
 .list-heading {
+  position: sticky;
+  top: -1px;
+  z-index: 1;
   padding: 10px 18px 6px;
-  border-top: 1px solid var(--line-2);
+  border-block: 1px solid var(--line-2);
   background: #fafbfe;
 }
 .list-heading:first-child,
-.list-row:first-child {
+.list-row:first-child,
+.list-heading + .list-row {
   border-top: 0;
 }
 /* The size of the row's name, as amounts in tables. */

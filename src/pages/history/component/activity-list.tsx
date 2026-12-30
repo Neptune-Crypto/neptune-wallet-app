@@ -21,7 +21,7 @@ import { PaymentFilter, arrivedOn, pays } from "@/utils/activity";
 import { receivedTitle } from "@/utils/address-name";
 import { IncomingPayment } from "@/utils/api/types";
 import { describeRecipients } from "@/utils/contact-name";
-import { formatDayHeading, formatTime } from "@/utils/format";
+import { formatGroupHeading, formatTimeInGroup } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { awaitedPayments, incomingState } from "@/utils/incoming";
 import { sentState } from "@/utils/sent";
@@ -33,6 +33,7 @@ import { IconArrowDownLeft, IconArrowUpRight, IconChevronRight, IconX } from "@t
 import { ReactNode, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DetailModal, { ActivityDetail } from "./datail-modal";
 import IncomingRow from "./incoming-row";
+import ListFrame from "./list-frame";
 import PendingRow from "./pending-row";
 
 const EMPTY_MESSAGE: Record<string, string> = {
@@ -59,6 +60,7 @@ function timeOf(entry: DatedEntry) {
 
 interface ActivityRowProps {
   history: MerageHistory;
+  time: string;
   contacts: Contact[];
   fresh: boolean;
   onOpen: (detail: ActivityDetail) => void;
@@ -67,6 +69,7 @@ interface ActivityRowProps {
 // Memoized, so the list's clock does not draw every row again.
 const ActivityRow = memo(function ActivityRow({
   history,
+  time,
   contacts,
   fresh,
   onOpen,
@@ -81,7 +84,7 @@ const ActivityRow = memo(function ActivityRow({
       ? `Sent to ${recipients}`
       : "Sent";
   const facts = [
-    formatTime(history.timestamp),
+    time,
     `block ${history.height.toLocaleString("en-US")}`,
     history.fee ? `fee ${amountText(history.fee)}` : "",
     incoming && history.utxos.length > 1 ? `${history.utxos.length} coins` : "",
@@ -111,7 +114,7 @@ const ActivityRow = memo(function ActivityRow({
 
 /**
  * The Activity tab: a toolbar with the entry count, the `filter` and
- * `controls`, then `children` (the chart), then the list.
+ * `controls`, then the frame with `children` (the chart) and the list.
  */
 export default function ActivityList({
   historyType,
@@ -184,7 +187,7 @@ export default function ActivityList({
             (!filter || arrivedOn([payment.received_on], filter))
         );
   const waiting = awaitedPayments(incoming);
-  // Those that no block took stand among the confirmed entries, by day.
+  // Those that no block took stand among the confirmed entries, by date.
   const failed = [
     ...incoming.filter((payment) => !waiting.includes(payment)),
     ...sends.filter((send) => !pending.includes(send)),
@@ -215,11 +218,11 @@ export default function ActivityList({
 
   let lastHeading = "";
   dated.slice(0, shown).forEach((entry) => {
-    const heading = formatDayHeading(timeOf(entry), now);
+    const heading = formatGroupHeading(timeOf(entry), now);
     if (heading !== lastHeading) {
       lastHeading = heading;
       rows.push(
-        <div key={`day-${heading}`} className="list-heading section-label">
+        <div key={`group-${heading}`} className="list-heading section-label">
           {heading}
         </div>
       );
@@ -233,6 +236,7 @@ export default function ActivityList({
         <ActivityRow
           key={entry.height}
           history={entry}
+          time={formatTimeInGroup(entry.timestamp, now)}
           contacts={contacts}
           fresh={fresh.has(entryId(entry))}
           onOpen={open}
@@ -252,7 +256,7 @@ export default function ActivityList({
       : "No record of a payment to this contact";
 
   return (
-    <Flex direction="column" gap={12}>
+    <Flex direction="column" gap={12} flex={1} mih={0}>
       <DetailModal detail={detail} opened={showDetail} onClose={() => setShowDetail(false)} />
       <IncomingModal
         paymentId={paymentId}
@@ -284,18 +288,19 @@ export default function ActivityList({
           {controls}
         </Flex>
       </Flex>
-      {children}
-      <Box pos="relative" className="panel panel-clip" mih={rows.length > 0 ? 0 : 120}>
-        {/* A refresh of the same list keeps its rows; another account's or
-            filter's rows stay hidden until the new list arrives. */}
-        <LoadingOverlay
-          visible={loading && (rows.length === 0 || activityFor !== listKey)}
-          zIndex={10}
-          overlayProps={{ radius: 14, blur: 2 }}
-        />
-        {rows.length > 0 ? rows : !loading && <EmptyTable message={emptyMessage} />}
-        {more}
-      </Box>
+      <ListFrame list={listKey} top={children}>
+        <Box pos="relative" mih={rows.length > 0 ? 0 : 120}>
+          {/* A refresh of the same list keeps its rows; another account's or
+              filter's rows stay hidden until the new list arrives. */}
+          <LoadingOverlay
+            visible={loading && (rows.length === 0 || activityFor !== listKey)}
+            zIndex={10}
+            overlayProps={{ radius: 14, blur: 2 }}
+          />
+          {rows.length > 0 ? rows : !loading && <EmptyTable message={emptyMessage} />}
+          {more}
+        </Box>
+      </ListFrame>
     </Flex>
   );
 }

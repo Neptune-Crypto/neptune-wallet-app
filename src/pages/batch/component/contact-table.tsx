@@ -1,6 +1,7 @@
 import ContactAvatar from "@/components/contact-avatar";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
+import ListEnd from "@/components/list-end";
 import ListSearch from "@/components/list-search";
 import MonoText from "@/components/mono-text";
 import NameButton from "@/components/name-button";
@@ -231,6 +232,7 @@ export default function ContactTable() {
               <Table.Tbody>{rows}</Table.Tbody>
             </Table>
             {shown.length === 0 && <EmptyTable message="Nothing matches the search" />}
+            <ListEnd />
           </ScrollArea.Autosize>
         ) : loading || !contactsLoaded ? null : (
           <div className="panel">

@@ -4,6 +4,7 @@ import Amount from "@/components/amount";
 import CutText from "@/components/cut-text";
 import DialogFooter from "@/components/dialog-footer";
 import Fiat from "@/components/fiat";
+import ListEnd from "@/components/list-end";
 import MonoText from "@/components/mono-text";
 import Tag from "@/components/tag";
 import { useAppDispatch } from "@/store/hooks";
@@ -393,7 +394,7 @@ export default function WalletTable() {
         <Amount value={balanceOf(element)} fw={620} />
         <Fiat value={balanceOf(element)} tip={false} />
       </Table.Td>
-      <Table.Td style={{ paddingLeft: 26 }}>
+      <Table.Td style={{ paddingLeft: "var(--sync-indent)" }}>
         <SyncStatusCell
           wallet={element}
           latestBlock={latestBlock}
@@ -492,7 +493,7 @@ export default function WalletTable() {
                 <Table.Th ta="right" className={classes.balance}>
                   Balance (NPT)
                 </Table.Th>
-                <Table.Th className={classes.sync} style={{ paddingLeft: 26 }}>
+                <Table.Th className={classes.sync} style={{ paddingLeft: "var(--sync-indent)" }}>
                   Sync status
                 </Table.Th>
                 <Table.Th className={classes.menu} />
@@ -515,6 +516,7 @@ export default function WalletTable() {
               </Table.Tfoot>
             )}
           </Table>
+          <ListEnd />
         </Box>
       </ScrollArea>
     </Flex>

@@ -13,7 +13,6 @@ import { notify } from "@/utils/notify";
 import { Button, Stack } from "@mantine/core";
 import { useRef, useState } from "react";
 import { WizardFooter } from "../../home/component/wizard";
-import classes from "../../home/onboarding.module.css";
 
 export default function ImportCecret({
   nextStep,
@@ -59,7 +58,6 @@ export default function ImportCecret({
   return (
     <>
       <h1>Restore from your seed phrase</h1>
-      <p className={classes.lead}>Enter the words in their order, separated by spaces.</p>
       <Stack w={"100%"} gap={10}>
         <SeedPhraseFields value={importData} onChange={setImportData} size="md" autoFocus />
       </Stack>

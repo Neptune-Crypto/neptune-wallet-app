@@ -7,6 +7,7 @@ import Fiat from "@/components/fiat";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader.tsx";
 import CoinNote from "@/pages/batch/component/coin-note.tsx";
 import TransferForm from "@/pages/batch/component/transfer-form.tsx";
+import { queryAllContacts } from "@/store/contact/contact-slice";
 import { useAllContacts } from "@/store/contact/hooks";
 import {
   requestSedExecutionTransaction,
@@ -70,6 +71,7 @@ import ReviewSendModal from "./component/review-send-modal";
 import SendProgress from "./component/send-progress";
 import classes from "./component/send.module.css";
 import { setSendFilled } from "./send-filled";
+import { usePaidAddresses } from "./use-paid-addresses";
 
 const DEFAULT_FEE = "0.3";
 const HIGH_FEE = "0.5";
@@ -138,6 +140,7 @@ export default function BatchTranferPage() {
   const balanceData = useBalanceData();
   const balanceWalletId = useBalanceWalletId();
   const contacts = useAllContacts();
+  const paid = usePaidAddresses();
   const [reviewOpen, setReviewOpen] = useState(false);
   // Ask while the setting is still loading; the backend checks the send either way.
   const askPassword = useSendPassword() !== false;
@@ -147,6 +150,7 @@ export default function BatchTranferPage() {
   }, [serverUrl]);
   useEffect(() => {
     dispatch(querySendPassword());
+    dispatch(queryAllContacts());
   }, []);
   useEffect(() => {
     const state = location.state as {
@@ -828,10 +832,10 @@ export default function BatchTranferPage() {
                           linkErrors[item.index] ??
                           (duplicateIndexes.has(index)
                             ? "This address is already a recipient."
-                            : invalidAddressIndexes.has(index)
-                              ? "Not a valid address for this network."
-                              : undefined)
+                            : undefined)
                         }
+                        addressInvalid={invalidAddressIndexes.has(index)}
+                        paid={paid}
                         addressKeyType={addressChecks[item.toAddress.trim()]?.keyType}
                         amountError={
                           zeroAmountIndexes.has(index)
@@ -867,7 +871,9 @@ export default function BatchTranferPage() {
                         }}
                         onLink={(link) => fillFromLink(item.index, link)}
                         onImageProblem={(problem) =>
-                          setLinkErrors((prev) => ({ ...prev, [item.index]: problem }))
+                          setLinkErrors((prev) =>
+                            problem ? { ...prev, [item.index]: problem } : omitRow(prev, item.index)
+                          )
                         }
                         onRemoveWallet={(removeIndex) => {
                           const newItems = sendInputs.filter(

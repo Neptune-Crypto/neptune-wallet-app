@@ -1,0 +1,9 @@
+/* This red has a contrast of at least 3:1 on both the page and the sidebar. */
+.dot {
+  display: block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f04444;
+}

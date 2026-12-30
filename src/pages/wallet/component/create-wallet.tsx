@@ -1,17 +1,16 @@
 import { addWallet, setCurrentWallet } from "@/commands/wallet";
 import CopySeedButton from "@/components/copy-seed-button";
 import DialogFooter from "@/components/dialog-footer";
-import SeedCover from "@/components/seed-cover";
+import SeedSheet from "@/components/seed-sheet";
 import { useAppDispatch } from "@/store/hooks";
 import { useSettingActionData } from "@/store/settings/hooks";
 import { useLatestBlock } from "@/store/sync/hooks";
 import { queryLatestBlock } from "@/store/sync/sync-slice";
 import { notify } from "@/utils/notify";
 import { useSeedHideTimer } from "@/utils/use-seed-hide-timer";
-import { Button, Checkbox, Group, Input, TextInput } from "@mantine/core";
+import { Box, Button, Checkbox, Group, Input, TextInput } from "@mantine/core";
 import { IconReload } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import onboarding from "../../home/onboarding.module.css";
 
 export default function CreateWallet({
   name,
@@ -72,25 +71,14 @@ export default function CreateWallet({
         label="Seed phrase"
         description="Write these 18 words on paper, in this order. They are the only way to restore this account, and anyone who has them can spend its funds."
       >
-        <div className={onboarding.wordsWrap} style={{ marginTop: 8 }}>
-          <div className={onboarding.words}>
-            {mnemonic &&
-              mnemonic.split(" ").map((word, index) => (
-                <div className={onboarding.word} key={index}>
-                  <span>{index + 1}</span>
-                  {/* Hidden words are not in the page at all, only their places. */}
-                  {visibleMnemonic ? word : "•••••"}
-                </div>
-              ))}
-          </div>
-          {!visibleMnemonic && (
-            <SeedCover onClick={reveal}>
-              {revealedOnce
-                ? "Hidden again. Click to show the words."
-                : "Make sure nobody is looking"}
-            </SeedCover>
-          )}
-        </div>
+        <Box mt={8}>
+          <SeedSheet
+            mnemonic={mnemonic}
+            visible={visibleMnemonic}
+            onReveal={reveal}
+            hiddenAgain={revealedOnce}
+          />
+        </Box>
       </Input.Wrapper>
       {/* These controls keep their room before the reveal, so the reveal moves nothing. */}
       <div style={revealedOnce ? undefined : { visibility: "hidden" }}>
@@ -121,17 +109,13 @@ export default function CreateWallet({
         <Button variant="default" onClick={onCancel}>
           Cancel
         </Button>
-        {revealedOnce ? (
-          <Button
-            disabled={!name.trim() || !mnemonic || !acknowledged}
-            loading={loading}
-            onClick={handleCreate}
-          >
-            Create account
-          </Button>
-        ) : (
-          <Button onClick={reveal}>Reveal seed phrase</Button>
-        )}
+        <Button
+          disabled={!name.trim() || !mnemonic || !acknowledged}
+          loading={loading}
+          onClick={handleCreate}
+        >
+          Create account
+        </Button>
       </DialogFooter>
     </div>
   );

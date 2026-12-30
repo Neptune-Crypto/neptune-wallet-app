@@ -1,5 +1,8 @@
 /* Fixed widths, so a status change ("Synced" to "Syncing · 62.0%") never moves
    the figures. The account's name gets the rest. */
+.table {
+  --sync-indent: 26px;
+}
 .address {
   width: 272px;
 }
@@ -30,6 +33,21 @@
 }
 .menu {
   width: 48px;
+}
+/* A large window's spare width is shared out, so a name stays near its address. */
+@media (min-width: 1280px) {
+  .table {
+    --sync-indent: 44px;
+  }
+  .address {
+    width: 312px;
+  }
+  .balance {
+    width: 176px;
+  }
+  .sync {
+    width: 212px;
+  }
 }
 @media (max-width: 1079px) {
   .balance {

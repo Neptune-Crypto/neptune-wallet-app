@@ -16,12 +16,8 @@
   overflow-anchor: none;
   padding-bottom: 8px;
 }
-/* The day of the lines in view stays at the top, its upper border out of sight. */
 .day {
-  position: sticky;
-  top: -1px;
   margin-bottom: 4px;
-  border-bottom: 1px solid var(--line-2);
 }
 .line + .day {
   margin-top: 8px;

@@ -8,6 +8,7 @@ import Amount from "@/components/amount";
 import DialogFooter from "@/components/dialog-footer";
 import EmptyTable from "@/components/empty-table";
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
+import ListEnd from "@/components/list-end";
 import MonoText from "@/components/mono-text";
 import NameButton from "@/components/name-button";
 import Tag from "@/components/tag";
@@ -521,6 +522,7 @@ export default function AddressesPage() {
                   ))}
                 </Table.Tbody>
               </Table>
+              <ListEnd />
             </ScrollArea.Autosize>
           )}
         </Tabs.Panel>

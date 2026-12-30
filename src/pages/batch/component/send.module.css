@@ -69,31 +69,80 @@
 .recipient:first-of-type {
   border-top: 0;
 }
+/* As tall as a chosen recipient, so choosing one moves nothing. */
+.recipient input {
+  height: 48px;
+}
 
-/* A recipient whose address is settled reads as a person, not a field. */
-.resolved {
+/* A chosen recipient reads as a person, and keeps the field's place. */
+.chosen {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 240px;
-  min-height: 44px;
+  height: 48px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  text-align: left;
-  cursor: text;
+  background: #fafbfe;
+  container-type: inline-size;
 }
-/* As tall as a settled recipient, so settling moves nothing below. */
 .addressField {
   flex: 1;
   min-width: 240px;
-  min-height: 44px;
+}
+.remove {
+  margin-top: 7px;
+}
+/* The word where there is room for it beside an address, else a pencil. */
+.changeWord {
+  display: none;
+}
+.changeIcon {
+  margin-right: -4px;
+}
+@container (min-width: 312px) {
+  .changeWord {
+    display: block;
+    flex: none;
+  }
+  .changeIcon {
+    display: none;
+  }
+}
+/* No room for the picture either, as with several recipients. */
+@container (max-width: 270px) {
+  .avatar {
+    display: none;
+  }
+  .changeIcon {
+    margin-left: -8px;
+  }
 }
 
-.resolved[data-fixed] {
-  cursor: default;
+/* The people the recipient field offers, under it. */
+.people {
+  min-width: 312px;
+  padding: 6px;
+  border-color: var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(20, 22, 44, 0.14);
 }
-.resolved:not([data-fixed]):hover {
-  background: #f7f8fd;
+.peopleLabel {
+  padding: 8px 10px 4px;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.person:hover,
+.person[data-combobox-selected] {
+  background: var(--accent-soft);
+  color: inherit;
 }
 
 .steps {

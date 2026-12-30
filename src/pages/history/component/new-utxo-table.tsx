@@ -27,6 +27,7 @@ import {
 import { IconArrowUpRight } from "@tabler/icons-react";
 import { createContext, memo, useCallback, useContext, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ListFrame from "./list-frame";
 
 // As wide as "Yesterday, 04:44", the longest text, so that rows added later do
 // not shift the columns.
@@ -110,6 +111,8 @@ function SelectAllCoins() {
   const { allSelected, someSelected, onToggleAll } = useContext(CoinTableContext)!;
   return (
     <Checkbox
+      // Keeps this header as high as those of the other tables.
+      my={-2}
       aria-label="Select all coins"
       styles={{ input: { cursor: "pointer" } }}
       checked={allSelected}
@@ -134,7 +137,7 @@ function CoinRows({ showLock }: { showLock: boolean }) {
 
 const CoinTable = memo(function CoinTable({ showLock }: { showLock: boolean }) {
   return (
-    <Table stickyHeaderOffset={0} stickyHeader>
+    <Table stickyHeader>
       <Table.Thead>
         <Table.Tr>
           <Table.Th w={46}>
@@ -211,9 +214,10 @@ export default function NewUtxoTable() {
   const utxoCount = availableUtxos.length;
 
   return (
-    <Flex direction={"column"} gap={12}>
-      <Flex direction={"row"} justify={"space-between"} align={"center"} mih={36} gap={16}>
-        <Flex direction={"row"} align={"center"} gap={14}>
+    <Flex direction={"column"} gap={12} flex={1} mih={0}>
+      <div>
+        {/* A selection takes the place of the introduction, so nothing moves. */}
+        <Flex align="center" gap={14} h={30} mb={6}>
           {selectedCoins.length > 0 ? (
             <>
               <Text c="var(--ink-2)">
@@ -229,70 +233,85 @@ export default function NewUtxoTable() {
               >
                 Send selected
               </Button>
+              <Button size="xs" variant="subtle" ml={-8} onClick={() => setSelectedIds(new Set())}>
+                Clear
+              </Button>
             </>
           ) : (
-            utxoCount > 0 && (
-              <Text c="var(--ink-2)">
+            // One line, in the smallest window too.
+            <Text c="var(--ink-2)">
+              Your balance is made up of coins (UTXOs). Select some to spend exactly those.
+            </Text>
+          )}
+        </Flex>
+        <Flex justify="space-between" align="center" mih={36} gap={16}>
+          <Text c="var(--ink-2)">
+            {utxoCount > 0 && (
+              <>
                 {utxoCount} {utxoCount === 1 ? "coin" : "coins"}, worth{" "}
                 <Text span fw={620} c="var(--ink)">
                   <Amount value={totalAmount} unit />
                 </Text>
-              </Text>
-            )
-          )}
+              </>
+            )}
+          </Text>
+          <Flex align="center" gap={18} style={{ flexShrink: 0 }}>
+            <Switch
+              label="Include locked"
+              labelPosition="left"
+              checked={containLocked}
+              onChange={(event) => {
+                setContainLocked(event.currentTarget.checked);
+              }}
+            />
+            {utxoCount > 0 && (
+              <Flex align="center" gap={8}>
+                <Text c="var(--ink-2)" className="wide-only">
+                  Sort by
+                </Text>
+                <SegmentedControl
+                  aria-label="Sort by"
+                  data={[
+                    { value: "Amount", label: "Amount" },
+                    { value: "Date", label: "Confirmed" },
+                  ]}
+                  value={sortType}
+                  onChange={setSortType}
+                />
+              </Flex>
+            )}
+          </Flex>
         </Flex>
-        <Flex justify={"end"} align={"center"} gap={18}>
-          <Switch
-            label="Include locked"
-            labelPosition="left"
-            checked={containLocked}
-            onChange={(event) => {
-              setContainLocked(event.currentTarget.checked);
-            }}
+      </div>
+      <ListFrame list={listKey}>
+        <Box pos="relative" mih={120}>
+          {/* A refresh of the same list keeps its rows in view. For another account,
+              order or filter, the old rows stay covered until the new list arrives. */}
+          <LoadingOverlay
+            visible={loading && (availableUtxos.length === 0 || utxosFor !== listKey)}
+            zIndex={10}
+            overlayProps={{ radius: 14, blur: 2 }}
           />
-          {utxoCount > 0 && (
-            <Flex direction={"row"} align={"center"} gap={8}>
-              <Text c="var(--ink-2)">Sort by</Text>
-              <SegmentedControl
-                aria-label="Sort by"
-                data={[
-                  { value: "Amount", label: "Amount" },
-                  { value: "Date", label: "Confirmed" },
-                ]}
-                value={sortType}
-                onChange={setSortType}
-              />
-            </Flex>
+          {availableUtxos.length > 0 ? (
+            <CoinTableContext.Provider
+              value={{
+                coins: availableUtxos.slice(0, shown),
+                selectedIds,
+                onToggle: toggle,
+                allSelected,
+                someSelected: selectedCoins.length > 0,
+                onToggleAll: () =>
+                  setSelectedIds(new Set(allSelected ? [] : selectable.map((coin) => coin.id))),
+              }}
+            >
+              <CoinTable showLock={containLocked} />
+            </CoinTableContext.Provider>
+          ) : (
+            !loading && <EmptyTable message="No coins yet" />
           )}
-        </Flex>
-      </Flex>
-      <Box pos="relative" className="panel panel-clip" mih={120} style={{ overflowX: "auto" }}>
-        {/* A refresh of the same list keeps its rows in view. For another account,
-            order or filter, the old rows stay covered until the new list arrives. */}
-        <LoadingOverlay
-          visible={loading && (availableUtxos.length === 0 || utxosFor !== listKey)}
-          zIndex={10}
-          overlayProps={{ radius: 14, blur: 2 }}
-        />
-        {availableUtxos.length > 0 ? (
-          <CoinTableContext.Provider
-            value={{
-              coins: availableUtxos.slice(0, shown),
-              selectedIds,
-              onToggle: toggle,
-              allSelected,
-              someSelected: selectedCoins.length > 0,
-              onToggleAll: () =>
-                setSelectedIds(new Set(allSelected ? [] : selectable.map((coin) => coin.id))),
-            }}
-          >
-            <CoinTable showLock={containLocked} />
-          </CoinTableContext.Provider>
-        ) : (
-          !loading && <EmptyTable message="No coins yet" />
-        )}
-        {more}
-      </Box>
+          {more}
+        </Box>
+      </ListFrame>
     </Flex>
   );
 }
