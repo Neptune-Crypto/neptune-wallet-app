@@ -34,7 +34,7 @@ export function AboutView() {
           <AppMark size={34} />
           <div>
             <Text component="h2" fz={17} fw={650} style={{ letterSpacing: "-0.01em" }}>
-              Neptune Wallet
+              Proteus Wallet
             </Text>
             <Text c="var(--ink-2)">A desktop wallet for Neptune Cash (NPT)</Text>
           </div>

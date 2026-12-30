@@ -144,7 +144,7 @@ mod imp {
     pub(super) fn request(reason: &str) -> Option<Request> {
         Command::new("systemd-inhibit")
             .arg("--what=sleep")
-            .arg("--who=Neptune Wallet")
+            .arg("--who=Proteus Wallet")
             .arg(format!("--why={reason}"))
             .arg("--mode=block")
             .arg("cat")
@@ -180,6 +180,6 @@ mod tests {
     #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn the_system_grants_the_request() {
-        assert!(super::imp::request("Testing Neptune Wallet").is_some());
+        assert!(super::imp::request("Testing Proteus Wallet").is_some());
     }
 }

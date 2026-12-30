@@ -61,7 +61,7 @@ export default function HomeScreen() {
       </BrandPane>
       <div className={classes.formPane}>
         <div className={classes.inner}>
-          <h1>Welcome to Neptune Wallet</h1>
+          <h1>Welcome to Proteus Wallet</h1>
           <Stack gap={12}>
             <button
               type="button"

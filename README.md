@@ -1,30 +1,38 @@
-# Neptune Wallet
+# Proteus Wallet
 
 [![Latest release](https://img.shields.io/github/v/release/Neptune-Crypto/neptune-wallet-app)](https://github.com/Neptune-Crypto/neptune-wallet-app/releases/latest)
 [![CI](https://github.com/Neptune-Crypto/neptune-wallet-app/actions/workflows/main.yml/badge.svg)](https://github.com/Neptune-Crypto/neptune-wallet-app/actions/workflows/main.yml)
 
 A desktop wallet for [Neptune Cash](https://neptune.cash) (NPT) on Windows, macOS and Linux.
-Your seed phrase never leaves your computer. Each payment you send is also prepared on your
-computer, including the zero-knowledge proof that shows the network the payment is valid
-without revealing its details. To read the blockchain and pass your payments on to the network,
-the wallet connects to a Neptune node, a server that keeps a copy of the blockchain. One is set
-up for you, so you don't need to run your own.
 
-![The Wallet page of Neptune Wallet, showing the active account's balance and a list of three accounts](docs/wallet-screenshot.png)
+- **You hold the keys.** Your seed phrase never leaves your computer.
+- **Payments stay private.** Your computer prepares each payment itself and adds a zero-knowledge
+  proof. It shows the network that the payment is valid, but not who paid whom, or how much.
+- **Nothing to set up.** The wallet reads the blockchain from a Neptune node, a server that keeps
+  a copy of it. One is chosen for you, and you can switch to another or to your own.
+- **More than sending and receiving.** Use several accounts, save contacts, request payments with a
+  QR code or link, and follow addresses you can't spend from.
+
+![The Wallet page of Proteus Wallet, showing the active account's balance and a list of three accounts](docs/wallet-screenshot.png)
 
 ## Download
 
 Get the latest version from the [releases page](https://github.com/Neptune-Crypto/neptune-wallet-app/releases/latest).
-Download Neptune Wallet only from that page. Fake wallets are a common way to steal coins, so
+Download Proteus Wallet only from that page. Fake wallets are a common way to steal coins, so
 be careful with download links you find in messages, ads or search results.
+
+Proteus Wallet is the new name of Neptune Wallet. The files below, and the app's entry in your
+system's menus, are still called NeptuneWallet.
 
 | System                                        | File to download                         |
 | --------------------------------------------- | ---------------------------------------- |
 | Windows, 64-bit                               | `NeptuneWallet_<version>_x64-setup.exe`  |
 | macOS 10.15 or later, Intel and Apple Silicon | `NeptuneWallet_<version>_universal.dmg`  |
-| Linux x86-64, any distribution                | `NeptuneWallet_<version>_amd64.AppImage` |
-| Debian, Ubuntu                                | `NeptuneWallet_<version>_amd64.deb`      |
-| Fedora, openSUSE                              | `NeptuneWallet-<version>-1.x86_64.rpm`   |
+| Linux x86-64: Debian, Ubuntu                  | `NeptuneWallet_<version>_amd64.deb`      |
+| Linux x86-64: Fedora, openSUSE                | `NeptuneWallet-<version>-1.x86_64.rpm`   |
+| Linux x86-64: other distributions             | `NeptuneWallet_<version>_amd64.AppImage` |
+
+The Linux files need a recent version of your distribution.
 
 The `.msi` is another Windows installer; most people want the `.exe`. You don't need the
 `.sig` files, `latest.json` or the `.app.tar.gz`: the app's updater uses them.
@@ -44,8 +52,8 @@ If they differ, delete the file and download it again from the releases page.
 
 When the wallet starts, it checks the project's GitHub releases for a new version and offers to
 install it. Updates are signed by the project, and the app won't install one whose signature
-doesn't match. **Settings > About** shows your version, and links to the releases page when an
-update is available.
+doesn't match. If you choose **Later**, you can install the update from **Settings > About**, which
+also shows your version.
 
 ## Getting started
 
@@ -55,63 +63,75 @@ update is available.
    - Linux: make the `.AppImage` executable (`chmod +x`) and run it, or install the `.deb` or
      `.rpm` with your package manager, for example
      `sudo apt install ./NeptuneWallet_<version>_amd64.deb`.
-2. Open Neptune Wallet and choose **Create a new account**, or **Import an existing account** if
-   you already have a seed phrase (see [Back up and restore](#back-up-and-restore)).
-3. Choose a password. It unlocks the app on this computer only, and nobody can recover it for
-   you.
-4. If you created a new account, write down your 18-word seed phrase, then fill in the words the
-   app asks for to confirm it. Read [Keep your seed phrase safe](#keep-your-seed-phrase-safe)
-   first.
-5. Let the wallet catch up with the blockchain. **Sync status** in the sidebar shows its
-   progress, and your balance is up to date when it reaches 100%.
-6. To receive NPT, open **Receive**, stay on the **Generation** tab, and copy an address or show
-   its QR code. Send that address to whoever is paying you.
+2. Open the app (listed as NeptuneWallet) and choose **Create a new wallet**, or **Restore from a
+   seed phrase** if you already have one (see [Back up and restore](#back-up-and-restore)).
+3. Choose a password. It unlocks the app on this computer only, and nobody can reset it.
+4. For a new wallet, write down the 18 words of your seed phrase, then fill in the five words the
+   app asks for. Read [Keep your seed phrase safe](#keep-your-seed-phrase-safe) first.
+5. Let the wallet catch up with the blockchain. The sidebar shows its progress, then **Synced**
+   when your balance is up to date.
+6. To receive NPT, open **Receive** and copy your address from the **Generation** tab, or choose
+   **Request** to show its QR code. Send either to whoever is paying you.
 
 ## Keep your seed phrase safe
 
-- Write it down and keep it offline. It is the only way to restore your account if your
-  computer is lost or broken, or if you forget your password.
-- Anyone who has it can spend your funds. Never share it, and never type it into a website,
-  a chat or a form.
+- Each account has its own seed phrase. Write down every one and keep it offline: it is the only
+  way to get that account's coins back if your computer is lost or broken, or if you forget your
+  password.
+- To see a phrase again, switch to its account and open **Settings > Active account > Seed
+  phrase**.
+- Anyone who has a seed phrase can spend that account's coins. Never share it, and never type it
+  into a website, a chat or a form.
 - Nobody from the Neptune project will ever ask for your seed phrase. Anyone who does is
   trying to steal from you.
 
-## Using the wallet
+## Good to know
 
-- **Wallet** lists your accounts and their balances. **Add account** creates or imports another
-  account; each account has its own seed phrase.
-- **Receive** lists your addresses. **Generation** addresses are the default and the most
-  private. The app explains the other address types when you select them.
-- **Send** pays one or more recipients in one transaction. Before the transaction goes out, the
-  wallet builds its proof on your computer, which takes a while, and longer on a slower
-  computer. Keep the app open until the transaction is listed under **Transactions awaiting
-  network confirmation**. Payments can't be reversed, so check the address before you send.
-- **Watch-only** shows what an address receives, using the viewing key its owner gives you, and
-  can never spend. Add the address's receiver preimage as well to also see its spends and
-  balance.
-- **Contacts** keeps the addresses you pay often.
-- **History** lists your payments (**Activity**) and the individual coins, or UTXOs, that make up
-  your balance (**Coins**).
-
-One password unlocks the app and all its accounts on this computer. The app locks itself after
-15 minutes of inactivity by default (**Settings > Security > Auto-lock**).
+- Only the active account keeps up with the blockchain. The others catch up when you switch to them.
+- When you send, keep the app open until it says **Transaction sent**. Building the proof can take
+  a minute or two, or longer on a slower computer.
+- Payments can't be reversed, so check the address before you send.
+- A payment is **Awaiting confirmation** until a block takes it; blocks come about every 10 minutes.
+  If one you sent doesn't go through, open it in **History** to send it again.
+- For the most privacy, give each payer their own address.
+- The app asks for your password before each payment, and locks itself after 15 minutes without use.
+  You can change both in **Settings > Security**.
+- Closing the window leaves the wallet running in the system tray (the menu bar on macOS). To quit,
+  right-click its icon there and choose **Quit**.
 
 ## Back up and restore
 
-- Your seed phrase restores your coins on any computer: choose **Import an existing account**
-  and enter it. The wallet checks the 25 addresses after the last one that received coins, so
-  if you ever created more than 25 addresses in a row that received nothing, set **Number of
-  keys** higher, or later payments may not show. Leave **Start block height** at 0 unless you
-  know a block height from before the account's first payment.
-- The seed phrase doesn't bring back your contacts, watch-only addresses or settings. Those are
-  only stored in the app's data folder:
-  - Windows: `%APPDATA%\org.neptunefundamentals.wallet`
-  - macOS: `~/Library/Application Support/org.neptunefundamentals.wallet`
-  - Linux: `~/.config/org.neptunefundamentals.wallet` (or under `$XDG_CONFIG_HOME` if set)
-- **Settings > Advanced > Data folder** shows the folder in your file manager.
-  It holds your seed phrases too, so keep any copy of it private.
-- On Windows and Linux, the app's window keeps a second, smaller folder with the same name in
-  `%LOCALAPPDATA%` or `~/.local/share`.
+### Restore from a seed phrase
+
+Each seed phrase restores its account's coins on any computer. In a new installation, choose
+**Restore from a seed phrase**. In a wallet you already use, choose **Add account**, then **Import
+from a seed phrase**. The other choices can usually stay as they are:
+
+- **Scan method**: **Full** checks every block. **Fast** is quicker, but tells the node more (see
+  [Privacy and security](#privacy-and-security)) and misses proof-of-work (guesser) mining rewards.
+- **Number of keys**, under **Advanced options**: 25 is enough for most accounts. If you created
+  more addresses than that, enter at least that number, or some payments may not show.
+- **Created around**, under **Advanced options**: pick a month at or before the account's first
+  payment to skip the blocks before it. When unsure, leave it at the start of the chain.
+
+### If you forgot your password
+
+Quit the app and move its data folder (see below) somewhere else. The app then starts like a new
+installation, and you can restore each account from its seed phrase. Don't delete the moved folder
+until everything is back.
+
+### Back up the rest
+
+The seed phrase doesn't bring back account names, contacts, address labels, watch-only addresses,
+settings, or the record of who you paid. To keep those, quit the app and copy its data folder.
+**Settings > Advanced > Data folder** opens it:
+
+- Windows: `%APPDATA%\org.neptunefundamentals.wallet`
+- macOS: `~/Library/Application Support/org.neptunefundamentals.wallet`
+- Linux: `~/.config/org.neptunefundamentals.wallet` (or under `$XDG_CONFIG_HOME` if set)
+
+To use the copy, put it in the same place before you start the app. It holds your seed phrases too,
+so keep it private.
 
 ## Privacy and security
 
@@ -121,12 +141,13 @@ switch to another node, such as your own
 Advanced > Node**. Use an `https://` address for any node that isn't on your own computer or home
 network.
 
+### Syncing and sending
+
 - The node never receives your seed phrase or private keys, so it cannot spend your funds,
-  whoever runs it.
-- The wallet downloads whole blocks from the node, and all payments that wait for one, and
-  works out your balances and payments itself, so this doesn't tell the node which coins are
-  yours. If the node can't be reached, the wallet can't sync or send, but your coins are safe
-  and you can switch to another node in Settings.
+  whoever runs it. If it can't be reached, the wallet can't sync or send, but your coins are safe
+  and you can switch to another node.
+- The wallet downloads whole blocks from the node, and all payments that wait for one, and looks
+  for yours on your computer. So the node doesn't learn which coins are yours.
 - Setting **Scan method** to **Fast** is the exception. You can do that when you import an
   account or rescan: the wallet then asks the node which blocks hold your coins instead of
   checking every block. The node learns which addresses and payments are yours, but not the
@@ -139,8 +160,11 @@ network.
 - **Import randomness** reveals more: the node learns which coins on the blockchain the imported
   ones are, and can recognise them later when they are spent.
 - Some older coins have to be made public before they can be spent; this is a network rule.
-  The app asks first (**Reveal & send**). Those coins' amounts and the address that holds them
+  The app asks first (**Reveal and send**). Those coins' amounts and the address that holds them
   become public, and your other coins are not affected.
+
+### Other connections
+
 - When the app starts, it asks GitHub whether there is a new version, so GitHub sees your IP
   address.
 - **Settings > Preferences > Fiat values** shows roughly what your NPT is worth, and is off by
@@ -151,10 +175,13 @@ network.
 
 ## Getting help
 
-Ask questions on the [Neptune forum](https://talk.neptune.cash), and report bugs in
-[GitHub issues](https://github.com/Neptune-Crypto/neptune-wallet-app/issues). Include your app
-version (**Settings > About**) and your operating system. If it helps, add the log from
-**Settings > Logs**.
+If a balance or your history looks wrong, first try **Settings > Active account > Rescan the
+blockchain**.
+
+Ask questions on [Telegram](https://t.me/neptune_project) or the
+[Neptune forum](https://talk.neptune.cash), and report bugs in
+[GitHub issues](https://github.com/Neptune-Crypto/neptune-wallet-app/issues). Add the log if you
+can: **Copy** in **Settings > Logs** also includes your app version and operating system.
 
 Never post your seed phrase or password, and check logs and screenshots for addresses you would
 rather keep private. Ignore anyone who contacts you privately offering help.
@@ -175,9 +202,11 @@ rather keep private. Ignore anyone who contacts you privately offering help.
 
 ### Run in development mode
 
-The dev build uses the same data folder as an installed Neptune Wallet, so it opens your real
-accounts. On Windows, add `-c core.autocrlf=false` to the `git clone` command, or `yarn lint`
-flags every file.
+The dev build uses the same data folder as an installed Proteus Wallet, so it opens your real
+accounts. Quit the installed one first, because only one can run at a time.
+
+On Windows, add `-c core.autocrlf=false` to the `git clone` command, or `yarn lint` flags every
+file.
 
 ```bash
 git clone https://github.com/Neptune-Crypto/neptune-wallet-app.git

@@ -83,18 +83,18 @@ test("a copied log starts with the app and the system", () => {
   };
   assert.equal(
     logHeading("4.4.0", "52d94a9", windows),
-    "Neptune Wallet 4.4.0 (52d94a9), Windows 11 Pro 10.0.26300, x86_64"
+    "Proteus Wallet 4.4.0 (52d94a9), Windows 11 Pro 10.0.26300, x86_64"
   );
   const linux = { os_type: "Fedora", version: { Custom: "41 beta" }, bitness: "X64" };
   assert.equal(
     logHeading("4.4.0", "52d94a9", linux),
-    "Neptune Wallet 4.4.0 (52d94a9), Fedora 41 beta"
+    "Proteus Wallet 4.4.0 (52d94a9), Fedora 41 beta"
   );
   const rolling = { os_type: "Arch", version: { Rolling: null }, bitness: "X64" };
-  assert.equal(logHeading("4.4.0", undefined, rolling), "Neptune Wallet 4.4.0, Arch");
+  assert.equal(logHeading("4.4.0", undefined, rolling), "Proteus Wallet 4.4.0, Arch");
   // Nothing has been read yet.
   assert.equal(
     logHeading("", undefined, { os_type: "", version: "", bitness: "" }),
-    "Neptune Wallet"
+    "Proteus Wallet"
   );
 });

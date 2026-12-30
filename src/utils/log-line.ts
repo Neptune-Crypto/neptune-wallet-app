@@ -69,14 +69,14 @@ export function parseLogLine(raw: string): LogLine {
 }
 
 /**
- * The first line of a copied log, for whoever helps with it: "Neptune Wallet
+ * The first line of a copied log, for whoever helps with it: "Proteus Wallet
  * 4.4.0 (52d94a9), Windows 11 Pro 10.0.26300, x86_64". Unknown parts are left out.
  */
 export function logHeading(version: string, commit: string | undefined, system: Info): string {
   // As the backend's os_info crate writes it: {Semantic: [10, 0, 26300]} or
   // {Custom: "10.15.7.1"}. Its other forms hold no number.
   const release = system.version?.Semantic?.join(".") ?? system.version?.Custom;
-  const app = ["Neptune Wallet", version, commit && `(${commit})`];
+  const app = ["Proteus Wallet", version, commit && `(${commit})`];
   const os = [system.edition || system.os_type, release];
   return [app, os, [system.architecture]]
     .map((words) => words.filter(Boolean).join(" "))
