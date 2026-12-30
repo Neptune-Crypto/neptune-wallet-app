@@ -279,38 +279,80 @@ button.word[data-slot="filled"] {
   gap: 8px;
 }
 
-/* The lock screen, and the blank screen before it, on the sidebar navy with
-   arcs like the balance card's. */
+/* The lock screen, and the blank screen before it: the sidebar navy with a glow
+   behind the form, and arcs like the balance card's that fade out under it. */
 .lockScreen {
   background:
+    radial-gradient(
+      ellipse 62% 62% at 50% 40%,
+      rgba(84, 94, 206, 0.34),
+      rgba(84, 94, 206, 0.12) 45%,
+      transparent 75%
+    ),
+    radial-gradient(circle at 50% 47%, var(--navbarbackground) 200px, transparent 430px),
     repeating-radial-gradient(
       circle at 104% -12%,
       transparent 0 34px,
-      rgba(255, 255, 255, 0.035) 34px 35.5px
+      rgba(255, 255, 255, 0.045) 34px 35.5px
     ),
-    radial-gradient(ellipse at 18% 110%, rgba(92, 104, 168, 0.45), transparent 60%),
     var(--navbarbackground);
 }
 
 .lockWrap {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  margin: auto;
-  padding: 44px 20px 24px;
+  min-width: 0;
+  padding: 44px 20px 26px;
+  overflow: auto;
 }
-.lockCard {
-  width: 400px;
-  max-width: 100%;
-  padding: 34px 32px 26px;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 24px 60px rgba(4, 6, 30, 0.45);
-  text-align: center;
+.lockForm {
   display: grid;
+  width: 368px;
+  max-width: 100%;
+  margin: auto;
+  color: #fff;
+  text-align: center;
+  /* The usual text colours are for white. Everything in the form reads these
+     instead. The last is for focus. */
+  --ink-2: rgba(255, 255, 255, 0.78);
+  --mantine-color-text: #fff;
+  --mantine-color-dimmed: var(--ink-2);
+  --mantine-color-placeholder: rgba(255, 255, 255, 0.6);
+  --mantine-color-error: var(--mantine-color-red-3);
+  --mantine-primary-color-filled: var(--mantine-color-myColor-3);
 }
-/* The form and the password help share one cell, so the card keeps its size
+.lockMark > div {
+  box-shadow: 0 10px 30px rgba(8, 10, 50, 0.55);
+}
+.lockForm .lockField {
+  background: rgba(255, 255, 255, 0.07);
+}
+.lockForm .lockField:not([data-error], :focus-within) {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.lockForm .lockEye {
+  color: var(--ink-2);
+}
+.lockForm .lockEye:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+/* Brighter than other filled buttons, which would sink into the navy. */
+.lockForm .lockAction {
+  background: linear-gradient(180deg, #5660ea, #434bd2);
+  box-shadow: 0 8px 24px rgba(20, 22, 90, 0.45);
+}
+.lockForm .lockAction:hover {
+  background: linear-gradient(180deg, #4d56de, #3e46ca);
+}
+.lockForm .lockLink {
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--mantine-color-myColor-2);
+}
+/* The form and the password help share one cell, so nothing around them moves
    when they swap. */
 .lockFace {
   grid-area: 1 / 1;
@@ -338,6 +380,6 @@ button.word[data-slot="filled"] {
 .syncLine {
   color: rgba(255, 255, 255, 0.78);
 }
-.syncLine::selection {
+.lockScreen ::selection {
   background: rgba(255, 255, 255, 0.28);
 }

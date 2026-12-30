@@ -203,6 +203,9 @@ export interface AuthData {
   hasPassword: boolean;
   // False until the password check has finished.
   checked: boolean;
+  // Set when the wallet is locked during use, not at start-up. `idleMinutes` is
+  // there if it locked itself, after that long without use.
+  lock?: { idleMinutes?: number };
 }
 
 export interface LogState {

@@ -51,10 +51,11 @@ const authSlice = createSlice({
     // it did. Resetting startRpcServer keeps it honest about the RPC server
     // the backend just shut down, and makes the flag flip again on unlock so
     // the settings refetch re-runs.
-    builder.addCase(lockWallet.fulfilled, (state) => {
+    builder.addCase(lockWallet.fulfilled, (state, action) => {
       state.data = {
         ...state.data,
         hasAuth: false,
+        lock: action.meta.arg ?? {},
       };
       state.startRpcServer = false;
     });
@@ -83,9 +84,12 @@ export const checkAuthPassword = createAsyncThunk<{
  * the RPC server, and the UI drops back to the lock screen. Sync and any
  * in-flight proving keep running, so nothing in progress is lost.
  */
-export const lockWallet = createAsyncThunk<void>("/api/auth/lockWallet", async () => {
-  await lock_wallet();
-});
+export const lockWallet = createAsyncThunk<void, { idleMinutes: number } | undefined>(
+  "/api/auth/lockWallet",
+  async () => {
+    await lock_wallet();
+  }
+);
 
 /**
  * Logic to start the RPC server, with dependency injection to allow mocking.

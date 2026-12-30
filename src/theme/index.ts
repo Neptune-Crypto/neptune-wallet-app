@@ -33,7 +33,7 @@ const theme = createTheme({
   },
   primaryColor: "myColor",
   // Corner radii: 8 for controls, 12 for notes and menus, 14 for panels
-  // and the content area, 16 for dialogs and the lock card.
+  // and the content area, 16 for dialogs.
   defaultRadius: "md",
   colors: {
     myColor,

@@ -6,7 +6,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { useSyncedBlock } from "@/store/sync/hooks";
 import { passwordHint } from "@/utils/password-hint";
 import { useCapsLock } from "@/utils/use-caps-lock";
-import { Button, Flex, List, PasswordInput, Text } from "@mantine/core";
+import { Anchor, Button, Flex, List, PasswordInput, Text } from "@mantine/core";
 import { IconLockOpen } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import HomeScreen from "../home";
@@ -21,7 +21,8 @@ function LockPage() {
   const input = useRef<HTMLInputElement>(null);
   const helpTitle = useRef<HTMLParagraphElement>(null);
   const dispatch = useAppDispatch();
-  const { hasPassword, checked } = useAuth();
+  const { hasPassword, checked, lock } = useAuth();
+  const idle = lock?.idleMinutes;
   const syncedBlock = useSyncedBlock();
   // The password form and the blank screen before it are dark; the window
   // buttons read this to draw in white.
@@ -40,7 +41,11 @@ function LockPage() {
   }, [help]);
 
   async function handleUnlock() {
-    if (!password || checking) return;
+    if (checking) return;
+    if (!password) {
+      input.current?.focus();
+      return;
+    }
     setChecking(true);
     try {
       await input_password(password);
@@ -66,7 +71,7 @@ function LockPage() {
     <main className={`${classes.screen} ${classes.lockScreen}`}>
       <div className={classes.lockWrap}>
         <form
-          className={classes.lockCard}
+          className={classes.lockForm}
           onSubmit={(event) => {
             event.preventDefault();
             handleUnlock();
@@ -74,18 +79,21 @@ function LockPage() {
         >
           <div className={classes.lockFace} data-hidden={help || undefined}>
             {/* The app mark, as on the OS icon. The window can be dragged by it. */}
-            <Flex justify={"center"} data-tauri-drag-region mb={16}>
+            <Flex justify={"center"} data-tauri-drag-region mb={20} className={classes.lockMark}>
               <AppMark size={64} />
             </Flex>
-            <Text fz={22} fw={650} style={{ letterSpacing: "-0.015em" }}>
-              Welcome back
+            <Text fz={28} lh={1.25} fw={650} style={{ letterSpacing: "-0.02em" }}>
+              {lock ? "Wallet locked" : "Welcome back"}
             </Text>
-            <Text c="var(--ink-2)" mt={4} mb={20}>
-              Enter your password to unlock Neptune Wallet.
-            </Text>
+            {idle && (
+              <Text c="var(--ink-2)" mt={4}>
+                Locked after {idle} {idle === 1 ? "minute" : "minutes"} without use.
+              </Text>
+            )}
             <PasswordInput
               ref={input}
               size="md"
+              mt={20}
               aria-label="Password"
               placeholder="Password"
               value={password}
@@ -95,14 +103,16 @@ function LockPage() {
               }}
               {...passwordHint(wrong, capsLock)}
               inputWrapperOrder={["input", "description", "error"]}
-              // Room for the error line from the start, so the card does not
-              // grow and move when it appears.
+              // Room for the error line from the start, so nothing moves when it
+              // appears.
               styles={{
-                // The md field (42) plus the error line (5 + 16).
-                root: { minHeight: 63 },
-                error: { textAlign: "left", lineHeight: "16px" },
-                description: { textAlign: "left", lineHeight: "16px", marginTop: 5 },
+                // The md field (42), the line under it (7 + 16) and the same
+                // space again below that line.
+                root: { minHeight: 72 },
+                error: { textAlign: "left", lineHeight: "16px", marginTop: 7 },
+                description: { textAlign: "left", lineHeight: "16px", marginTop: 7 },
               }}
+              classNames={{ input: classes.lockField, visibilityToggle: classes.lockEye }}
               autoFocus
             />
             <Button
@@ -110,15 +120,23 @@ function LockPage() {
               size="md"
               fullWidth
               mt={8}
-              disabled={!password}
               loading={checking}
               leftSection={<IconLockOpen size={18} />}
+              className={classes.lockAction}
             >
               Unlock
             </Button>
-            <Button variant="subtle" size="xs" mt={12} onClick={() => setHelp(true)}>
+            <Anchor
+              component="button"
+              type="button"
+              fz={13}
+              fw={560}
+              mt={12}
+              className={classes.lockLink}
+              onClick={() => setHelp(true)}
+            >
               Forgot your password?
-            </Button>
+            </Anchor>
           </div>
           <div
             className={`${classes.lockFace} ${classes.lockHelp}`}
@@ -141,7 +159,8 @@ function LockPage() {
               It cannot be reset or recovered: it never leaves this computer, so nobody can look it
               up for you.
             </Text>
-            <List fz="sm" spacing={8} mb={16}>
+            {/* Mantine's items stick out by the width of their marker. */}
+            <List fz="sm" spacing={8} mb={16} pr={20}>
               <List.Item>
                 Check Caps Lock and the keyboard layout, then try the passwords you normally use.
               </List.Item>
@@ -150,7 +169,13 @@ function LockPage() {
                 computer, or here after moving the folder org.neptunefundamentals.wallet aside.
               </List.Item>
             </List>
-            <Button size="md" fullWidth mt="auto" onClick={() => setHelp(false)}>
+            <Button
+              size="md"
+              fullWidth
+              mt="auto"
+              className={classes.lockAction}
+              onClick={() => setHelp(false)}
+            >
               Back to unlock
             </Button>
           </div>
