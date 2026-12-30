@@ -82,12 +82,28 @@ export function formatDayHeading(timestamp: Timestamp, now: Timestamp = Date.now
   return format(timestamp, sameYear ? "d MMMM" : "d MMMM yyyy");
 }
 
+function isTodayOrYesterday(timestamp: Timestamp, now: Timestamp): boolean {
+  const age = differenceInCalendarDays(now, timestamp);
+  return age === 0 || age === 1;
+}
+
+/** Heading of a group of payments: "Today", "Yesterday", then "December 2026". */
+export function formatGroupHeading(timestamp: Timestamp, now: Timestamp = Date.now()): string {
+  if (isTodayOrYesterday(timestamp, now)) return formatDayHeading(timestamp, now);
+  return format(timestamp, "MMMM yyyy");
+}
+
+/** The time of a payment under such a heading: "18:19", under a month "4 Dec, 18:19". */
+export function formatTimeInGroup(timestamp: Timestamp, now: Timestamp = Date.now()): string {
+  return isTodayOrYesterday(timestamp, now) ? formatTime(timestamp) : formatMoment(timestamp);
+}
+
 /** The exact moment, for detail views and tooltips. */
 export function formatExact(timestamp: Timestamp): string {
   return format(timestamp, "d MMM yyyy, HH:mm:ss");
 }
 
-/** A moment within days of now, so without the year: "4 Dec, 18:19". */
+/** A moment whose year is clear, so without it: "4 Dec, 18:19". */
 export function formatMoment(timestamp: Timestamp): string {
   return format(timestamp, "d MMM, HH:mm");
 }

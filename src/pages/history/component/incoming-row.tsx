@@ -1,7 +1,7 @@
 import Amount from "@/components/amount";
 import Tag from "@/components/tag";
 import { IncomingPayment } from "@/utils/api/types";
-import { formatAgo, formatTime } from "@/utils/format";
+import { formatAgo, formatTimeInGroup } from "@/utils/format";
 import { incomingState, incomingTitle, isExpired } from "@/utils/incoming";
 import { Box, Text } from "@mantine/core";
 import { IconAlertTriangle, IconArrowDownLeft, IconChevronRight } from "@tabler/icons-react";
@@ -17,9 +17,9 @@ export default function IncomingRow({
   onOpen: (id: string) => void;
 }) {
   const dropped = incomingState(payment) === "dropped";
-  // A dropped one stands under the day it was detected.
+  // A dropped one stands under the day or month it was detected.
   const detected = dropped
-    ? formatTime(payment.detected_at)
+    ? formatTimeInGroup(payment.detected_at, now)
     : formatAgo((now - payment.detected_at) / 1000);
 
   return (

@@ -21,7 +21,7 @@ import { PaymentFilter, arrivedOn, pays } from "@/utils/activity";
 import { receivedTitle } from "@/utils/address-name";
 import { IncomingPayment } from "@/utils/api/types";
 import { describeRecipients } from "@/utils/contact-name";
-import { formatDayHeading, formatTime } from "@/utils/format";
+import { formatGroupHeading, formatTimeInGroup } from "@/utils/format";
 import { useAmountText } from "@/utils/hide-amounts";
 import { awaitedPayments, incomingState } from "@/utils/incoming";
 import { sentState } from "@/utils/sent";
@@ -60,6 +60,7 @@ function timeOf(entry: DatedEntry) {
 
 interface ActivityRowProps {
   history: MerageHistory;
+  time: string;
   contacts: Contact[];
   fresh: boolean;
   onOpen: (detail: ActivityDetail) => void;
@@ -68,6 +69,7 @@ interface ActivityRowProps {
 // Memoized, so the list's clock does not draw every row again.
 const ActivityRow = memo(function ActivityRow({
   history,
+  time,
   contacts,
   fresh,
   onOpen,
@@ -82,7 +84,7 @@ const ActivityRow = memo(function ActivityRow({
       ? `Sent to ${recipients}`
       : "Sent";
   const facts = [
-    formatTime(history.timestamp),
+    time,
     `block ${history.height.toLocaleString("en-US")}`,
     history.fee ? `fee ${amountText(history.fee)}` : "",
     incoming && history.utxos.length > 1 ? `${history.utxos.length} coins` : "",
@@ -185,7 +187,7 @@ export default function ActivityList({
             (!filter || arrivedOn([payment.received_on], filter))
         );
   const waiting = awaitedPayments(incoming);
-  // Those that no block took stand among the confirmed entries, by day.
+  // Those that no block took stand among the confirmed entries, by date.
   const failed = [
     ...incoming.filter((payment) => !waiting.includes(payment)),
     ...sends.filter((send) => !pending.includes(send)),
@@ -216,11 +218,11 @@ export default function ActivityList({
 
   let lastHeading = "";
   dated.slice(0, shown).forEach((entry) => {
-    const heading = formatDayHeading(timeOf(entry), now);
+    const heading = formatGroupHeading(timeOf(entry), now);
     if (heading !== lastHeading) {
       lastHeading = heading;
       rows.push(
-        <div key={`day-${heading}`} className="list-heading section-label">
+        <div key={`group-${heading}`} className="list-heading section-label">
           {heading}
         </div>
       );
@@ -234,6 +236,7 @@ export default function ActivityList({
         <ActivityRow
           key={entry.height}
           history={entry}
+          time={formatTimeInGroup(entry.timestamp, now)}
           contacts={contacts}
           fresh={fresh.has(entryId(entry))}
           onOpen={open}
