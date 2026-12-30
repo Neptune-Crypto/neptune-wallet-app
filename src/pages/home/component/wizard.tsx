@@ -9,23 +9,61 @@ import { useDisclosure } from "@mantine/hooks";
 import { IconArrowLeft, IconCheck } from "@tabler/icons-react";
 import { Fragment, ReactNode, useState } from "react";
 import classes from "../onboarding.module.css";
+import BrandPane from "./brand-pane";
 
-export function WizardSteps({ steps, active }: { steps: string[]; active: number }) {
+// The create and restore wizards. The steps are listed in the navy side, or in
+// a row over the form where the window has no room for that side. Past the last
+// step, the page shows how it ended.
+export function WizardPage({
+  steps,
+  active,
+  children,
+}: {
+  steps: string[];
+  active: number;
+  children: ReactNode;
+}) {
+  const inWizard = active < steps.length;
+  const items = steps.map((label, index) => ({
+    label,
+    mark: index < active ? <IconCheck size={14} stroke={3} /> : index + 1,
+    state: {
+      "data-state": index < active ? "done" : index === active ? "current" : undefined,
+      "aria-current": index === active ? ("step" as const) : undefined,
+    },
+  }));
+
   return (
-    <div className={classes.steps}>
-      {steps.map((label, index) => (
-        <Fragment key={label}>
-          {index > 0 && <i />}
-          <span
-            data-state={index < active ? "done" : index === active ? "current" : undefined}
-            aria-current={index === active ? "step" : undefined}
-          >
-            <b>{index < active ? <IconCheck size={13} stroke={3} /> : index + 1}</b>
-            {label}
-          </span>
-        </Fragment>
-      ))}
-    </div>
+    <main className={classes.screen}>
+      <BrandPane wizard>
+        <ol className={classes.stepList}>
+          {items.map(({ label, mark, state }) => (
+            <li key={label} {...state}>
+              <i>{mark}</i>
+              {label}
+            </li>
+          ))}
+        </ol>
+      </BrandPane>
+      <div className={classes.formPane} data-wizard={inWizard || undefined}>
+        <div className={classes.inner}>
+          {inWizard && (
+            <div className={classes.steps}>
+              {items.map(({ label, mark, state }, index) => (
+                <Fragment key={label}>
+                  {index > 0 && <i />}
+                  <span {...state}>
+                    <b>{mark}</b>
+                    {label}
+                  </span>
+                </Fragment>
+              ))}
+            </div>
+          )}
+          {children}
+        </div>
+      </div>
+    </main>
   );
 }
 

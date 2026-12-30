@@ -16,9 +16,15 @@
   width: 400px;
   padding: 56px 40px 44px;
   color: #fff;
+  /* The sidebar's navy with arcs like the balance card's. */
   background:
-    radial-gradient(90% 70% at 0% 100%, rgba(125, 134, 255, 0.4) 0%, rgba(125, 134, 255, 0) 60%),
-    linear-gradient(160deg, #1b1c4a 0%, #141432 60%);
+    repeating-radial-gradient(
+      circle at 104% -12%,
+      transparent 0 34px,
+      rgba(255, 255, 255, 0.035) 34px 35.5px
+    ),
+    radial-gradient(ellipse at 18% 110%, rgba(92, 104, 168, 0.45), transparent 60%),
+    var(--navbarbackground);
 }
 .brandName {
   display: flex;
@@ -48,29 +54,83 @@
 .points {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .points div {
   display: flex;
+  align-items: center;
   gap: 10px;
-}
-.points svg {
-  flex: none;
-  margin-top: 2px;
-}
-.points span {
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.points b {
-  display: block;
   color: rgba(255, 255, 255, 0.92);
   font-size: 15px;
   font-weight: 560;
 }
+.points svg {
+  flex: none;
+}
+/* The steps of a wizard, one under the other with a line between their numbers. */
+.stepList {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin: auto 0;
+  padding: 0;
+  list-style: none;
+}
+.stepList li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 15px;
+  font-weight: 560;
+}
+.stepList li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 34px;
+  bottom: -24px;
+  left: 14.5px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.stepList i {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 620;
+}
+.stepList li[data-state="current"] {
+  color: #fff;
+  font-weight: 620;
+}
+.stepList li[data-state="current"] i {
+  background: var(--mantine-color-myColor-1);
+  color: var(--accent-deep);
+}
+.stepList li[data-state="done"] {
+  color: rgba(255, 255, 255, 0.86);
+}
+/* The sidebar's synced green, as on the lock screen. */
+.stepList li[data-state="done"] i {
+  background: rgba(76, 195, 138, 0.18);
+  color: #4cc38a;
+}
 @media (max-width: 820px) {
   .brandPane {
+    display: none;
+  }
+}
+/* A wizard's form is wider than the welcome page's. */
+@media (max-width: 999px) {
+  .brandPane[data-wizard] {
     display: none;
   }
 }
@@ -89,28 +149,103 @@
   margin: auto;
 }
 /* The wizards: every step has the same width and starts at the same height,
-   so only what is under the row of steps changes from one to the next. */
+   so nothing jumps from one to the next. */
 .formPane[data-wizard] {
   padding-top: clamp(24px, 8vh, 64px);
   padding-bottom: 24px;
+}
+@media (min-width: 1000px) {
+  .formPane[data-wizard] {
+    padding-top: clamp(24px, 15vh, 120px);
+  }
 }
 .formPane[data-wizard] .inner {
   max-width: 520px;
   margin-block: 0 auto;
 }
 .inner h1 {
-  margin: 0 0 8px;
+  margin: 0 0 22px;
   font-size: 26px;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
+/* Under a heading, and closer to it than the rest of the page. */
 .lead {
-  margin: 0 0 22px;
+  margin: -14px 0 22px;
   color: var(--ink-2);
   font-size: 15px;
   line-height: 1.5;
 }
 
+/* The two ways in, on the welcome page. */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 20px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink-3);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.choice:hover {
+  border-color: var(--accent);
+}
+.choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.choice i {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+.choice span {
+  flex: 1;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.choice b {
+  display: block;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+/* The balance card's gradient. The border has no colour of its own, as the
+   gradient would start again under it. */
+.choice[data-main] {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--balancebackground), var(--balancebackgrounddeep))
+    border-box;
+  color: rgba(255, 255, 255, 0.78);
+}
+.choice[data-main]:hover {
+  filter: brightness(1.1);
+}
+.choice[data-main] i {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.choice[data-main] span {
+  color: rgba(255, 255, 255, 0.84);
+}
+.choice[data-main] b {
+  color: #fff;
+}
+
+/* The steps in a row, where the navy side has no room. */
 .steps {
   display: flex;
   align-items: center;
@@ -151,6 +286,11 @@
   width: 26px;
   height: 1px;
   background: var(--line);
+}
+@media (min-width: 1000px) {
+  .steps {
+    display: none;
+  }
 }
 
 .footer {

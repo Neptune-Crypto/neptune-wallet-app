@@ -1,29 +1,24 @@
 import { NETWORKS } from "@/constant";
 import { useSettingActionData } from "@/store/settings/hooks";
-import { Button, Stack, Text } from "@mantine/core";
-import { IconCode, IconDownload, IconPlus, IconRestore, IconShieldLock } from "@tabler/icons-react";
+import { Stack, Text } from "@mantine/core";
+import {
+  IconChevronRight,
+  IconCode,
+  IconPlus,
+  IconRestore,
+  IconShieldLock,
+} from "@tabler/icons-react";
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState } from "react";
 import CreatePage from "../create";
 import ImportPage from "../import";
+import BrandPane from "./component/brand-pane";
 import classes from "./onboarding.module.css";
 
 const POINTS = [
-  {
-    icon: IconShieldLock,
-    title: "Only you hold the keys",
-    text: "They are made and kept on this computer.",
-  },
-  {
-    icon: IconRestore,
-    title: "Your backup fits on paper",
-    text: "18 words bring your money back.",
-  },
-  {
-    icon: IconCode,
-    title: "Built in the open",
-    text: "Open source: every line of code is on GitHub.",
-  },
+  { icon: IconShieldLock, text: "Only you hold the keys" },
+  { icon: IconRestore, text: "Your backup is just 18 words" },
+  { icon: IconCode, text: "All code is public on GitHub" },
 ];
 
 export default function HomeScreen() {
@@ -50,51 +45,53 @@ export default function HomeScreen() {
   }
   return (
     <main className={classes.screen}>
-      <div className={classes.brandPane} data-tauri-drag-region>
-        <div className={classes.brandName}>
-          <img src="/neptune-logo.svg" width={44} height={44} alt="" />
-          Neptune Cash
-        </div>
+      <BrandPane>
         <div>
           <h2>Private, future-proof digital money.</h2>
           <p>Hides who paid whom, and how much. Built to resist quantum computers.</p>
         </div>
         <div className={classes.points}>
-          {POINTS.map(({ icon: Icon, title, text }) => (
-            <div key={title}>
+          {POINTS.map(({ icon: Icon, text }) => (
+            <div key={text}>
               <Icon size={18} />
-              <span>
-                <b>{title}</b>
-                {text}
-              </span>
+              {text}
             </div>
           ))}
         </div>
-      </div>
+      </BrandPane>
       <div className={classes.formPane}>
         <div className={classes.inner}>
           <h1>Welcome to Neptune Wallet</h1>
-          <p className={classes.lead}>
-            Have pen and paper ready: a new wallet comes with 18 words to write down.
-          </p>
           <Stack gap={12}>
-            <Button
-              size="lg"
-              fz={15}
-              leftSection={<IconPlus size={18} />}
+            <button
+              type="button"
+              className={classes.choice}
+              data-main
               onClick={() => setActivePage("create")}
             >
-              Create a new wallet
-            </Button>
-            <Button
-              size="lg"
-              fz={15}
-              variant="default"
-              leftSection={<IconDownload size={18} />}
+              <i>
+                <IconPlus size={22} />
+              </i>
+              <span>
+                <b>Create a new wallet</b>
+                Start fresh with a new seed phrase.
+              </span>
+              <IconChevronRight size={20} />
+            </button>
+            <button
+              type="button"
+              className={classes.choice}
               onClick={() => setActivePage("import")}
             >
-              Restore from a seed phrase
-            </Button>
+              <i>
+                <IconRestore size={22} />
+              </i>
+              <span>
+                <b>Restore from a seed phrase</b>
+                For a wallet you already have.
+              </span>
+              <IconChevronRight size={20} />
+            </button>
           </Stack>
           <Text fz={13} c="var(--ink-3)" mt={26}>
             {[networkName, version && `version ${version}`].filter(Boolean).join(" · ")}

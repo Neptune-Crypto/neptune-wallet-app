@@ -13,8 +13,8 @@ export function isPasswordLongEnough(password: string): boolean {
 
 const HINTS: Record<PasswordStrength["score"], string> = {
   1: "Weak. Use more than two different characters.",
-  2: "Fair. A longer passphrase is stronger.",
-  3: "Good. A longer passphrase is stronger still.",
+  2: "Fair. A longer password is stronger.",
+  3: "Good.",
   4: "Strong.",
 };
 
