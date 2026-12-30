@@ -7,9 +7,31 @@ import { setMnemonic, setOneTimePassword } from "@/store/wallet/wallet-slice";
 import { notify } from "@/utils/notify";
 import { Button, Text } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { WizardFooter } from "../../home/component/wizard";
 import classes from "../../home/onboarding.module.css";
+
+const MISSING_WORDS = 5;
+
+// Fisher-Yates
+function shuffled<T>(items: T[]): T[] {
+  const list = [...items];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+/** Takes some words out of the phrase, to be put back from the paper. */
+function takeWordsOut(mnemonic: string) {
+  const words = mnemonic.split(" ");
+  const missing = shuffled(words.map((_, place) => place))
+    .slice(0, MISSING_WORDS)
+    .sort((a, b) => a - b);
+  return { words, missing, choices: shuffled(missing.map((place) => words[place])) };
+}
+
 interface Props {
   nextStep: () => void;
   onBack: () => void;
@@ -19,89 +41,33 @@ export default function ConfirmSecret(props: Props) {
   const walletName = useOneTimeWalletName();
   const oneTimePassword = useOneTimePassword();
   const mnemonic = useMnemonic();
-  const [numbers, setNumbers] = useState([] as number[]);
+  const [{ words, missing, choices }] = useState(() => takeWordsOut(mnemonic));
+  // The index in `choices` of the word put in each missing place.
+  const [answers, setAnswers] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(false);
   const [wrongOrder, setWrongOrder] = useState(false);
   const walletCreated = useRef(false);
   const dispatch = useAppDispatch();
-  useEffect(() => {
-    generateRandomNumbers();
-  }, [mnemonic]);
 
-  const generateRandomNumbers = () => {
-    // Generate an array of numbers from 0 to 17
-    const arr = Array.from({ length: 18 }, (_, i) => i);
+  const nextPlace = missing.find((place) => answers[place] === undefined);
+  const used = Object.values(answers);
 
-    // Fisher-Yates shuffle algorithm
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    // Take the first 5 unique numbers
-    setNumbers(arr.slice(0, 5));
-  };
-  const [inputWords, setInputWords] = useState([] as string[]);
-
-  const [verifyWords, setVverifyWords] = useState([] as string[]);
-
-  useEffect(() => {
-    if (numbers && numbers.length === 5 && mnemonic) {
-      generateRandomWords();
-    }
-  }, [numbers, mnemonic]);
-
-  function generateRandomWords() {
-    const mnemonicList = mnemonic.split(" ");
-
-    const words = numbers.map((num) => mnemonicList[num]);
-
-    // Fisher-Yates shuffle algorithm
-    for (let i = words.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [words[i], words[j]] = [words[j], words[i]];
-    }
-
-    // Create the verification layout
-    const newMnemonicList = mnemonicList.map((item, index) => {
-      return numbers.includes(index) ? "" : item;
-    });
-
-    setVverifyWords(newMnemonicList);
-    setInputWords(words);
+  function choose(choice: number) {
+    if (nextPlace === undefined) return;
+    setAnswers({ ...answers, [nextPlace]: choice });
   }
 
-  function selecteWord(selectedIndex: number, word: string) {
-    // 1. Filter by index to ensure ONLY the clicked duplicate is removed
-    const newInputWords = inputWords.filter((_, index) => index !== selectedIndex);
-
-    // 2. Add the word to the first empty slot in verifyWords
-    let addOne = false;
-    const newVerifyWords = verifyWords.map((item) => {
-      if (!addOne && item === "") {
-        addOne = true;
-        return word;
-      }
-      return item;
-    });
-
-    setVverifyWords(newVerifyWords);
-    setInputWords(newInputWords);
-  }
-
-  function removeWord(index: number, word: string) {
-    const newVerifyWords = verifyWords.map((item, itemIndex) => {
-      return index === itemIndex ? "" : item;
-    });
-
-    const newInputWords = [...inputWords, word];
-
-    setVverifyWords(newVerifyWords);
-    setInputWords(newInputWords);
+  function remove(place: number) {
+    const { [place]: _, ...rest } = answers;
+    setAnswers(rest);
     setWrongOrder(false);
   }
 
   async function checkSecret() {
-    if (verifyWords.join(" ") != mnemonic) {
+    const written = words.map((word, place) =>
+      missing.includes(place) ? choices[answers[place]] : word
+    );
+    if (written.join(" ") !== mnemonic) {
       setWrongOrder(true);
       return;
     }
@@ -128,51 +94,56 @@ export default function ConfirmSecret(props: Props) {
   return (
     <>
       <h1>Confirm your seed phrase</h1>
-      <p className={classes.lead}>
-        Five words are missing. Click them below in order: each one goes into the first empty place.
-      </p>
+      <p className={classes.lead}>Take your paper and fill in the five missing words.</p>
       <div className={classes.words}>
-        {verifyWords.map((word, index) => {
-          const missing = numbers.includes(index);
-          if (missing && word) {
+        {words.map((word, place) => {
+          const answer = answers[place];
+          if (answer !== undefined) {
             return (
               <button
                 type="button"
-                key={index}
+                key={place}
                 className={classes.word}
-                data-slot="filled"
-                aria-label={`Remove word ${index + 1}, ${word}`}
-                onClick={() => removeWord(index, word)}
+                aria-label={`Remove word ${place + 1}, ${choices[answer]}`}
+                onClick={() => remove(place)}
               >
-                <span>{index + 1}</span>
-                {word}
+                <span>{place + 1}</span>
+                {choices[answer]}
                 <IconX size={14} />
               </button>
             );
           }
+          const slot = place === nextPlace ? "next" : missing.includes(place) ? "empty" : undefined;
           return (
-            <div key={index} className={classes.word} data-slot={missing ? "empty" : undefined}>
-              <span>{index + 1}</span>
-              {word}
+            <div key={place} className={classes.word} data-slot={slot}>
+              <span>{place + 1}</span>
+              {!slot && word}
             </div>
           );
         })}
       </div>
-      <div className={classes.words} style={{ marginTop: 18, minHeight: 70 }}>
-        {inputWords.map((word, index) => (
-          <button
-            type="button"
-            key={index}
-            className={classes.word}
-            style={{ justifyContent: "center" }}
-            onClick={() => selecteWord(index, word)}
-          >
-            {word}
-          </button>
-        ))}
-        {/* Shown only once every word is placed, in the room the word buttons left. */}
+      {/* Keeps its room once every word is placed. */}
+      <div className={classes.ask}>
+        {nextPlace !== undefined && (
+          <>
+            <p aria-live="polite">Which word is number {nextPlace + 1}?</p>
+            <div className={classes.choices}>
+              {/* A used word keeps its room, so a double click cannot place two. */}
+              {choices.map((word, choice) => (
+                <button
+                  type="button"
+                  key={choice}
+                  disabled={used.includes(choice)}
+                  onClick={() => choose(choice)}
+                >
+                  {word}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {wrongOrder && (
-          <Text fz={13} c="var(--color-negative)" role="alert" style={{ gridColumn: "1 / -1" }}>
+          <Text fz={13} c="var(--color-negative)" role="alert">
             Some words are in the wrong place. Remove them and try again.
           </Text>
         )}
@@ -181,7 +152,7 @@ export default function ConfirmSecret(props: Props) {
         <Button
           size="md"
           miw={190}
-          disabled={inputWords && inputWords.length != 0}
+          disabled={nextPlace !== undefined}
           loading={loading}
           onClick={checkSecret}
         >

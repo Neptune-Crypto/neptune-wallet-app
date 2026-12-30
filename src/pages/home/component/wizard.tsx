@@ -122,10 +122,7 @@ export function PasswordStep({
       }}
     >
       <h1>Choose a password</h1>
-      <p className={classes.lead}>
-        It unlocks the wallet on this computer. Nobody can reset it, but your seed phrase can always
-        restore the wallet.
-      </p>
+      <p className={classes.lead}>It unlocks the wallet on this computer. Nobody can reset it.</p>
       <PasswordInput
         label="Password"
         size="md"

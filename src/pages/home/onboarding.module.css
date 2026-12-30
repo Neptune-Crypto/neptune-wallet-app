@@ -1,6 +1,6 @@
 /* Full-window screens shown before the wallet is open (welcome, the create and
-   restore wizards, the lock screen), and the seed word grid and cover that the
-   account dialogs reuse. */
+   restore wizards, the lock screen), and the seed phrase sheet that the account
+   dialogs reuse. */
 .screen {
   display: flex;
   width: 100%;
@@ -324,25 +324,31 @@
 .wordsWrap {
   position: relative;
 }
+/* One sheet, read down its columns, as a list on paper is. */
 .words {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  grid-template-rows: repeat(6, 33px);
+  grid-auto-flow: column;
+  padding: 12px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
 }
 .word {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
+  padding: 0 14px;
+  border: 0 solid var(--line-2);
+  background: none;
   color: var(--ink);
   font: inherit;
   font-weight: 560;
   text-align: left;
+}
+.word:nth-child(n + 7) {
+  border-left-width: 1px;
 }
 .word span {
   width: 18px;
@@ -353,70 +359,98 @@
   text-align: right;
 }
 /* A place still waiting for its word. */
-.word[data-slot="empty"] {
-  border-style: dashed;
-  border-color: #b9bef2;
+.word[data-slot]::after {
+  content: "";
+  flex: 1;
+  height: 27px;
+  border: 1px dashed #b9bef2;
+  border-radius: 7px;
   background: var(--accent-soft);
 }
+.word[data-slot="next"]::after {
+  border: 2px solid var(--accent);
+  background: var(--surface);
+}
+/* A word put back, which a click takes out again. */
 button.word {
+  color: var(--accent-deep);
   cursor: pointer;
 }
-button.word:hover {
-  border-color: var(--accent);
-}
-button.word[data-slot="filled"] {
-  border-color: #b9bef2;
-}
-.word svg {
+button.word svg {
   margin-left: auto;
   color: var(--ink-3);
 }
+button.word:hover svg {
+  color: var(--ink);
+}
+button.word:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
 
-.cover {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(245, 247, 252, 0.6);
-  backdrop-filter: blur(6px);
-  color: var(--ink-2);
+.ask {
+  min-height: 72px;
+  margin-top: 20px;
+}
+.ask p {
+  margin: 0 0 10px;
+  font-weight: 620;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.choices button {
+  height: 38px;
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
   font: inherit;
   font-weight: 560;
   cursor: pointer;
 }
-.cover:hover {
-  color: var(--ink);
+.choices button:hover {
+  border-color: var(--accent);
 }
-.coverPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow:
-    0 1px 2px rgba(20, 22, 44, 0.06),
-    0 6px 18px rgba(20, 22, 44, 0.1);
+.choices button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.choices button:disabled {
+  border: 1px dashed #b9bef2;
+  background: none;
+  color: transparent;
+  cursor: default;
 }
 
-.rules {
+/* Leaves the sheet's border uncovered. */
+.cover {
+  position: absolute;
+  inset: 1px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 13px;
+  background: rgba(245, 247, 252, 0.6);
+  backdrop-filter: blur(6px);
+  font-weight: 560;
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 16px;
   color: var(--ink-2);
   font-size: 13px;
 }
-.rules div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.warning svg {
+  flex: none;
 }
 
 /* The lock screen, and the blank screen before it: the sidebar navy with a glow
