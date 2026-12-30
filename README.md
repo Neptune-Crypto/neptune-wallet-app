@@ -1,4 +1,4 @@
-# Neptune Wallet
+# Proteus Wallet
 
 [![Latest release](https://img.shields.io/github/v/release/Neptune-Crypto/neptune-wallet-app)](https://github.com/Neptune-Crypto/neptune-wallet-app/releases/latest)
 [![CI](https://github.com/Neptune-Crypto/neptune-wallet-app/actions/workflows/main.yml/badge.svg)](https://github.com/Neptune-Crypto/neptune-wallet-app/actions/workflows/main.yml)
@@ -10,13 +10,16 @@ without revealing its details. To read the blockchain and pass your payments on 
 the wallet connects to a Neptune node, a server that keeps a copy of the blockchain. One is set
 up for you, so you don't need to run your own.
 
-![The Wallet page of Neptune Wallet, showing the active account's balance and a list of three accounts](docs/wallet-screenshot.png)
+![The Wallet page of Proteus Wallet, showing the active account's balance and a list of three accounts](docs/wallet-screenshot.png)
 
 ## Download
 
 Get the latest version from the [releases page](https://github.com/Neptune-Crypto/neptune-wallet-app/releases/latest).
-Download Neptune Wallet only from that page. Fake wallets are a common way to steal coins, so
+Download Proteus Wallet only from that page. Fake wallets are a common way to steal coins, so
 be careful with download links you find in messages, ads or search results.
+
+Proteus Wallet is the new name of Neptune Wallet. The files below, and the app's entry in your
+system's menus, are still called NeptuneWallet.
 
 | System                                        | File to download                         |
 | --------------------------------------------- | ---------------------------------------- |
@@ -55,8 +58,9 @@ update is available.
    - Linux: make the `.AppImage` executable (`chmod +x`) and run it, or install the `.deb` or
      `.rpm` with your package manager, for example
      `sudo apt install ./NeptuneWallet_<version>_amd64.deb`.
-2. Open Neptune Wallet and choose **Create a new account**, or **Import an existing account** if
-   you already have a seed phrase (see [Back up and restore](#back-up-and-restore)).
+2. Open the app (listed as NeptuneWallet) and choose **Create a new account**, or **Import an
+   existing account** if you already have a seed phrase (see
+   [Back up and restore](#back-up-and-restore)).
 3. Choose a password. It unlocks the app on this computer only, and nobody can recover it for
    you.
 4. If you created a new account, write down your 18-word seed phrase, then fill in the words the
@@ -175,7 +179,7 @@ rather keep private. Ignore anyone who contacts you privately offering help.
 
 ### Run in development mode
 
-The dev build uses the same data folder as an installed Neptune Wallet, so it opens your real
+The dev build uses the same data folder as an installed Proteus Wallet, so it opens your real
 accounts. On Windows, add `-c core.autocrlf=false` to the `git clone` command, or `yarn lint`
 flags every file.
 

@@ -34,8 +34,10 @@ const MENU_ITEM_QUIT: &str = "Quit";
 const MENUITEM_COPY_ADDR: &str = "Copy local API address";
 #[cfg(desktop)]
 const MENUITEM_SHOW: &str = "Show window";
+// The name people see. `productName` in tauri.conf.json stays NeptuneWallet,
+// because installed copies are updated under that name.
 #[cfg(desktop)]
-const APP_NAME: &str = "Neptune Wallet";
+const APP_NAME: &str = "Proteus Wallet";
 
 // Recent nightly clippy flags `tauri::generate_context!()`; older ones don't know the lint.
 #[allow(unknown_lints, clippy::large_unopt_stack_frames)]

@@ -386,7 +386,7 @@ mod linux {
         }
         exec.push('"');
         format!(
-            "[Desktop Entry]\nType=Application\nName=Neptune Wallet\n\
+            "[Desktop Entry]\nType=Application\nName=Proteus Wallet\n\
              Comment=Opens neptunecash: payment links\nExec={exec} %u\n\
              Terminal=false\nNoDisplay=true\nMimeType={MIME_TYPE};\n"
         )
