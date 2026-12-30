@@ -68,7 +68,7 @@ export default function ReviewSendModal(props: Props) {
                 <ContactAvatar name={name} />
                 <Box style={{ flex: 1, minWidth: 0 }}>
                   <Text fw={560} c={name ? undefined : "var(--ink-2)"}>
-                    {name ?? "Not in your contacts"}
+                    {name ?? "Not in contacts"}
                   </Text>
                   <MonoText value={item.toAddress} copyLabel="Copy address" c="var(--ink-2)" />
                 </Box>
