@@ -108,7 +108,7 @@ One password unlocks the app and all its accounts on this computer. The app lock
   - Windows: `%APPDATA%\org.neptunefundamentals.wallet`
   - macOS: `~/Library/Application Support/org.neptunefundamentals.wallet`
   - Linux: `~/.config/org.neptunefundamentals.wallet` (or under `$XDG_CONFIG_HOME` if set)
-- **Settings > Data & storage > Open data directory** shows the folder in your file manager.
+- **Settings > Advanced > Data folder** shows the folder in your file manager.
   It holds your seed phrases too, so keep any copy of it private.
 - On Windows and Linux, the app's window keeps a second, smaller folder with the same name in
   `%LOCALAPPDATA%` or `~/.local/share`.
@@ -118,8 +118,8 @@ One password unlocks the app and all its accounts on this computer. The app lock
 By default the wallet connects to the node at `https://wallet.neptunefundamentals.org`. You can
 switch to another node, such as your own
 [neptune-core](https://github.com/Neptune-Crypto/neptune-core) node, in **Settings >
-Connection > Remote node URL**. Use an `https://` address for any node that isn't on your own
-computer or home network.
+Advanced > Node**. Use an `https://` address for any node that isn't on your own computer or home
+network.
 
 - The node never receives your seed phrase or private keys, so it cannot spend your funds,
   whoever runs it.
@@ -143,9 +143,9 @@ computer or home network.
   become public, and your other coins are not affected.
 - When the app starts, it asks GitHub whether there is a new version, so GitHub sees your IP
   address.
-- **Settings > Display > Fiat values** shows roughly what your NPT is worth, and is off by default.
-  While it is on, the wallet asks CoinGecko for the NPT price every 10 minutes. CoinGecko sees
-  your IP address, but never your balance, addresses or payments.
+- **Settings > Preferences > Fiat values** shows roughly what your NPT is worth, and is off by
+  default. While it is on, the wallet asks CoinGecko for the NPT price every 10 minutes. CoinGecko
+  sees your IP address, but never your balance, addresses or payments.
 - Block explorer links in the app open `neptunefundamentals.org` in your browser, which then
   sees what you looked up.
 
