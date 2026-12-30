@@ -86,6 +86,7 @@ const InitApp = (): null => {
   // states flash on a once-a-minute heartbeat.
   const lastSyncedHeight = useRef<number | null>(null);
   const lastLiveBalance = useRef(0);
+  const listening = useRef(false);
   useEffect(() => {
     // Same chain height, different account: the post-switch sync must refetch,
     // so the guard resets whenever the active account changes.
@@ -130,7 +131,12 @@ const InitApp = (): null => {
     if (serverUrl) {
       dispatch(queryLatestBlock({ serverUrl }));
       dispatch(querySyncBlockStatus({ serverUrl }));
-      initEvent();
+      // Once, not after each unlock: the listeners stay while the wallet is
+      // locked, as the lock screen shows the synced block.
+      if (!listening.current) {
+        listening.current = true;
+        initEvent();
+      }
     }
   }, [serverUrl]);
 
