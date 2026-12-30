@@ -1,4 +1,6 @@
 import WithTitlePageHeader from "@/components/header/withTitlePageHeader";
+import { useUpdate } from "@/components/update/update-context";
+import UpdateDot from "@/components/update/update-dot";
 import { useAppDispatch } from "@/store/hooks";
 import { querySettingActionData } from "@/store/settings/settings-slice";
 import { ScrollArea, Tabs } from "@mantine/core";
@@ -8,6 +10,7 @@ import { LogView } from "../log";
 import SettingList from "./component/setting-list";
 export default function SettingsPage() {
   const dispatch = useAppDispatch();
+  const update = useUpdate();
   const [activeTab, setActiveTab] = useState<string | null>("general");
   useEffect(() => {
     dispatch(querySettingActionData());
@@ -22,7 +25,9 @@ export default function SettingsPage() {
         <Tabs.List mb="md">
           <Tabs.Tab value="general">General</Tabs.Tab>
           <Tabs.Tab value="logs">Logs</Tabs.Tab>
-          <Tabs.Tab value="about">About</Tabs.Tab>
+          <Tabs.Tab value="about" rightSection={update.status === "available" && <UpdateDot />}>
+            About
+          </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="general" className="page-tab-panel">
           <ScrollArea

@@ -7,8 +7,8 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
-// Single source of truth for app updates: routes all three consumers (startup
-// modal, About view, sidebar badge) through Tauri's one-click updater, so every
+// Single source of truth for app updates: routes all its consumers (startup
+// modal, About view, sidebar and tab badges) through Tauri's one-click updater, so every
 // surface offers the same install action and check failures are visible.
 
 export type UpdateStatus = "checking" | "upToDate" | "available" | "installing" | "error";

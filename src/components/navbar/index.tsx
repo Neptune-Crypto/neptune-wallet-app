@@ -13,6 +13,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { bottomLinkdata, linkdata } from "../../routers";
 import { LinksGroup } from "../base/navbar-links-group";
 import SyncBlockCard from "../card/sync-block-card";
+import { useUpdate } from "../update/update-context";
+import UpdateDot from "../update/update-dot";
 import AccountSwitcher from "./account-switcher";
 import classes from "./navbar.module.css";
 
@@ -34,6 +36,7 @@ function Navbar() {
   const dispatch = useAppDispatch();
   const { hasPassword } = useAuth();
   const sending = useSending();
+  const update = useUpdate();
 
   async function handleLock() {
     try {
@@ -72,6 +75,7 @@ function Navbar() {
         }}
         {...item}
         key={item.label}
+        badge={item.href === "/settings" && update.status === "available" && <UpdateDot />}
         rightSection={
           item.href === "/send" && sending ? <SendTimer startedAt={sending.startedAt} /> : undefined
         }
