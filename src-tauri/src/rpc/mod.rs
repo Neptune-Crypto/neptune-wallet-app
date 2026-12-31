@@ -46,6 +46,7 @@ use transaction_status::remove_expired;
 use crate::config::consts::RPC_PORT;
 use crate::config::Config;
 use crate::logger::LastFailure;
+use crate::rpc_client::node_rpc_client;
 use crate::service::get_state;
 use crate::wallet::balance::WalletHistory;
 use crate::wallet::incoming_payments::IncomingPayment;
@@ -231,7 +232,10 @@ pub(crate) trait WalletRpc {
     ) -> Result<String, RestError> {
         let wallet = &get_state::<Arc<SyncState>>().wallet;
 
-        let recovered = wallet.import_randomness(payload).await?.display_lossless();
+        let recovered = wallet
+            .import_randomness(node_rpc_client(), payload)
+            .await?
+            .display_lossless();
 
         debug!("Recovered from the imported randomness: {recovered} NPT");
 

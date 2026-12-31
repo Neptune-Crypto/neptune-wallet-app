@@ -133,36 +133,25 @@ impl NodeRpcClient {
         Ok(is_canonical)
     }
 
-    pub(crate) async fn find_utxo_origin(
+    /// The canonical block that added the coin at `aocl_index` to the AOCL.
+    /// The node gets only the coin's index set, which fits other coins too,
+    /// and answers with every block the coin can be from.
+    pub(crate) async fn utxo_origin(
         &self,
-        addition_records: AdditionRecord,
+        index_set: AbsoluteIndexSet,
+        aocl_index: u64,
     ) -> Result<Option<(Digest, BlockHeader)>> {
-        debug!(
-            "Asking the node: find_utxo_origin, commitment: {}",
-            addition_records.canonical_commitment.to_hex()
-        );
-        let client = self.rest_server();
+        debug!("Asking the node: utxo_origin");
+        let resp = self
+            .rest_server()
+            .utxo_origin_from_absolute_indices(vec![index_set])
+            .await?;
+        let origin = resp
+            .block_infos
+            .into_iter()
+            .find(|block| (block.min_aocl_index..=block.max_aocl_index).contains(&aocl_index));
 
-        // Assume server manages a UTXO index, such that all block heights can be found
-        let block_digest = client
-            .find_utxo_origin(addition_records.into(), None)
-            .await?
-            .block;
-
-        let Some(block_digest) = block_digest else {
-            return Ok(None);
-        };
-
-        let block_header = client
-            .get_block_header(BlockSelector::Digest(block_digest))
-            .await?
-            .header;
-
-        let Some(block_header) = block_header else {
-            return Ok(None);
-        };
-
-        Ok(Some((block_digest, block_header.into())))
+        Ok(origin.map(|block| (block.block_hash, block.header.into())))
     }
 
     /// Get a batch of blocks, up to the specified batch size, where the first
