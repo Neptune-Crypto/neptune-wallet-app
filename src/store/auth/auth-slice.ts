@@ -80,9 +80,10 @@ export const checkAuthPassword = createAsyncThunk<{
 });
 
 /**
- * Lock the wallet without quitting: the backend forgets the password and stops
- * the RPC server, and the UI drops back to the lock screen. Sync and any
- * in-flight proving keep running, so nothing in progress is lost.
+ * Lock the wallet without quitting: the backend forgets the key that the
+ * password opened and stops the RPC server, and the UI drops back to the lock
+ * screen. Sync and any in-flight proving keep running, so nothing in progress
+ * is lost.
  */
 export const lockWallet = createAsyncThunk<void, { idleMinutes: number } | undefined>(
   "/api/auth/lockWallet",

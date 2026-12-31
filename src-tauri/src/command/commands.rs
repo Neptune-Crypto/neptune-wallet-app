@@ -358,11 +358,14 @@ pub(crate) async fn rename_wallet(id: i64, name: String) -> Result<()> {
 #[cfg_attr(not(feature = "gui"), allow(unused))]
 pub(crate) async fn export_wallet(password: String, id: i64) -> Result<Vec<String>> {
     let config = crate::service::get_state::<Arc<Config>>();
-    let config_password = config.password.lock().await.clone();
-    if config_password.is_none() {
-        return Err("password is not set".to_string());
+    if !config.is_open().await {
+        return Err("the wallet is locked".to_string());
     }
-    if password != config_password.unwrap() {
+    if !config
+        .password_matches(&password)
+        .await
+        .into_tauri_result()?
+    {
         return Err("wrong password".to_string());
     }
     let mnemonic: Vec<String> = config
@@ -468,11 +471,11 @@ pub(crate) async fn try_password() -> Result<bool> {
     let config = crate::service::get_state::<Arc<Config>>();
     // Checked first so a manual lock answers on its own terms, rather than
     // relying on the empty-password branch below happening to reject a wallet
-    // whose password was cleared.
+    // whose secret key was cleared.
     if config.is_locked() {
         return Ok(false);
     }
-    if config.password.lock().await.is_some() {
+    if config.is_open().await {
         return Ok(true);
     }
     Ok(config.decrypt_config("").await.is_ok())
